@@ -20,7 +20,7 @@ public partial class MainWindow : Window
     private Element? _selectedElement;
     private Image? _selectedUiElement;
     
-    private ObservableCollection<int> _pages = new() { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
+    private readonly int[] _pages = Enumerable.Range(1, 10).ToArray();
     private int _currentPage = 1;
 
     // Для перетаскивания
@@ -188,6 +188,12 @@ public partial class MainWindow : Window
             // Используем абсолютный путь - папка с .exe файлом
             string savePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "project.json");
             
+            var pagesWithContent = _elements
+                .GroupBy(el => el.Page)
+                .OrderBy(g => g.Key)
+                .Select(g => g.Key)
+                .ToList();
+
             var project = new 
             {
                 metadata = new 
@@ -196,10 +202,11 @@ public partial class MainWindow : Window
                     version = "1.0",
                     app = "TDG Configurator",
                     created = DateTime.Now.ToString("o"),
-                    modified = DateTime.Now.ToString("o")
+                    modified = DateTime.Now.ToString("o"),
+                    totalPages = 10
                 },
                 canvas = new { width = 1024, height = 600 },
-                pages = _pages.ToList(),
+                pages = pagesWithContent,
                 assets = new { images = new List<string>() },
                 elements = _elements
             };
@@ -248,17 +255,5 @@ public partial class MainWindow : Window
         if (File.Exists(byAssets)) return byAssets;
 
         return byExe; // чтобы в ошибке был внятный путь
-    }
-
-    private void AddPage_Click(object? sender, RoutedEventArgs e)
-    {
-        int newPage = _pages.Count > 0 ? _pages.Max() + 1 : 1;
-        _pages.Add(newPage);
-        
-        var pagesListBox = this.FindControl<ListBox>("PagesListBox");
-        if (pagesListBox != null)
-        {
-            pagesListBox.SelectedIndex = _pages.Count - 1;
-        }
     }
 }
