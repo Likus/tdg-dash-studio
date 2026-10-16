@@ -1,6 +1,8 @@
 using Avalonia;
+using Avalonia.Data;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Interactivity;
 using tdg_dash_studio.Models;
@@ -11,13 +13,27 @@ using System.IO;
 using System.Collections.Generic;
 using System.Linq;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
 
 namespace tdg_dash_studio;
 
-public partial class MainWindow : Window
+public partial class MainWindow : Window, INotifyPropertyChanged
 {
     private ObservableCollection<Element> _elements = new();
     private Element? _selectedElement;
+    public Element? SelectedElement
+    {
+        get => _selectedElement;
+        set
+        {
+            if (_selectedElement != value)
+            {
+                _selectedElement = value;
+                OnPropertyChanged(); // Уведомляем UI, что выбранный элемент сменился
+            }
+        }
+    }
     private Image? _selectedUiElement;
     
     private readonly int[] _pages = Enumerable.Range(1, 10).ToArray();
@@ -33,6 +49,10 @@ public partial class MainWindow : Window
         InitializeComponent();
         InitializePages();
     }
+
+    public event PropertyChangedEventHandler PropertyChanged;
+    protected void OnPropertyChanged([CallerMemberName] string name = null) =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 
     private void InitializePages()
     {
@@ -75,8 +95,23 @@ public partial class MainWindow : Window
                     Tag = element
                 };
                 
-                Canvas.SetLeft(img, element.X);
-                Canvas.SetTop(img, element.Y);
+                // 🔥 МАГИЯ BINDING: Привязываем UI напрямую к модели!
+                img.Bind(Canvas.LeftProperty, new Binding("X") { Source = element });
+                img.Bind(Canvas.TopProperty, new Binding("Y") { Source = element });
+                
+                // Настраиваем трансформации (поворот и масштаб)
+                var rotateTransform = new RotateTransform();
+                rotateTransform.Bind(RotateTransform.AngleProperty, new Binding("Rotation") { Source = element });
+                
+                var scaleTransform = new ScaleTransform();
+                scaleTransform.Bind(ScaleTransform.ScaleXProperty, new Binding("Scale") { Source = element });
+                scaleTransform.Bind(ScaleTransform.ScaleYProperty, new Binding("Scale") { Source = element });
+
+                var transformGroup = new TransformGroup();
+                transformGroup.Children.Add(scaleTransform);
+                transformGroup.Children.Add(rotateTransform);
+                
+                img.RenderTransform = transformGroup;
                 
                 EditorCanvas.Children.Add(img);
             }
@@ -113,11 +148,11 @@ public partial class MainWindow : Window
         // Привязываем UI элемент к модели
         img.Tag = element; 
         
-        Canvas.SetLeft(img, element.X);
-        Canvas.SetTop(img, element.Y);
+        RefreshCanvas(); // Перерисовываем, чтобы создать UI-элемент с биндингами
         
-        EditorCanvas.Children.Add(img);
-        SelectElement(element, img);
+        // Находим только что созданный UI-элемент и выбираем его
+        var uiImg = EditorCanvas.Children.OfType<Image>().LastOrDefault(i => i.Tag == element);
+        if (uiImg != null) SelectElement(element, uiImg);
     }
 
     // Логика выделения и перетаскивания
@@ -153,15 +188,8 @@ public partial class MainWindow : Window
         double dx = pos.X - _startMousePos.X;
         double dy = pos.Y - _startMousePos.Y;
 
-        _selectedElement.X = _startElementX + dx;
-        _selectedElement.Y = _startElementY + dy;
-
-        Canvas.SetLeft(_selectedUiElement, _selectedElement.X);
-        Canvas.SetTop(_selectedUiElement, _selectedElement.Y);
-
-        // Обновляем поля справа
-        TxtX.Text = _selectedElement.X.ToString("F0");
-        TxtY.Text = _selectedElement.Y.ToString("F0");
+        SelectedElement.X = _startElementX + (pos.X - _startMousePos.X);
+        SelectedElement.Y = _startElementY + (pos.Y - _startMousePos.Y);
     }
 
     private void Canvas_PointerReleased(object? sender, PointerReleasedEventArgs e)
@@ -174,10 +202,6 @@ public partial class MainWindow : Window
     {
         _selectedElement = element;
         _selectedUiElement = uiElement;
-        
-        TxtX.Text = element.X.ToString("F0");
-        TxtY.Text = element.Y.ToString("F0");
-        TxtRot.Text = element.Rotation.ToString("F0");
     }
 
     // Сохранение в наш JSON

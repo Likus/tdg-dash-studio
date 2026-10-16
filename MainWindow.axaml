@@ -2,8 +2,11 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="using:tdg_dash_studio"
+        xmlns:models="using:tdg_dash_studio.Models"
         mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="800"
         x:Class="tdg_dash_studio.MainWindow"
+        x:DataType="local:MainWindow"
         Title="TDG Dash Studio" Width="1200" Height="800"
         Background="#1E1E1E"
         SystemDecorations="Full">
@@ -51,18 +54,23 @@
         </Border>
 
         <!-- СПРАВА: Панель свойств и слоев -->
-        <Border Grid.Row="1" Grid.Column="1" Background="#3E3E42" Padding="10">
+        <Border Grid.Row="1" Grid.Column="1" Background="#3E3E42" Padding="10" 
+                DataContext="{Binding $parent[Window]}" 
+                x:DataType="local:MainWindow">
             <StackPanel Spacing="10">
                 <TextBlock Text="Свойства" FontWeight="Bold" Foreground="White"/>
                 
                 <TextBlock Text="X:" Foreground="White"/>
-                <TextBox Name="TxtX" Watermark="Координата X"/>
+                <TextBox Text="{Binding SelectedElement.X, Mode=TwoWay}" Watermark="Координата X"/>
                 
                 <TextBlock Text="Y:" Foreground="White"/>
-                <TextBox Name="TxtY" Watermark="Координата Y"/>
+                <TextBox Text="{Binding SelectedElement.Y, Mode=TwoWay}" Watermark="Координата Y"/>
                 
                 <TextBlock Text="Поворот (град):" Foreground="White"/>
-                <TextBox Name="TxtRot" Watermark="0"/>
+                <TextBox Text="{Binding SelectedElement.Rotation, Mode=TwoWay}" Watermark="0"/>
+
+                <TextBlock Text="Масштаб:" Foreground="White"/>
+                <TextBox Text="{Binding SelectedElement.Scale, Mode=TwoWay}" Watermark="1.0"/>
                 
                 <Button Content="Добавить тестовую картинку" Click="AddImage_Click" Margin="0,20,0,0"/>
                 <Button Content="Сохранить проект (JSON)" Click="SaveProject_Click"/>

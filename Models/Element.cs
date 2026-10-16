@@ -1,22 +1,45 @@
 using System;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 
 namespace tdg_dash_studio.Models
 {
-    public class Element
+    public class Element : INotifyPropertyChanged
     {
+        private double _x;
+        private double _y;
+        private double _rotation;
+        private double _scale = 1.0;
+
         public string Id { get; set; } = Guid.NewGuid().ToString();
         public string Type { get; set; } = "IMAGE"; // IMAGE, TEXT, RECTANGLE, ARROW, BAR, DIGT, etc.
-        
         public int Page { get; set; } = 1;
+        public string Name { get; set; } = "Element";
+
         // Общие свойства для всех типов
-        public double X { get; set; }
-        public double Y { get; set; }
-        public double Rotation { get; set; }
-        public double Scale { get; set; } = 1.0;
+        public double X
+        { 
+            get => _x; 
+            set { if (_x != value) { _x = value; OnPropertyChanged(); } } 
+        }
+        public double Y 
+        { 
+            get => _y; 
+            set { if (_y != value) { _y = value; OnPropertyChanged(); } } 
+        }
+        public double Rotation 
+        { 
+            get => _rotation; 
+            set { if (_rotation != value) { _rotation = value; OnPropertyChanged(); } } 
+        }
+        public double Scale 
+        { 
+            get => _scale; 
+            set { if (_scale != value) { _scale = value; OnPropertyChanged(); } } 
+        }
         public double Opacity { get; set; } = 1.0;
         public bool Visible { get; set; } = true;
-        public string Name { get; set; } = "Layer"; // Имя слоя для UI
         
         // Специфичные свойства (используются в зависимости от Type)
         public int AssetIndex { get; set; } = -1; // Для IMAGE, ARROW
@@ -29,5 +52,9 @@ namespace tdg_dash_studio.Models
         // Временное поле для UI, не сохраняется в JSON
         [JsonIgnore] 
         public string ImagePath { get; set; } = ""; 
+
+        public event PropertyChangedEventHandler PropertyChanged;
+        protected void OnPropertyChanged([CallerMemberName] string name = null) =>
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 }
