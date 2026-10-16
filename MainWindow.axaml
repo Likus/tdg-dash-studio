@@ -4,7 +4,9 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="800"
         x:Class="tdg_dash_studio.MainWindow"
-        Title="TDG Dash Studio" Width="1200" Height="800">
+        Title="TDG Dash Studio" Width="1200" Height="800"
+        Background="#1E1E1E"
+        SystemDecorations="Full">
 
     <Grid RowDefinitions="Auto, *" ColumnDefinitions="*, 300">
         
