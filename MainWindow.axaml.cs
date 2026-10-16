@@ -15,8 +15,8 @@ namespace tdg_dash_studio;
 
 public partial class MainWindow : Window
 {
-    private List<LayerItem> _layers = new();
-    private LayerItem? _selectedLayer;
+    private List<Element> _elements = new();
+    private Element? _selectedLayer;
     private Image? _selectedUiElement;
     
     // Для перетаскивания
@@ -33,23 +33,20 @@ public partial class MainWindow : Window
     private void AddImage_Click(object? sender, RoutedEventArgs e)
     {
         // Для теста берем любую картинку из папки с проектом
-        string testImagePath = "nils.png"; 
+        string testImagePath = AssetPath("nils.png");
         if (!File.Exists(testImagePath))
         {
-            // Если файла нет, создадим простой текстовый блок для теста
-            var txt = new TextBlock { Text = "Тестовый слой", Foreground = Avalonia.Media.Brushes.White };
-            Canvas.SetLeft(txt, 100); Canvas.SetTop(txt, 100);
-            EditorCanvas.Children.Add(txt);
+            ShowMessageBox($"Ассет не найден:\n{testImagePath}\n\nПоложи картинку в Assets/ и пересобери проект.");
             return;
         }
 
-        var layer = new LayerItem
+        var element = new Element
         {
             AssetIndex = 0,
             X = 100, Y = 100,
             ImagePath = testImagePath
         };
-        _layers.Add(layer);
+        _elements.Add(element);
 
         var img = new Image
         {
@@ -59,13 +56,13 @@ public partial class MainWindow : Window
         };
         
         // Привязываем UI элемент к модели
-        img.Tag = layer; 
+        img.Tag = element; 
         
-        Canvas.SetLeft(img, layer.X);
-        Canvas.SetTop(img, layer.Y);
+        Canvas.SetLeft(img, element.X);
+        Canvas.SetTop(img, element.Y);
         
         EditorCanvas.Children.Add(img);
-        SelectLayer(layer, img);
+        SelectElement(element, img);
     }
 
     // Логика выделения и перетаскивания
@@ -76,12 +73,12 @@ public partial class MainWindow : Window
         // Ищем, по какому элементу кликнули (перебираем с верха вниз)
         foreach (var child in EditorCanvas.Children.Reverse())
         {
-            if (child is Image img && child.Tag is LayerItem layer)
+            if (child is Image img && child.Tag is Element layer)
             {
                 var bounds = new Rect(Canvas.GetLeft(img), Canvas.GetTop(img), img.Width, img.Height);
                 if (bounds.Contains(pos))
                 {
-                    SelectLayer(layer, img);
+                    SelectElement(layer, img);
                     _isDragging = true;
                     _startMousePos = pos;
                     _startElementX = layer.X;
@@ -118,14 +115,14 @@ public partial class MainWindow : Window
         e.Pointer.Capture(null);
     }
 
-    private void SelectLayer(LayerItem layer, Image uiElement)
+    private void SelectElement(Element element, Image uiElement)
     {
-        _selectedLayer = layer;
+        _selectedLayer = element;
         _selectedUiElement = uiElement;
         
-        TxtX.Text = layer.X.ToString("F0");
-        TxtY.Text = layer.Y.ToString("F0");
-        TxtRot.Text = layer.Rotation.ToString("F0");
+        TxtX.Text = element.X.ToString("F0");
+        TxtY.Text = element.Y.ToString("F0");
+        TxtRot.Text = element.Rotation.ToString("F0");
     }
 
     // Сохранение в наш JSON
@@ -148,7 +145,7 @@ public partial class MainWindow : Window
                 },
                 canvas = new { width = 1024, height = 600 },
                 assets = new { images = new List<string>() },
-                layers = _layers
+                layers = _elements
             };
             
             string json = JsonSerializer.Serialize(project, new JsonSerializerOptions { 
@@ -159,7 +156,7 @@ public partial class MainWindow : Window
             File.WriteAllText(savePath, json);
             
             // Показываем сообщение об успехе
-            ShowMessageBox($"Проект успешно сохранен в:\n{savePath}\n\nКоличество слоев: {_layers.Count}");
+            ShowMessageBox($"Проект успешно сохранен в:\n{savePath}\n\nКоличество слоев: {_elements.Count}");
         }
         catch (Exception ex)
         {
@@ -178,5 +175,22 @@ public partial class MainWindow : Window
         // var msgBox = new Window { Title = "Сообщение", Width = 400, Height = 200 };
         // msgBox.Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap };
         // msgBox.ShowDialog(this);
+    }
+
+    private static string AssetPath(string fileName)
+    {
+        // 1) Рядом с exe (запуск билда)
+        var byExe = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, fileName);
+        if (File.Exists(byExe)) return byExe;
+
+        // 2) Рядом с проектом (запуск через dotnet run / F5)
+        var byCwd = Path.Combine(Directory.GetCurrentDirectory(), fileName);
+        if (File.Exists(byCwd)) return byCwd;
+
+        // 3) В подпапке Assets (наш новый вариант)
+        var byAssets = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", fileName);
+        if (File.Exists(byAssets)) return byAssets;
+
+        return byExe; // чтобы в ошибке был внятный путь
     }
 }

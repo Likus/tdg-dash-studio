@@ -3,11 +3,12 @@ using System.Text.Json.Serialization;
 
 namespace tdg_dash_studio.Models
 {
-    public class LayerItem
+    public class Element
     {
         public string Id { get; set; } = Guid.NewGuid().ToString();
         public string Type { get; set; } = "IMAGE"; // IMAGE, TEXT, RECTANGLE, ARROW, BAR, DIGT, etc.
         
+        public int Page { get; set; } = 1;
         // Общие свойства для всех типов
         public double X { get; set; }
         public double Y { get; set; }
