@@ -1,0 +1,43 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="800"
+        x:Class="tdg_dash_studio.MainWindow"
+        Title="TDG Configurator" Width="1200" Height="800">
+
+    <Grid ColumnDefinitions="*, 300">
+        
+        <!-- СЛЕВА: Холст -->
+        <Border Grid.Column="0" Background="#2D2D30" Margin="10">
+            <Canvas Name="EditorCanvas" 
+                    Background="#1E1E1E" 
+                    Width="1024" Height="600"
+                    ClipToBounds="True"
+                    PointerPressed="Canvas_PointerPressed"
+                    PointerMoved="Canvas_PointerMoved"
+                    PointerReleased="Canvas_PointerReleased">
+                <!-- Сюда мы будем программно добавлять картинки -->
+            </Canvas>
+        </Border>
+
+        <!-- СПРАВА: Панель свойств и слоев -->
+        <Border Grid.Column="1" Background="#3E3E42" Padding="10">
+            <StackPanel Spacing="10">
+                <TextBlock Text="Свойства" FontWeight="Bold" Foreground="White"/>
+                
+                <TextBlock Text="X:" Foreground="White"/>
+                <TextBox Name="TxtX" Watermark="Координата X"/>
+                
+                <TextBlock Text="Y:" Foreground="White"/>
+                <TextBox Name="TxtY" Watermark="Координата Y"/>
+                
+                <TextBlock Text="Поворот (град):" Foreground="White"/>
+                <TextBox Name="TxtRot" Watermark="0"/>
+                
+                <Button Content="Добавить тестовую картинку" Click="AddImage_Click" Margin="0,20,0,0"/>
+                <Button Content="Сохранить проект (JSON)" Click="SaveProject_Click"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>
