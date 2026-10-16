@@ -4,12 +4,40 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="800"
         x:Class="tdg_dash_studio.MainWindow"
-        Title="TDG Configurator" Width="1200" Height="800">
+        Title="TDG Dash Studio" Width="1200" Height="800">
 
-    <Grid ColumnDefinitions="*, 300">
+    <Grid RowDefinitions="Auto, *" ColumnDefinitions="*, 300">
         
+        <!-- СВЕРХУ: Вкладки страниц -->
+        <Border Grid.Row="0" Grid.Column="0" Background="#252526" Padding="5">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+                <TextBlock Text="Страницы:" Foreground="White" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <ListBox Name="PagesListBox" 
+                         Background="Transparent"
+                         BorderThickness="0"
+                         Height="30">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="2"/>
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="#3E3E42" 
+                                    Padding="10,5" 
+                                    CornerRadius="3"
+                                    Margin="0">
+                                <TextBlock Text="{Binding}" Foreground="White"/>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <Button Content="+ Страница" Click="AddPage_Click" Margin="10,0,0,0"/>
+            </StackPanel>
+        </Border>
+
         <!-- СЛЕВА: Холст -->
-        <Border Grid.Column="0" Background="#2D2D30" Margin="10">
+         <Border Grid.Row="1" Grid.Column="0" Background="#2D2D30" Margin="10">
             <Canvas Name="EditorCanvas" 
                     Background="#1E1E1E" 
                     Width="1024" Height="600"
@@ -22,7 +50,7 @@
         </Border>
 
         <!-- СПРАВА: Панель свойств и слоев -->
-        <Border Grid.Column="1" Background="#3E3E42" Padding="10">
+        <Border Grid.Row="1" Grid.Column="1" Background="#3E3E42" Padding="10">
             <StackPanel Spacing="10">
                 <TextBlock Text="Свойства" FontWeight="Bold" Foreground="White"/>
                 

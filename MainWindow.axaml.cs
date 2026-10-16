@@ -10,15 +10,19 @@ using System.Text.Json.Serialization; // Добавь эту строку
 using System.IO;
 using System.Collections.Generic;
 using System.Linq;
+using System.Collections.ObjectModel;
 
 namespace tdg_dash_studio;
 
 public partial class MainWindow : Window
 {
-    private List<Element> _elements = new();
-    private Element? _selectedLayer;
+    private ObservableCollection<Element> _elements = new();
+    private Element? _selectedElement;
     private Image? _selectedUiElement;
     
+    private ObservableCollection<int> _pages = new() { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
+    private int _currentPage = 1;
+
     // Для перетаскивания
     private bool _isDragging = false;
     private Point _startMousePos;
@@ -27,6 +31,56 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        InitializePages();
+    }
+
+    private void InitializePages()
+    {
+        // Привязываем вкладки к ListBox
+        var pagesListBox = this.FindControl<ListBox>("PagesListBox");
+        if (pagesListBox != null)
+        {
+            pagesListBox.ItemsSource = _pages;
+            pagesListBox.SelectedIndex = 0;
+            pagesListBox.SelectionChanged += PagesListBox_SelectionChanged;
+        }
+    }
+
+    private void PagesListBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (e.AddedItems.Count > 0 && e.AddedItems[0] is int page)
+        {
+            _currentPage = page;
+            RefreshCanvas(); // Перерисовываем холст с элементами текущей страницы
+        }
+    }
+
+    private void RefreshCanvas()
+    {
+        EditorCanvas.Children.Clear();
+        
+        // Показываем только элементы текущей страницы
+        var pageElements = _elements.Where(e => e.Page == _currentPage);
+        
+        foreach (var element in pageElements)
+        {
+            if (element.Type == "IMAGE" && !string.IsNullOrEmpty(element.ImagePath))
+            {
+                var img = new Image
+                {
+                    Source = new Bitmap(element.ImagePath),
+                    Width = 100,
+                    Height = 100,
+                    RenderTransformOrigin = new Avalonia.RelativePoint(0.5, 0.5, Avalonia.RelativeUnit.Relative),
+                    Tag = element
+                };
+                
+                Canvas.SetLeft(img, element.X);
+                Canvas.SetTop(img, element.Y);
+                
+                EditorCanvas.Children.Add(img);
+            }
+        }
     }
 
     // Кнопка: Добавить картинку
@@ -42,6 +96,7 @@ public partial class MainWindow : Window
 
         var element = new Element
         {
+            Page = _currentPage,
             AssetIndex = 0,
             X = 100, Y = 100,
             ImagePath = testImagePath
@@ -73,16 +128,16 @@ public partial class MainWindow : Window
         // Ищем, по какому элементу кликнули (перебираем с верха вниз)
         foreach (var child in EditorCanvas.Children.Reverse())
         {
-            if (child is Image img && child.Tag is Element layer)
+            if (child is Image img && child.Tag is Element element)
             {
                 var bounds = new Rect(Canvas.GetLeft(img), Canvas.GetTop(img), img.Width, img.Height);
                 if (bounds.Contains(pos))
                 {
-                    SelectElement(layer, img);
+                    SelectElement(element, img);
                     _isDragging = true;
                     _startMousePos = pos;
-                    _startElementX = layer.X;
-                    _startElementY = layer.Y;
+                    _startElementX = element.X;
+                    _startElementY = element.Y;
                     e.Pointer.Capture(EditorCanvas); // Захватываем мышь
                     return;
                 }
@@ -92,21 +147,21 @@ public partial class MainWindow : Window
 
     private void Canvas_PointerMoved(object? sender, PointerEventArgs e)
     {
-        if (!_isDragging || _selectedLayer == null || _selectedUiElement == null) return;
+        if (!_isDragging || _selectedElement == null || _selectedUiElement == null) return;
 
         var pos = e.GetPosition(EditorCanvas);
         double dx = pos.X - _startMousePos.X;
         double dy = pos.Y - _startMousePos.Y;
 
-        _selectedLayer.X = _startElementX + dx;
-        _selectedLayer.Y = _startElementY + dy;
+        _selectedElement.X = _startElementX + dx;
+        _selectedElement.Y = _startElementY + dy;
 
-        Canvas.SetLeft(_selectedUiElement, _selectedLayer.X);
-        Canvas.SetTop(_selectedUiElement, _selectedLayer.Y);
+        Canvas.SetLeft(_selectedUiElement, _selectedElement.X);
+        Canvas.SetTop(_selectedUiElement, _selectedElement.Y);
 
         // Обновляем поля справа
-        TxtX.Text = _selectedLayer.X.ToString("F0");
-        TxtY.Text = _selectedLayer.Y.ToString("F0");
+        TxtX.Text = _selectedElement.X.ToString("F0");
+        TxtY.Text = _selectedElement.Y.ToString("F0");
     }
 
     private void Canvas_PointerReleased(object? sender, PointerReleasedEventArgs e)
@@ -117,7 +172,7 @@ public partial class MainWindow : Window
 
     private void SelectElement(Element element, Image uiElement)
     {
-        _selectedLayer = element;
+        _selectedElement = element;
         _selectedUiElement = uiElement;
         
         TxtX.Text = element.X.ToString("F0");
@@ -144,8 +199,9 @@ public partial class MainWindow : Window
                     modified = DateTime.Now.ToString("o")
                 },
                 canvas = new { width = 1024, height = 600 },
+                pages = _pages.ToList(),
                 assets = new { images = new List<string>() },
-                layers = _elements
+                elements = _elements
             };
             
             string json = JsonSerializer.Serialize(project, new JsonSerializerOptions { 
@@ -192,5 +248,17 @@ public partial class MainWindow : Window
         if (File.Exists(byAssets)) return byAssets;
 
         return byExe; // чтобы в ошибке был внятный путь
+    }
+
+    private void AddPage_Click(object? sender, RoutedEventArgs e)
+    {
+        int newPage = _pages.Count > 0 ? _pages.Max() + 1 : 1;
+        _pages.Add(newPage);
+        
+        var pagesListBox = this.FindControl<ListBox>("PagesListBox");
+        if (pagesListBox != null)
+        {
+            pagesListBox.SelectedIndex = _pages.Count - 1;
+        }
     }
 }
