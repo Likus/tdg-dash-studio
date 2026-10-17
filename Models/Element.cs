@@ -9,8 +9,10 @@ namespace tdg_dash_studio.Models
     {
         private double _x;
         private double _y;
+        private double _width = 100;
+        private double _height = 100;
         private double _rotation;
-        private double _scale = 1.0;
+        //private double _scale = 1.0;
 
         public string Id { get; set; } = Guid.NewGuid().ToString();
         public string Type { get; set; } = "IMAGE"; // IMAGE, TEXT, RECTANGLE, ARROW, BAR, DIGT, etc.
@@ -28,16 +30,26 @@ namespace tdg_dash_studio.Models
             get => _y; 
             set { if (_y != value) { _y = value; OnPropertyChanged(); } } 
         }
+        public double Width 
+        { 
+            get => _width; 
+            set { if (_width != value) { _width = value; OnPropertyChanged(); } } 
+        }
+        public double Height 
+        { 
+            get => _height; 
+            set { if (_height != value) { _height = value; OnPropertyChanged(); } } 
+        }
         public double Rotation 
         { 
             get => _rotation; 
             set { if (_rotation != value) { _rotation = value; OnPropertyChanged(); } } 
         }
-        public double Scale 
-        { 
-            get => _scale; 
-            set { if (_scale != value) { _scale = value; OnPropertyChanged(); } } 
-        }
+        //public double Scale 
+        //{ 
+        //   get => _scale; 
+        //   set { if (_scale != value) { _scale = value; OnPropertyChanged(); } } 
+        //}
         public double Opacity { get; set; } = 1.0;
         public bool Visible { get; set; } = true;
         
@@ -46,8 +58,6 @@ namespace tdg_dash_studio.Models
         public string Text { get; set; } = ""; // Для TEXT
         public int FontIndex { get; set; } = -1; // Для TEXT, DIGT
         public int ColorIndex { get; set; } = -1; // Для TEXT, RECTANGLE
-        public double Width { get; set; } = 100; // Для RECTANGLE, BAR
-        public double Height { get; set; } = 100; // Для RECTANGLE, BAR
         
         // Временное поле для UI, не сохраняется в JSON
         [JsonIgnore] 

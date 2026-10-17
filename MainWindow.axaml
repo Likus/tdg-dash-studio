@@ -9,7 +9,8 @@
         x:DataType="local:MainWindow"
         Title="TDG Dash Studio" Width="1200" Height="800"
         Background="#1E1E1E"
-        SystemDecorations="Full">
+        SystemDecorations="Full"
+        KeyDown="Window_KeyDown">
 
     <Grid RowDefinitions="Auto, *" ColumnDefinitions="*, 300">
         
@@ -48,33 +49,117 @@
                     ClipToBounds="True"
                     PointerPressed="Canvas_PointerPressed"
                     PointerMoved="Canvas_PointerMoved"
-                    PointerReleased="Canvas_PointerReleased">
+                    PointerReleased="Canvas_PointerReleased"
+                    Focusable="True">
                 <!-- Сюда мы будем программно добавлять картинки -->
             </Canvas>
         </Border>
 
         <!-- СПРАВА: Панель свойств и слоев -->
-        <Border Grid.Row="1" Grid.Column="1" Background="#3E3E42" Padding="10" 
-                DataContext="{Binding $parent[Window]}" 
-                x:DataType="local:MainWindow">
-            <StackPanel Spacing="10">
-                <TextBlock Text="Свойства" FontWeight="Bold" Foreground="White"/>
-                
-                <TextBlock Text="X:" Foreground="White"/>
-                <TextBox Text="{Binding SelectedElement.X, Mode=TwoWay}" Watermark="Координата X"/>
-                
-                <TextBlock Text="Y:" Foreground="White"/>
-                <TextBox Text="{Binding SelectedElement.Y, Mode=TwoWay}" Watermark="Координата Y"/>
-                
-                <TextBlock Text="Поворот (град):" Foreground="White"/>
-                <TextBox Text="{Binding SelectedElement.Rotation, Mode=TwoWay}" Watermark="0"/>
+        <Border Name="PropertiesPanel" Grid.Row="1" Grid.Column="1" Background="#3E3E42" Padding="10" 
+            x:DataType="models:Element"
+            KeyDown="PropertiesPanel_KeyDown">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Свойства" FontWeight="Bold" Foreground="White"/>
+                    
+                    <TextBlock Text="X:" Foreground="White"/>
+                    <TextBox Text="{Binding X, Mode=TwoWay, FallbackValue=0, TargetNullValue=—}" Watermark="Координата X"/>
+                    
+                    <TextBlock Text="Y:" Foreground="White"/>
+                    <TextBox Text="{Binding Y, Mode=TwoWay, FallbackValue=0, TargetNullValue=—}" Watermark="Координата Y"/>
+                    
+                    <TextBlock Text="Поворот (град):" Foreground="White"/>
+                    <TextBox Text="{Binding Rotation, Mode=TwoWay, FallbackValue=0, TargetNullValue=—}" Watermark="0"/>
 
-                <TextBlock Text="Масштаб:" Foreground="White"/>
-                <TextBox Text="{Binding SelectedElement.Scale, Mode=TwoWay}" Watermark="1.0"/>
-                
-                <Button Content="Добавить тестовую картинку" Click="AddImage_Click" Margin="0,20,0,0"/>
-                <Button Content="Сохранить проект (JSON)" Click="SaveProject_Click"/>
-            </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <StackPanel>
+                            <TextBlock Text="Ширина:" Foreground="White"/>
+                            <TextBox Text="{Binding Width, Mode=TwoWay, FallbackValue=100, TargetNullValue=—}" Watermark="100" Width="100"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Высота:" Foreground="White"/>
+                            <TextBox Text="{Binding Height, Mode=TwoWay, FallbackValue=100, TargetNullValue=—}" Watermark="100" Width="100"/>
+                        </StackPanel>
+                    </StackPanel>
+                    
+                    <Button Content="Добавить тестовую картинку" Click="AddImage_Click" Margin="0,20,0,0"/>
+                    <Button Content="Сохранить проект (JSON)" Click="SaveProject_Click"/>
+                    <!-- СПИСОК ЭЛЕМЕНТОВ -->
+                    <TextBlock Text="Элементы страницы" FontWeight="Bold" Foreground="White" Margin="0,20,0,5"/>
+                    <ListBox Name="ElementsListBox" 
+                            Height="200"
+                            SelectionChanged="ElementsListBox_SelectionChanged">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="models:Element">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <TextBlock Text="{Binding Name}" Foreground="White"/>
+                                    <TextBlock Text="{Binding Type}" Foreground="Gray" FontSize="10"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,5,0,0">
+                        <Button Content="↑ Вверх" Click="MoveElementUp_Click" Width="70"/>
+                        <Button Content="↓ Вниз" Click="MoveElementDown_Click" Width="70"/>
+                        <Button Content="🗑 Удалить" Click="DeleteElement_Click" Width="90"/>
+                    </StackPanel>
+                    <!-- БИБЛИОТЕКА АССЕТОВ -->
+                    <TextBlock Text="Библиотека" FontWeight="Bold" Foreground="White" Margin="0,20,0,5"/>
+                    <TabControl Height="250">
+                        
+                        <!-- Вкладка: Изображения -->
+                        <TabItem Header="Изображения">
+                            <Grid RowDefinitions="*, Auto">
+                                <ListBox Name="ImagesListBox" Grid.Row="0">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="models:ImageAsset">
+                                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                                <Image Source="{Binding PreviewPath}" Width="32" Height="32" Stretch="Uniform"/>
+                                                <TextBlock Text="{Binding FileName}" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <Button Content="+ Добавить изображение" Click="AddImageAsset_Click" Grid.Row="1" Margin="0,5,0,0"/>
+                            </Grid>
+                        </TabItem>
+                        
+                        <!-- Вкладка: Цвета -->
+                        <TabItem Header="Цвета">
+                            <Grid RowDefinitions="*, Auto">
+                                <ListBox Name="ColorsListBox" Grid.Row="0">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="models:ColorAsset">
+                                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                                <Border Width="24" Height="24" Background="{Binding Hex}" BorderBrush="Gray" BorderThickness="1"/>
+                                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <Button Content="+ Добавить цвет" Click="AddColorAsset_Click" Grid.Row="1" Margin="0,5,0,0"/>
+                            </Grid>
+                        </TabItem>
+                        
+                        <!-- Вкладка: Шрифты -->
+                        <TabItem Header="Шрифты">
+                            <Grid RowDefinitions="*, Auto">
+                                <ListBox Name="FontsListBox" Grid.Row="0">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="models:FontAsset">
+                                            <TextBlock Text="{Binding FileName}"/>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <Button Content="+ Добавить шрифт" Click="AddFontAsset_Click" Grid.Row="1" Margin="0,5,0,0"/>
+                            </Grid>
+                        </TabItem>
+                        
+                    </TabControl>
+                </StackPanel>
+            </ScrollViewer>
         </Border>
     </Grid>
 </Window>
