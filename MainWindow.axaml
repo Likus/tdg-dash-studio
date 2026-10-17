@@ -41,10 +41,19 @@
             </StackPanel>
         </Border>
 
+        <!-- 🔥 ПАНЕЛЬ ИНСТРУМЕНТОВ ТИПОВ ЭЛЕМЕНТОВ -->
+        <Border Grid.Row="0" Grid.Column="0" Background="#2D2D30" Padding="5" Margin="0,40,0,0">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+                <TextBlock Text="Добавить:" Foreground="White" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <Button Content="🖼 Изображение" Click="CreateImage_Click" Background="#3E3E42" Foreground="White"/>
+                <!-- Сюда позже добавим: TEXT, RECTANGLE, ARROW, BAR_T, DIGT, TICKS -->
+            </StackPanel>
+        </Border>
+
         <!-- СЛЕВА: Холст -->
          <Border Grid.Row="1" Grid.Column="0" Background="#2D2D30" Margin="10">
             <Canvas Name="EditorCanvas" 
-                    Background="#1E1E1E" 
+                    Background="Black" 
                     Width="1024" Height="600"
                     ClipToBounds="True"
                     PointerPressed="Canvas_PointerPressed"
@@ -63,6 +72,10 @@
                 <StackPanel Spacing="10">
                     <TextBlock Text="Свойства" FontWeight="Bold" Foreground="White"/>
                     
+                    <!-- ПОЛЕ ИМЕНИ -->
+                    <TextBlock Text="Имя:" Foreground="White"/>
+                    <TextBox Text="{Binding Name, Mode=TwoWay, TargetNullValue=—}" Watermark="Имя элемента"/>
+
                     <TextBlock Text="X:" Foreground="White"/>
                     <TextBox Text="{Binding X, Mode=TwoWay, FallbackValue=0, TargetNullValue=—}" Watermark="Координата X"/>
                     
@@ -83,7 +96,6 @@
                         </StackPanel>
                     </StackPanel>
                     
-                    <Button Content="Добавить тестовую картинку" Click="AddImage_Click" Margin="0,20,0,0"/>
                     <Button Content="Сохранить проект (JSON)" Click="SaveProject_Click"/>
                     <!-- СПИСОК ЭЛЕМЕНТОВ -->
                     <TextBlock Text="Элементы страницы" FontWeight="Bold" Foreground="White" Margin="0,20,0,5"/>
@@ -116,7 +128,7 @@
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="models:ImageAsset">
                                             <StackPanel Orientation="Horizontal" Spacing="5">
-                                                <Image Source="{Binding PreviewPath}" Width="32" Height="32" Stretch="Uniform"/>
+                                                <Image Source="{Binding PreviewImage}" Width="32" Height="32" Stretch="Uniform"/>
                                                 <TextBlock Text="{Binding FileName}" VerticalAlignment="Center"/>
                                             </StackPanel>
                                         </DataTemplate>

@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using tdg_dash_studio.Models;
 using tdg_dash_studio.Helpers;
 using System;
@@ -36,7 +37,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             }
         }
     }
-    private Image? _selectedUiElement;
+    private Control? _selectedUiElement;
     private SelectionFrame? _selectionFrame;
     private ProjectAssets _assets = new();
     
@@ -57,8 +58,23 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private double _rotateStartAngle;           // угол мыши в начале драга (градусы)
     private double _rotateElementStartRotation; // поворот элемента в начале драга
 
+    private readonly DateTime _createdAt = DateTime.Now;
+    private DispatcherTimer? _autosaveTimer;
+
     public MainWindow()
     {
+        // Создаём рабочую папку проекта
+        InitializeWorkDirectory();
+
+        _elements.CollectionChanged += (_, e) =>
+        {
+            if (e.NewItems != null)
+                foreach (Element el in e.NewItems) el.PropertyChanged += ElementChanged;
+            if (e.OldItems != null)
+                foreach (Element el in e.OldItems) el.PropertyChanged -= ElementChanged;
+            ScheduleAutosave();
+        };
+
         InitializeComponent();
 
         _selectionFrame = new SelectionFrame(EditorCanvas);
@@ -70,6 +86,21 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         InitializePages();
         InitializeAssets();
+
+        WriteWorkProject();
+    }
+
+    private void ElementChanged(object? sender, PropertyChangedEventArgs e) => ScheduleAutosave();
+
+    private void InitializeWorkDirectory()
+    {
+        var workDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "_work");
+        var assetsDir = Path.Combine(workDir, "assets");
+        var imagesDir = Path.Combine(assetsDir, "images");
+        var fontsDir = Path.Combine(assetsDir, "fonts");
+        
+        Directory.CreateDirectory(imagesDir);
+        Directory.CreateDirectory(fontsDir);
     }
 
     public event PropertyChangedEventHandler PropertyChanged;
@@ -102,6 +133,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _assets.Colors.Add(new ColorAsset { Name = "White", Hex = "#FFFFFFFF" });
         _assets.Colors.Add(new ColorAsset { Name = "Green", Hex = "#FF19CE3D" });
         _assets.Colors.Add(new ColorAsset { Name = "Red", Hex = "#FFFF0000" });
+
+        _assets.Images.CollectionChanged += (_, _) => ScheduleAutosave();
+        _assets.Colors.CollectionChanged += (_, _) => ScheduleAutosave();
+        _assets.Fonts.CollectionChanged += (_, _) => ScheduleAutosave();
     }
 
     private void PagesListBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -135,36 +170,56 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         
         foreach (var element in pageElements)
         {
-            if (element.Type == "IMAGE" && !string.IsNullOrEmpty(element.ImagePath))
+            if (element.Type != "IMAGE") continue;
+            
+            var asset = FindImageAsset(element.ImageAssetId);
+            var bmp = (asset != null && File.Exists(asset.FullPath)) ? LoadBitmap(asset.FullPath) : null;
+
+            Control uiElement;
+    
+            if (bmp != null)
             {
-                var img = new Image
+                // Нормальный элемент с картинкой
+                uiElement = new Image
                 {
-                    Source = new Bitmap(element.ImagePath),
-                    RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative),
-                    Stretch = Stretch.Fill,
-                    Tag = element
+                    Source = bmp,
+                    Stretch = Stretch.Fill
                 };
-                
-                // BINDING: Привязываем UI напрямую к модели!
-                img.Bind(Canvas.LeftProperty, new Binding("X") { Source = element });
-                img.Bind(Canvas.TopProperty, new Binding("Y") { Source = element });
-
-                // Привязываем размеры к модели (вместо жёстко заданных 100x100)
-                img.Bind(Image.WidthProperty, new Binding("Width") { Source = element });
-                img.Bind(Image.HeightProperty, new Binding("Height") { Source = element });
-                
-                // Настраиваем трансформации (поворот и масштаб)
-                var rotateTransform = new RotateTransform();
-                rotateTransform.Bind(RotateTransform.AngleProperty, new Binding("Rotation") { Source = element });
-
-                var transformGroup = new TransformGroup();
-                //transformGroup.Children.Add(scaleTransform);
-                transformGroup.Children.Add(rotateTransform);
-                
-                img.RenderTransform = transformGroup;
-                
-                EditorCanvas.Children.Add(img);
             }
+            else
+            {
+                // 🔥 Ассет не найден — красный квадрат
+                uiElement = new Border
+                {
+                    Background = new SolidColorBrush(Colors.DarkRed),
+                    BorderBrush = new SolidColorBrush(Colors.Red),
+                    BorderThickness = new Thickness(2)
+                };
+            }
+            uiElement.Tag = element; 
+            
+            // BINDING: Привязываем UI напрямую к модели!
+            uiElement.Bind(Canvas.LeftProperty, new Binding("X") { Source = element });
+            uiElement.Bind(Canvas.TopProperty, new Binding("Y") { Source = element });
+
+            // Привязываем размеры к модели (вместо жёстко заданных 100x100)
+            uiElement.Bind(Image.WidthProperty, new Binding("Width") { Source = element });
+            uiElement.Bind(Image.HeightProperty, new Binding("Height") { Source = element });
+            
+            // Настраиваем трансформации (поворот и масштаб)
+            var rotateTransform = new RotateTransform();
+            rotateTransform.Bind(RotateTransform.AngleProperty, new Binding("Rotation") { Source = element });
+
+            var transformGroup = new TransformGroup();
+            //transformGroup.Children.Add(scaleTransform);
+            transformGroup.Children.Add(rotateTransform);
+            
+            uiElement.RenderTransform = transformGroup;
+            
+            EditorCanvas.Children.Add(uiElement);
+            
+            //element.PropertyChanged -= Element_PropertyChanged; // Сначала отписываемся (на случай повторного вызова)
+            //element.PropertyChanged += Element_PropertyChanged;
         }
 
         _selectionFrame?.Hide();
@@ -176,48 +231,59 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         RefreshElementsList();
     }
 
-    // Кнопка: Добавить картинку
-    private void AddImage_Click(object? sender, RoutedEventArgs e)
+    private ImageAsset? FindImageAsset(string id) =>
+        string.IsNullOrEmpty(id) ? null : _assets.Images.FirstOrDefault(a => a.Id == id);
+
+    // Читаем в память, чтобы не держать файл открытым — иначе повторный импорт
+    // с таким же именем не сможет его перезаписать
+    private static Bitmap LoadBitmap(string path) =>
+        new Bitmap(new MemoryStream(File.ReadAllBytes(path)));
+
+    /*private void Element_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        // Для теста берем любую картинку из папки с проектом
-        string testImagePath = AssetPath("nils.png");
-        if (!File.Exists(testImagePath))
+        // При изменении Name обновляем список элементов
+        if (e.PropertyName == nameof(Element.Name))
         {
-            ShowMessageBox($"Ассет не найден:\n{testImagePath}\n\nПоложи картинку в Assets/ и пересобери проект.");
+            RefreshElementsList();
+        }
+    }*/
+
+    private void CreateImage_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_assets.Images.Count == 0)
+        {
+            ShowMessageBox("Библиотека изображений пуста. Добавьте изображения через библиотеку.");
+            return;
+        }
+        
+        // Берём первое изображение из библиотеки (позже будет диалог выбора)
+        var imageAsset = _assets.Images[0];
+        
+        if (!File.Exists(imageAsset.FullPath))
+        {
+            ShowMessageBox($"Файл не найден: {imageAsset.FullPath}");
             return;
         }
 
-        var bitmap = new Bitmap(testImagePath);
-        double realWidth = bitmap.Size.Width;
-        double realHeight = bitmap.Size.Height;
-
+        var bitmap = LoadBitmap(imageAsset.FullPath);
+        
         var element = new Element
         {
             Page = _currentPage,
-            AssetIndex = 0,
-            X = 100, Y = 100,
+            Type = "IMAGE",
+            Name = $"Image {_elements.Count + 1}",
+            X = 100 + (_elements.Count * 20),
+            Y = 100 + (_elements.Count * 20),
+            Width = bitmap.Size.Width,
+            Height = bitmap.Size.Height,
             Rotation = 0,
-            ImagePath = testImagePath,
-            Width = realWidth,
-            Height = realHeight,
-            Name = $"Image {_elements.Count + 1}"
+            ImageAssetId = imageAsset.Id // Связь с ассетом по ID
         };
+        
         _elements.Add(element);
-
-        var img = new Image
-        {
-            Source = new Bitmap(testImagePath),
-            Width = 100, Height = 100, // Задай реальные размеры картинки тут
-            RenderTransformOrigin = new Avalonia.RelativePoint(0.5, 0.5, Avalonia.RelativeUnit.Relative)
-        };
+        RefreshCanvas();
         
-        // Привязываем UI элемент к модели
-        img.Tag = element; 
-        
-        RefreshCanvas(); // Перерисовываем, чтобы создать UI-элемент с биндингами
-        
-        // Находим только что созданный UI-элемент и выбираем его
-        var uiImg = EditorCanvas.Children.OfType<Image>().LastOrDefault(i => i.Tag == element);
+        var uiImg = EditorCanvas.Children.OfType<Control>().LastOrDefault(i => i.Tag == element);
         if (uiImg != null) SelectElement(element, uiImg);
     }
 
@@ -227,21 +293,28 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (_isResizing || _isRotating) return;
         EditorCanvas.Focus();
         var pos = e.GetPosition(EditorCanvas);
+
+    Console.WriteLine($"[DEBUG] Click at: X={pos.X:F0}, Y={pos.Y:F0}");
+    Console.WriteLine($"[DEBUG] Children count: {EditorCanvas.Children.Count}");
         
         // Ищем, по какому элементу кликнули (перебираем с верха вниз)
         foreach (var child in EditorCanvas.Children.Reverse())
         {
-            if (child is Image img && child.Tag is Element element)
+            Console.WriteLine($"[DEBUG] Child: {child.GetType().Name}, Tag: {child.Tag?.GetType().Name ?? "null"}");
+            if (child.Tag is Element element)
             {
+                Console.WriteLine($"[DEBUG] Found element: {element.Name} at X={element.X:F0}, Y={element.Y:F0}");
                 var local = ToLocal(pos,
                     element.X + element.Width / 2,
                     element.Y + element.Height / 2,
                     element.Rotation);
 
                 var bounds = new Rect(element.X, element.Y, element.Width, element.Height);
+                Console.WriteLine($"[DEBUG] Bounds: {bounds}, Local: {local}, Contains: {bounds.Contains(local)}");
                 if (bounds.Contains(local))
                 {
-                    SelectElement(element, img);
+                    Console.WriteLine($"[DEBUG] SELECTED: {element.Name}");
+                    SelectElement(element, child);
                     _isDragging = true;
                     _startMousePos = pos;
                     _startElementX = element.X;
@@ -250,6 +323,36 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                     return;
                 }
             }
+        }
+        Console.WriteLine("[DEBUG] No element selected");
+        // Если клик не попал ни на один элемент — сбрасываем выделение
+        ClearSelection();
+    }
+
+    private void ClearSelection()
+    {
+        if (_selectedElement != null)
+        {
+            _selectedElement.PropertyChanged -= SelectedElement_PropertyChanged;
+        }
+        
+        SelectedElement = null;
+        _selectedUiElement = null;
+        
+        _selectionFrame?.Hide();
+        
+        // Очищаем DataContext панели свойств
+        var panel = this.FindControl<Border>("PropertiesPanel");
+        if (panel != null)
+        {
+            panel.DataContext = null;
+        }
+        
+        // Снимаем выделение в списке элементов
+        var listBox = this.FindControl<ListBox>("ElementsListBox");
+        if (listBox != null)
+        {
+            listBox.SelectedItem = null;
         }
     }
 
@@ -361,6 +464,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         if (SelectedElement == null) return;
         
+        //SelectedElement.PropertyChanged -= Element_PropertyChanged; // Отписываемся
         _elements.Remove(SelectedElement);
         SelectedElement = null;
         _selectedUiElement = null;
@@ -379,9 +483,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             DeleteElement_Click(sender, e);
             e.Handled = true;
         }
+        else if (e.Key == Key.Escape && SelectedElement != null)
+        {
+            ClearSelection();
+            e.Handled = true;
+        }
     }
 
-    private void SelectElement(Element element, Image uiElement)
+    private void SelectElement(Element element, Control uiElement)
     {
         if (_selectedElement != null)
         {
@@ -432,58 +541,21 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     // Сохранение в наш JSON
     private void SaveProject_Click(object? sender, RoutedEventArgs e)
     {
-        try
-        {
-            // Используем абсолютный путь - папка с .exe файлом
-            string savePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "project.json");
-            
-            var pagesWithContent = _elements
-                .GroupBy(el => el.Page)
-                .OrderBy(g => g.Key)
-                .Select(g => g.Key)
-                .ToList();
-
-            var project = new 
-            {
-                metadata = new { format = "TDG_DASH_STUDIO_PROJECT", version = "1.0", app = "TDG Dash Studio", totalPages = 10 },
-                canvas = new { width = 1024, height = 600 },
-                pages = pagesWithContent,
-                assets = new 
-                { 
-                    images = _assets.Images.ToList(),
-                    colors = _assets.Colors.ToList(),
-                    fonts = _assets.Fonts.ToList()
-                },
-                elements = _elements.ToList()
-            };
-            
-            string json = JsonSerializer.Serialize(project, new JsonSerializerOptions { 
-                WriteIndented = true,
-                DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-            });
-            
-            File.WriteAllText(savePath, json);
-            
-            // Показываем сообщение об успехе
-            ShowMessageBox($"Проект успешно сохранен в:\n{savePath}\n\nКоличество слоев: {_elements.Count}");
-        }
-        catch (Exception ex)
-        {
-            ShowMessageBox($"Ошибка при сохранении:\n{ex.Message}\n\nStack trace:\n{ex.StackTrace}");
-        }
+        WriteWorkProject();
+        ShowMessageBox("Проект сохранён в _work/project.json");
     }
 
     // Вспомогательный метод для показа сообщений (простая реализация через консоль)
     private void ShowMessageBox(string message)
     {
-        Console.WriteLine("=== СООБЩЕНИЕ ===");
-        Console.WriteLine(message);
-        Console.WriteLine("=================");
+        //Console.WriteLine("=== СООБЩЕНИЕ ===");
+        //Console.WriteLine(message);
+        //Console.WriteLine("=================");
         
         // Если хочешь видеть в UI, можно использовать диалог Avalonia:
-        // var msgBox = new Window { Title = "Сообщение", Width = 400, Height = 200 };
-        // msgBox.Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap };
-        // msgBox.ShowDialog(this);
+        var msgBox = new Window { Title = "Сообщение", Width = 400, Height = 200 };
+        msgBox.Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap };
+        msgBox.ShowDialog(this);
     }
 
     private static string AssetPath(string fileName)
@@ -620,19 +692,23 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         
         if (files == null || files.Count == 0) return;
         
+        var workDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "_work");
+        
         foreach (var file in files)
         {
             var sourcePath = file.Path.LocalPath;
             var fileName = Path.GetFileName(sourcePath);
-            var destPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "assets", fileName);
+            var destPath = Path.Combine(workDir, "assets", "images", fileName);
             
-            Directory.CreateDirectory(Path.GetDirectoryName(destPath)!);
+            // Копируем файл в рабочую папку
             File.Copy(sourcePath, destPath, overwrite: true);
+            
+            var relativePath = Path.GetRelativePath(workDir, destPath);
             
             _assets.Images.Add(new ImageAsset
             {
                 FileName = fileName,
-                FullPath = destPath
+                RelativePath = relativePath
             });
         }
     }
@@ -667,15 +743,77 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var file = files[0];
         var sourcePath = file.Path.LocalPath;
         var fileName = Path.GetFileName(sourcePath);
-        var destPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "assets", fileName);
         
-        Directory.CreateDirectory(Path.GetDirectoryName(destPath)!);
+        var workDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "_work");
+        var destPath = Path.Combine(workDir, "assets", "fonts", fileName);
+        
+        // Копируем файл в рабочую папку
         File.Copy(sourcePath, destPath, overwrite: true);
+        
+        var relativePath = Path.GetRelativePath(workDir, destPath);
         
         _assets.Fonts.Add(new FontAsset
         {
             FileName = fileName,
-            FullPath = destPath
+            RelativePath = relativePath
         });
+    }
+
+    private void ScheduleAutosave()
+    {
+        _autosaveTimer ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+        _autosaveTimer.Tick -= AutosaveTimer_Tick;
+        _autosaveTimer.Tick += AutosaveTimer_Tick;
+        _autosaveTimer.Stop();
+        _autosaveTimer.Start();
+    }
+
+    private void AutosaveTimer_Tick(object? sender, EventArgs e)
+    {
+        _autosaveTimer!.Stop();
+        WriteWorkProject();
+    }
+
+    private void WriteWorkProject()
+    {
+        try
+        {
+            var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "_work", "project.json");
+            var json = JsonSerializer.Serialize(BuildProjectDocument(),
+                new JsonSerializerOptions { WriteIndented = true });
+            File.WriteAllText(path, json);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[AUTOSAVE ERROR] {ex.Message}");
+        }
+    }
+
+    private object BuildProjectDocument()
+    {
+        var pagesWithContent = _elements
+            .GroupBy(el => el.Page).OrderBy(g => g.Key).Select(g => g.Key).ToList();
+
+        return new
+        {
+            metadata = new
+            {
+                format = "TDG_DASH_STUDIO_PROJECT",
+                version = "1.0",
+                app = "TDG Dash Studio",
+                createdAt = _createdAt.ToString("o"),
+                modifiedAt = DateTime.Now.ToString("o"),
+                totalPages = 10
+            },
+            canvas = new { width = 1024, height = 600 },
+            pages = pagesWithContent,
+            assets = new
+            {
+                images = _assets.Images.ToList(),
+                colors = _assets.Colors.ToList(),
+                fonts = _assets.Fonts.ToList()
+            },
+            elements = _elements.ToList()
+        };
     }
 }

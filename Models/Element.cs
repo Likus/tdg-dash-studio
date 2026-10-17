@@ -7,6 +7,7 @@ namespace tdg_dash_studio.Models
 {
     public class Element : INotifyPropertyChanged
     {
+        private string _name = "Element";
         private double _x;
         private double _y;
         private double _width = 100;
@@ -17,7 +18,18 @@ namespace tdg_dash_studio.Models
         public string Id { get; set; } = Guid.NewGuid().ToString();
         public string Type { get; set; } = "IMAGE"; // IMAGE, TEXT, RECTANGLE, ARROW, BAR, DIGT, etc.
         public int Page { get; set; } = 1;
-        public string Name { get; set; } = "Element";
+        public string Name 
+        { 
+            get => _name; 
+            set 
+            { 
+                if (_name != value) 
+                { 
+                    _name = value; 
+                    OnPropertyChanged(); 
+                } 
+            } 
+        }
 
         // Общие свойства для всех типов
         public double X
@@ -58,10 +70,7 @@ namespace tdg_dash_studio.Models
         public string Text { get; set; } = ""; // Для TEXT
         public int FontIndex { get; set; } = -1; // Для TEXT, DIGT
         public int ColorIndex { get; set; } = -1; // Для TEXT, RECTANGLE
-        
-        // Временное поле для UI, не сохраняется в JSON
-        [JsonIgnore] 
-        public string ImagePath { get; set; } = ""; 
+        public string ImageAssetId { get; set; } = ""; // ID ассета из библиотеки
 
         public event PropertyChangedEventHandler PropertyChanged;
         protected void OnPropertyChanged([CallerMemberName] string name = null) =>

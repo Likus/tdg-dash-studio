@@ -1,0 +1,11 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Avalonia: tdg dash studio",
+            "type": "dotnet",
+            "request": "launch",
+            "projectPath": "${workspaceFolder}/tdg dash studio.csproj"
+        }
+    ]
+}

@@ -36,7 +36,8 @@ namespace tdg_dash_studio.Helpers
             _frameContainer = new Canvas
             {
                 Width = _canvas.Width,
-                Height = _canvas.Height
+                Height = _canvas.Height,
+                //IsHitTestVisible = false  // Контейнер не перехватывает клики
             };
             _canvas.Children.Add(_frameContainer);
 
