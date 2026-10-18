@@ -18,6 +18,8 @@ using System.Linq;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.IO.Compression;
+using System.Security.Cryptography;
 
 namespace tdg_dash_studio;
 
@@ -44,6 +46,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     
     private readonly int[] _pages = Enumerable.Range(1, 10).ToArray();
     private int _currentPage = 1;
+    private bool _isDirty = false;
 
     // Для перетаскивания
     private bool _isDragging = false;
@@ -61,6 +64,29 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private readonly DateTime _createdAt = DateTime.Now;
     private DispatcherTimer? _autosaveTimer;
+
+    private void MarkAsDirty()
+    {
+        if (!_isDirty)
+        {
+            _isDirty = true;
+            UpdateWindowTitle();
+        }
+    }
+
+    private void MarkAsClean()
+    {
+        if (_isDirty)
+        {
+            _isDirty = false;
+            UpdateWindowTitle();
+        }
+    }
+
+    private void UpdateWindowTitle()
+    {
+        Title = _isDirty ? "TDG Dash Studio *" : "TDG Dash Studio";
+    }
 
     public MainWindow()
     {
@@ -89,7 +115,143 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         InitializePages();
         InitializeAssets();
 
-        WriteWorkProject();
+        // Отслеживаем изменения элементов
+        _elements.CollectionChanged += (_, _) => MarkAsDirty();
+
+        // Отслеживаем изменения ассетов
+        _assets.Images.CollectionChanged += (_, _) => MarkAsDirty();
+        _assets.Colors.CollectionChanged += (_, _) => MarkAsDirty();
+        _assets.Fonts.CollectionChanged += (_, _) => MarkAsDirty();
+
+        // Отслеживаем закрытие окна
+        this.Closing += MainWindow_Closing;
+
+        // Автозагрузка проекта из _work/
+        //LoadProjectFromWorkDirectory();
+        this.Opened += MainWindow_Opened;
+    }
+
+    private async void MainWindow_Opened(object? sender, EventArgs e)
+    {
+        // Отписываемся, чтобы этот код сработал только один раз при запуске
+        this.Opened -= MainWindow_Opened;
+        
+        // Теперь окно полностью видимо, и ShowMessageBox/ShowConfirm будут работать корректно
+        LoadProjectFromWorkDirectory();
+    }
+
+    private async void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (!_isDirty) return;
+        
+        // Отменяем закрытие
+        e.Cancel = true;
+        
+        var result = await ShowSaveConfirmation();
+        
+        if (result == SaveConfirmationResult.Save)
+        {
+            await SaveProjectAndClose();
+        }
+        else if (result == SaveConfirmationResult.DontSave)
+        {
+            _isDirty = false;
+            Close();
+        }
+        // Cancel - ничего не делаем, окно остаётся открытым
+    }
+
+    private enum SaveConfirmationResult { Save, DontSave, Cancel }
+
+    private async Task<SaveConfirmationResult> ShowSaveConfirmation()
+    {
+        var window = new Window
+        {
+            Title = "Сохранить изменения?",
+            Width = 400,
+            Height = 200,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = new SolidColorBrush(Color.Parse("#2D2D30"))
+        };
+        
+        var tcs = new TaskCompletionSource<SaveConfirmationResult>();
+        
+        var panel = new StackPanel { Margin = new Thickness(20), Spacing = 15 };
+        
+        panel.Children.Add(new TextBlock 
+        { 
+            Text = "Есть несохранённые изменения.\nСохранить перед закрытием?", 
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = Brushes.White
+        });
+        
+        var buttonPanel = new StackPanel 
+        { 
+            Orientation = Avalonia.Layout.Orientation.Horizontal, 
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
+            Spacing = 10
+        };
+        
+        var saveButton = new Button { Content = "Сохранить", Width = 100 };
+        saveButton.Click += (_, _) => { tcs.SetResult(SaveConfirmationResult.Save); window.Close(); };
+        
+        var dontSaveButton = new Button { Content = "Не сохранять", Width = 100 };
+        dontSaveButton.Click += (_, _) => { tcs.SetResult(SaveConfirmationResult.DontSave); window.Close(); };
+        
+        var cancelButton = new Button { Content = "Отмена", Width = 80 };
+        cancelButton.Click += (_, _) => { tcs.SetResult(SaveConfirmationResult.Cancel); window.Close(); };
+        
+        buttonPanel.Children.Add(saveButton);
+        buttonPanel.Children.Add(dontSaveButton);
+        buttonPanel.Children.Add(cancelButton);
+        panel.Children.Add(buttonPanel);
+        
+        window.Content = panel;
+        await window.ShowDialog(this);
+        
+        return await tcs.Task;
+    }
+
+    private async Task SaveProjectAndClose()
+    {
+        var file = await this.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Сохранить проект",
+            SuggestedFileName = "project",
+            DefaultExtension = "tdgds",
+            FileTypeChoices = new[]
+            {
+                new FilePickerFileType("TDG Dash Studio Project")
+                {
+                    Patterns = new[] { "*.tdgds" }
+                }
+            }
+        });
+        
+        if (file == null) return; // Пользователь отменил сохранение
+        
+        var savePath = file.Path.LocalPath;
+        
+        try
+        {
+            WriteWorkProject();
+            
+            var workDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "_work");
+            var checksum = CalculateProjectChecksum(workDir);
+            var checksumPath = Path.Combine(workDir, "checksum.sha256");
+            File.WriteAllText(checksumPath, checksum);
+            
+            if (File.Exists(savePath)) File.Delete(savePath);
+            ZipFile.CreateFromDirectory(workDir, savePath);
+            File.Delete(checksumPath);
+            
+            _isDirty = false;
+            Close();
+        }
+        catch (Exception ex)
+        {
+            ShowMessageBox($"Ошибка сохранения:\n{ex.Message}");
+        }
     }
 
     private void ElementChanged(object? sender, PropertyChangedEventArgs e) => ScheduleAutosave();
@@ -194,7 +356,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             }
             else
             {
-                // 🔥 Ассет не найден — красный квадрат
+                // Ассет не найден — красный квадрат
                 uiElement = new Border
                 {
                     Background = new SolidColorBrush(Colors.DarkRed),
@@ -549,8 +711,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void SelectedElement_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        // 🔥 Обновляем рамку при любом изменении свойств элемента
+        // Обновляем рамку при любом изменении свойств элемента
         UpdateSelectionFrame();
+        MarkAsDirty(); // Помечаем как изменённый
     }
 
     private void UpdateSelectionFrame()
@@ -566,11 +729,69 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         );
     }
 
-    // Сохранение в наш JSON
-    private void SaveProject_Click(object? sender, RoutedEventArgs e)
+    // Сохранение
+    private async void SaveProject_Click(object? sender, RoutedEventArgs e)
     {
-        WriteWorkProject();
-        ShowMessageBox("Проект сохранён в _work/project.json");
+        var file = await this.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Сохранить проект",
+            SuggestedFileName = "project",
+            DefaultExtension = "tdgds",
+            FileTypeChoices = new[]
+            {
+                new FilePickerFileType("TDG Dash Studio Project")
+                {
+                    Patterns = new[] { "*.tdgds" }
+                }
+            }
+        });
+        
+        if (file == null) return;
+        
+        var savePath = file.Path.LocalPath;
+        
+        try
+        {
+            // Резервная копия: если файл уже существует, переименовываем в .bak
+            if (File.Exists(savePath))
+            {
+                var backupPath = savePath + ".bak";
+                
+                // Если бэкап уже существует — удаляем старый
+                if (File.Exists(backupPath))
+                {
+                    File.Delete(backupPath);
+                }
+                
+                // Переименовываем текущий файл в бэкап
+                File.Move(savePath, backupPath);
+            }
+
+            // Сначала записываем актуальный project.json в _work/
+            WriteWorkProject();
+            
+            var workDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "_work");
+            
+            // Вычисляем и сохраняем контрольную сумму
+            var checksum = CalculateProjectChecksum(workDir);
+            var checksumPath = Path.Combine(workDir, "checksum.sha256");
+            File.WriteAllText(checksumPath, checksum);
+
+            // Если файл уже существует — удаляем (ZipFile не перезаписывает)
+            if (File.Exists(savePath)) File.Delete(savePath);
+            
+            // Создаём ZIP-архив из содержимого _work/
+            ZipFile.CreateFromDirectory(workDir, savePath);
+
+            File.Delete(checksumPath);
+            
+            MarkAsClean();
+            ShowMessageBox($"Проект сохранён:\n{savePath}");
+        }
+        catch (Exception ex)
+        {
+            ShowMessageBox($"Ошибка сохранения:\n{ex.Message}");
+        }
     }
 
     // Вспомогательный метод для показа сообщений (простая реализация через консоль)
@@ -807,8 +1028,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         try
         {
             var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "_work", "project.json");
-            var json = JsonSerializer.Serialize(BuildProjectDocument(),
-                new JsonSerializerOptions { WriteIndented = true });
+            var doc = BuildProjectDocument();
+            var json = JsonSerializer.Serialize(doc, new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(path, json);
         }
         catch (Exception ex)
@@ -817,31 +1038,35 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
-    private object BuildProjectDocument()
+    private ProjectDocument BuildProjectDocument()
     {
         var pagesWithContent = _elements
             .GroupBy(el => el.Page).OrderBy(g => g.Key).Select(g => g.Key).ToList();
-
-        return new
+        
+        return new ProjectDocument
         {
-            metadata = new
+            Metadata = new ProjectMetadata
             {
-                format = "TDG_DASH_STUDIO_PROJECT",
-                version = "1.0",
-                app = "TDG Dash Studio",
-                createdAt = _createdAt.ToString("o"),
-                modifiedAt = DateTime.Now.ToString("o"),
-                totalPages = 10
+                Format = "TDG_DASH_STUDIO_PROJECT",
+                Version = "1.0",
+                App = "TDG Dash Studio",
+                CreatedAt = _createdAt.ToString("o"),
+                ModifiedAt = DateTime.Now.ToString("o"),
+                TotalPages = 10
             },
-            canvas = new { width = 1024, height = 600 },
-            pages = pagesWithContent,
-            assets = new
+            Canvas = new CanvasSettings
             {
-                images = _assets.Images.ToList(),
-                colors = _assets.Colors.ToList(),
-                fonts = _assets.Fonts.ToList()
+                Width = 1024,
+                Height = 600
             },
-            elements = _elements.ToList()
+            Pages = pagesWithContent,
+            Assets = new ProjectAssets
+            {
+                Images = _assets.Images,
+                Colors = _assets.Colors,
+                Fonts = _assets.Fonts
+            },
+            Elements = _elements.ToList()
         };
     }
 
@@ -1132,5 +1357,345 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         await window.ShowDialog(this);
         
         return await tcs.Task;
+    }
+
+    private async void NewProject_Click(object? sender, RoutedEventArgs e)
+    {
+        // Подтверждение, если есть элементы
+        if (_elements.Count > 0 || _assets.Images.Count > 0 || _assets.Colors.Count > 0 || _assets.Fonts.Count > 0)
+        {
+            var confirm = await ShowConfirm("Создать новый проект?\nВсе несохранённые изменения будут потеряны.");
+            if (!confirm) return;
+        }
+        
+        // 1. Очистка модели в памяти
+        _elements.Clear();
+        _assets.Images.Clear();
+        _assets.Colors.Clear();
+        _assets.Fonts.Clear();
+        
+        // 2. Очистка _work/
+        var workDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "_work");
+        
+        try
+        {
+            if (Directory.Exists(workDir))
+            {
+                Directory.Delete(workDir, recursive: true);
+            }
+            
+            // 3. Создание структуры заново
+            InitializeWorkDirectory();
+        }
+        catch (Exception ex)
+        {
+            ShowMessageBox($"Ошибка при очистке рабочей папки:\n{ex.Message}");
+            return;
+        }
+        
+        // 4. Обновление UI
+        SelectedElement = null;
+        _selectedUiElement = null;
+        _selectionFrame?.Hide();
+        
+        var propertiesPanel = this.FindControl<Border>("PropertiesPanel");
+        if (propertiesPanel != null) propertiesPanel.DataContext = null;
+        
+        RefreshCanvas();
+        RefreshElementsList();
+        
+        // 5. Создание пустого project.json
+        WriteWorkProject();
+        
+        MarkAsClean();
+        ShowMessageBox("Новый проект создан");
+    }
+
+    private async void OpenProject_Click(object? sender, RoutedEventArgs e)
+    {
+        // Подтверждение, если есть несохранённые изменения
+        if (_elements.Count > 0 || _assets.Images.Count > 0)
+        {
+            var confirm = await ShowConfirm("Открыть проект?\nВсе несохранённые изменения будут потеряны.");
+            if (!confirm) return;
+        }
+        
+        var file = await this.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Открыть проект",
+            AllowMultiple = false,
+            FileTypeFilter = new[]
+            {
+                new FilePickerFileType("TDG Dash Studio Project")
+                {
+                    Patterns = new[] { "*.tdgds" }
+                }
+            }
+        });
+        
+        if (file == null || file.Count == 0) return;
+        
+        var openPath = file[0].Path.LocalPath;
+        LoadProjectFromTdgds(openPath);
+    }
+
+    private void LoadProjectFromTdgds(string tdgdsPath)
+    {
+        var workDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "_work");
+        var warnings = new List<string>();
+        
+        try
+        {
+            // 1. Очистка _work/
+            if (Directory.Exists(workDir))
+            {
+                Directory.Delete(workDir, recursive: true);
+            }
+            
+            // 2. Распаковка ZIP в _work/
+            ZipFile.ExtractToDirectory(tdgdsPath, workDir);
+
+            VerifyChecksum(workDir, warnings, Path.GetFileName(tdgdsPath));
+            
+            // 3. Проверка наличия project.json
+            var jsonPath = Path.Combine(workDir, "project.json");
+            if (!File.Exists(jsonPath))
+            {
+                throw new Exception("Файл project.json не найден в архиве");
+            }
+            
+            // 4. Чтение и парсинг JSON
+            var json = File.ReadAllText(jsonPath);
+            var doc = JsonSerializer.Deserialize<ProjectDocument>(json);
+            
+            if (doc == null)
+            {
+                throw new Exception("Не удалось прочитать проект из архива");
+            }
+            
+            // 5. Загрузка с мягкой валидацией
+            LoadProjectFromDocument(doc, Path.GetFileName(tdgdsPath), warnings);
+        }
+        catch (Exception ex)
+        {
+            ShowMessageBox($"Ошибка открытия проекта:\n{ex.Message}");
+        }
+    }
+
+    private void LoadProjectFromWorkDirectory()
+    {
+        var workDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "_work");
+        var jsonPath = Path.Combine(workDir, "project.json");
+        //var warnings = new List<string>();
+        
+        if (!File.Exists(jsonPath))
+        {
+            // Нет проекта в _work/ — просто создаём пустой project.json
+            WriteWorkProject();
+            return;
+        }
+        
+        try
+        {
+            //VerifyChecksum(workDir, warnings, "рабочая папка");
+
+            var json = File.ReadAllText(jsonPath);
+            var doc = JsonSerializer.Deserialize<ProjectDocument>(json);
+            
+            if (doc == null)
+            {
+                ShowMessageBox("⚠️ Не удалось прочитать проект из рабочей папки.\nСоздан новый пустой проект.");
+                WriteWorkProject();
+                return;
+            }
+            
+            LoadProjectFromDocument(doc, "рабочая папка", new List<string>());
+        }
+        catch (Exception ex)
+        {
+            ShowMessageBox($"⚠️ Ошибка при автозагрузке проекта:\n{ex.Message}\n\nСоздан новый пустой проект.");
+            WriteWorkProject();
+        }
+    }
+
+    private void LoadProjectFromDocument(ProjectDocument doc, string sourceName, List<string> existingWarnings)
+    {
+        var warnings = existingWarnings ?? new List<string>();
+        
+        // 1. Валидация метаданных (мягкая)
+        if (doc.Metadata == null)
+        {
+            warnings.Add("• Отсутствуют метаданные проекта");
+        }
+        else
+        {
+            if (doc.Metadata.Format != "TDG_DASH_STUDIO_PROJECT")
+            {
+                warnings.Add($"• Неизвестный формат файла: {doc.Metadata.Format}");
+            }
+            
+            if (doc.Metadata.Version != "1.0")
+            {
+                warnings.Add($"• Версия формата {doc.Metadata.Version} может не поддерживаться полностью");
+            }
+        }
+        
+        // 2. Очистка текущей модели
+        _elements.Clear();
+        _assets.Images.Clear();
+        _assets.Colors.Clear();
+        _assets.Fonts.Clear();
+        
+        // 3. Загрузка ассетов с проверкой файлов
+        if (doc.Assets != null)
+        {
+            if (doc.Assets.Images != null)
+            {
+                foreach (var img in doc.Assets.Images)
+                {
+                    if (!File.Exists(img.FullPath))
+                    {
+                        warnings.Add($"• Отсутствует файл изображения: {img.FileName}");
+                    }
+                    _assets.Images.Add(img);
+                }
+            }
+            
+            if (doc.Assets.Colors != null)
+            {
+                foreach (var col in doc.Assets.Colors)
+                {
+                    _assets.Colors.Add(col);
+                }
+            }
+            
+            if (doc.Assets.Fonts != null)
+            {
+                foreach (var fnt in doc.Assets.Fonts)
+                {
+                    if (!File.Exists(fnt.FullPath))
+                    {
+                        warnings.Add($"• Отсутствует файл шрифта: {fnt.FileName}");
+                    }
+                    _assets.Fonts.Add(fnt);
+                }
+            }
+        }
+        else
+        {
+            warnings.Add("• Секция ассетов отсутствует в проекте");
+        }
+        
+        // 4. Загрузка элементов
+        if (doc.Elements != null)
+        {
+            foreach (var elem in doc.Elements)
+            {
+                // Проверяем ссылки на ассеты
+                if (!string.IsNullOrEmpty(elem.ImageAssetId) && 
+                    !_assets.Images.Any(a => a.Id == elem.ImageAssetId))
+                {
+                    warnings.Add($"• Элемент '{elem.Name}' ссылается на отсутствующее изображение");
+                }
+                
+                if (!string.IsNullOrEmpty(elem.FontAssetId) && 
+                    !_assets.Fonts.Any(a => a.Id == elem.FontAssetId))
+                {
+                    warnings.Add($"• Элемент '{elem.Name}' ссылается на отсутствующий шрифт");
+                }
+                
+                if (!string.IsNullOrEmpty(elem.ColorAssetId) && 
+                    !_assets.Colors.Any(a => a.Id == elem.ColorAssetId))
+                {
+                    warnings.Add($"• Элемент '{elem.Name}' ссылается на отсутствующий цвет");
+                }
+                
+                _elements.Add(elem);
+            }
+        }
+        else
+        {
+            warnings.Add("• Секция элементов отсутствует в проекте");
+        }
+        
+        // 5. Обновление UI
+        SelectedElement = null;
+        _selectedUiElement = null;
+        _selectionFrame?.Hide();
+        
+        var propertiesPanel = this.FindControl<Border>("PropertiesPanel");
+        if (propertiesPanel != null) propertiesPanel.DataContext = null;
+        
+        RefreshCanvas();
+        RefreshElementsList();
+        
+        MarkAsClean();
+        // 6. Показываем все предупреждения одним диалогом
+        if (warnings.Count > 0)
+        {
+            var message = $"⚠️ Предупреждения при загрузке из {sourceName}:\n\n" + 
+                        string.Join("\n", warnings);
+            ShowMessageBox(message);
+        }
+    }
+
+    private string CalculateProjectChecksum(string workDir)
+    {
+        using var sha256 = SHA256.Create();
+        var filesToHash = new List<string>();
+        
+        var jsonPath = Path.Combine(workDir, "project.json");
+        if (File.Exists(jsonPath))
+        {
+            filesToHash.Add(jsonPath);
+        }
+        
+        var assetsDir = Path.Combine(workDir, "assets");
+        if (Directory.Exists(assetsDir))
+        {
+            // Собираем все файлы ассетов
+            filesToHash.AddRange(Directory.GetFiles(assetsDir, "*.*", SearchOption.AllDirectories));
+        }
+        
+        // Сортируем пути, чтобы порядок файлов в ZIP не влиял на хэш
+        filesToHash.Sort(StringComparer.OrdinalIgnoreCase);
+        
+        foreach (var file in filesToHash)
+        {
+            var bytes = File.ReadAllBytes(file);
+            sha256.TransformBlock(bytes, 0, bytes.Length, null, 0);
+        }
+        
+        // Завершаем хэширование
+        sha256.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
+        
+        // Преобразуем в hex-строку
+        return BitConverter.ToString(sha256.Hash).Replace("-", "").ToLowerInvariant();
+    }
+
+    private void VerifyChecksum(string workDir, List<string> warnings, string sourceName)
+    {
+        var checksumFile = Path.Combine(workDir, "checksum.sha256");
+        
+        if (!File.Exists(checksumFile))
+        {
+            warnings.Add($"⚠️ Контрольная сумма отсутствует! Файл '{sourceName}' может быть повреждён.");
+            return; 
+        }
+        
+        try
+        {
+            var expectedChecksum = File.ReadAllText(checksumFile).Trim();
+            var actualChecksum = CalculateProjectChecksum(workDir);
+            
+            if (expectedChecksum != actualChecksum)
+            {
+                warnings.Add($"⚠️ Контрольная сумма не совпадает! Файл '{sourceName}' мог быть повреждён или изменён вручную.");
+            }
+        }
+        catch
+        {
+            warnings.Add("⚠️ Не удалось прочитать или проверить контрольную сумму.");
+        }
     }
 }
