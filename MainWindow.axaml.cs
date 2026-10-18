@@ -10,8 +10,8 @@ using Avalonia.Threading;
 using tdg_dash_studio.Models;
 using tdg_dash_studio.Helpers;
 using System;
+using System.Threading.Tasks;
 using System.Text.Json;
-using System.Text.Json.Serialization; // Добавь эту строку
 using System.IO;
 using System.Collections.Generic;
 using System.Linq;
@@ -24,6 +24,7 @@ namespace tdg_dash_studio;
 public partial class MainWindow : Window, INotifyPropertyChanged
 {
     private ObservableCollection<Element> _elements = new();
+    public ObservableCollection<ImageAsset> ImageAssets => _assets.Images;
     private Element? _selectedElement;
     public Element? SelectedElement
     {
@@ -76,6 +77,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         };
 
         InitializeComponent();
+        DataContext = this;
 
         _selectionFrame = new SelectionFrame(EditorCanvas);
         _selectionFrame.Hide();
@@ -134,7 +136,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _assets.Colors.Add(new ColorAsset { Name = "Green", Hex = "#FF19CE3D" });
         _assets.Colors.Add(new ColorAsset { Name = "Red", Hex = "#FFFF0000" });
 
-        _assets.Images.CollectionChanged += (_, _) => ScheduleAutosave();
+        _assets.Images.CollectionChanged += (_, _) => 
+        {
+            ScheduleAutosave();
+            UpdateImageAssetComboBox(); // Обновляем ComboBox при изменении библиотеки
+        };
         _assets.Colors.CollectionChanged += (_, _) => ScheduleAutosave();
         _assets.Fonts.CollectionChanged += (_, _) => ScheduleAutosave();
     }
@@ -515,8 +521,30 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             listBox.SelectedItem = element;
         }
+        // Обновляем ComboBox с ассетами
+        UpdateImageAssetComboBox();
 
         Console.WriteLine($"[DEBUG] Выбран элемент: {element.Name}, X={element.X}, Y={element.Y}");
+    }
+
+    private void UpdateImageAssetComboBox()
+    {
+        var comboBox = this.FindControl<ComboBox>("ImageAssetComboBox");
+        if (comboBox == null) return;
+        
+        // Заполняем список ассетов
+        comboBox.ItemsSource = _assets.Images;
+        
+        // Выбираем текущий ассет элемента
+        if (SelectedElement != null && !string.IsNullOrEmpty(SelectedElement.ImageAssetId))
+        {
+            var currentAsset = _assets.Images.FirstOrDefault(a => a.Id == SelectedElement.ImageAssetId);
+            comboBox.SelectedItem = currentAsset;
+        }
+        else
+        {
+            comboBox.SelectedItem = null;
+        }
     }
 
     private void SelectedElement_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -815,5 +843,294 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             },
             elements = _elements.ToList()
         };
+    }
+
+    public bool IsAssetUsed(string assetId)
+    {
+        if (string.IsNullOrEmpty(assetId)) return false;
+        return _elements.Any(e => 
+            e.ImageAssetId == assetId || 
+            e.FontAssetId == assetId || 
+            e.ColorAssetId == assetId);
+    }
+
+    private void DeleteImageAsset(string assetId)
+    {
+        if (IsAssetUsed(assetId))
+        {
+            ShowMessageBox("⚠️ Невозможно удалить: этот ассет используется в элементах на холсте!\nСначала удалите или измените элементы, которые его используют.");
+            return;
+        }
+        
+        var asset = _assets.Images.FirstOrDefault(a => a.Id == assetId);
+        if (asset != null)
+        {
+            // 1. Удаляем физический файл из _work/
+            if (File.Exists(asset.FullPath))
+            {
+                try { File.Delete(asset.FullPath); }
+                catch { /* Игнорируем ошибки удаления файла, если он вдруг залочен */ }
+            }
+            
+            // 2. Удаляем из коллекции (это автоматически обновит UI и запустит автосейв)
+            _assets.Images.Remove(asset);
+            ScheduleAutosave();
+        }
+    }
+
+    // Аналогично для шрифтов (цвета удалять пока не будем, они просто значения в JSON)
+    private void DeleteFontAsset(string assetId)
+    {
+        if (IsAssetUsed(assetId))
+        {
+            ShowMessageBox("⚠️ Невозможно удалить: этот шрифт используется в текстовых элементах!");
+            return;
+        }
+        
+        var asset = _assets.Fonts.FirstOrDefault(a => a.Id == assetId);
+        if (asset != null)
+        {
+            if (File.Exists(asset.FullPath)) File.Delete(asset.FullPath);
+            _assets.Fonts.Remove(asset);
+            ScheduleAutosave();
+        }
+    }
+
+    private void DeleteImageAsset_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.DataContext is ImageAsset asset)
+        {
+            DeleteImageAsset(asset.Id);
+        }
+    }
+
+    private void DeleteFontAsset_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.DataContext is FontAsset asset)
+        {
+            DeleteFontAsset(asset.Id);
+        }
+    }
+
+    private void DeleteColorAsset(string assetId)
+    {
+        if (IsAssetUsed(assetId))
+        {
+            ShowMessageBox("⚠️ Невозможно удалить: этот цвет используется в элементах на холсте!\nСначала удалите или измените элементы, которые его используют.");
+            return;
+        }
+        
+        var asset = _assets.Colors.FirstOrDefault(a => a.Id == assetId);
+        if (asset != null)
+        {
+            // Цвета не имеют физического файла, просто удаляем из коллекции
+            _assets.Colors.Remove(asset);
+            ScheduleAutosave();
+        }
+    }
+
+    private void DeleteColorAsset_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.DataContext is ColorAsset asset)
+        {
+            DeleteColorAsset(asset.Id);
+        }
+    }
+
+    private async void EditColorAsset_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn || btn.DataContext is not ColorAsset asset) return;
+        
+        var dialog = new Views.ColorEditorDialog();
+        dialog.Initialize(asset.Name, asset.Hex);
+        
+        await dialog.ShowDialog(this);
+        
+        if (dialog.IsConfirmed && dialog.ResultName != null && dialog.ResultHex != null)
+        {
+            asset.Name = dialog.ResultName;
+            asset.Hex = dialog.ResultHex;
+            ScheduleAutosave();
+            //var listBox = this.FindControl<ListBox>("ColorsListBox");
+            //listBox?.Items.Refresh();
+        }
+    }
+
+    private async void ColorItem_PointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.ClickCount != 2) return;
+        if (sender is not StackPanel panel) return;
+        if (panel.DataContext is not ColorAsset asset) return;
+        
+        var dialog = new Views.ColorEditorDialog();
+        dialog.Initialize(asset.Name, asset.Hex);
+        
+        await dialog.ShowDialog(this);
+        
+        if (dialog.IsConfirmed && dialog.ResultName != null && dialog.ResultHex != null)
+        {
+            asset.Name = dialog.ResultName;
+            asset.Hex = dialog.ResultHex;
+            ScheduleAutosave();
+        }
+        
+        e.Handled = true;
+    }
+
+    private void ImageAssetComboBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is not ComboBox comboBox) return;
+        if (SelectedElement == null) return;
+        if (comboBox.SelectedItem is not ImageAsset selectedAsset) return;
+        
+        SelectedElement.ImageAssetId = selectedAsset.Id;
+        ScheduleAutosave();
+
+        // Обновляем изображение на холсте
+        if (_selectedUiElement is Image img)
+        {
+            if (File.Exists(selectedAsset.FullPath))
+            {
+                try
+                {
+                    img.Source = new Bitmap(new MemoryStream(File.ReadAllBytes(selectedAsset.FullPath)));
+                }
+                catch { }
+            }
+        }
+    }
+
+    private void ResetSize_Click(object? sender, RoutedEventArgs e)
+    {
+        if (SelectedElement == null) return;
+        if (string.IsNullOrEmpty(SelectedElement.ImageAssetId)) return;
+        
+        var asset = _assets.Images.FirstOrDefault(a => a.Id == SelectedElement.ImageAssetId);
+        if (asset == null || !File.Exists(asset.FullPath)) return;
+        
+        try
+        {
+            using var bitmap = new Bitmap(new MemoryStream(File.ReadAllBytes(asset.FullPath)));
+            SelectedElement.Width = bitmap.Size.Width;
+            SelectedElement.Height = bitmap.Size.Height;
+            ScheduleAutosave();
+        }
+        catch { }
+    }
+
+    private async void RemoveUnusedImages_Click(object? sender, RoutedEventArgs e)
+    {
+        var unused = _assets.Images.Where(a => !_elements.Any(el => el.ImageAssetId == a.Id)).ToList();
+        
+        if (unused.Count == 0)
+        {
+            ShowMessageBox("Все изображения используются");
+            return;
+        }
+        
+        var names = string.Join("\n", unused.Select(a => a.FileName));
+        var confirm = await ShowConfirm($"Удалить {unused.Count} неиспользуемых изображений?\n\n{names}");
+        
+        if (!confirm) return;
+        
+        foreach (var asset in unused)
+        {
+            if (File.Exists(asset.FullPath)) File.Delete(asset.FullPath);
+            _assets.Images.Remove(asset);
+        }
+        
+        ScheduleAutosave();
+    }
+
+    private async void RemoveUnusedColors_Click(object? sender, RoutedEventArgs e)
+    {
+        var unused = _assets.Colors.Where(a => !_elements.Any(el => el.ColorAssetId == a.Id)).ToList();
+        
+        if (unused.Count == 0)
+        {
+            ShowMessageBox("Все цвета используются");
+            return;
+        }
+        
+        var names = string.Join("\n", unused.Select(a => a.Name));
+        var confirm = await ShowConfirm($"Удалить {unused.Count} неиспользуемых цветов?\n\n{names}");
+        
+        if (!confirm) return;
+        
+        foreach (var asset in unused)
+        {
+            _assets.Colors.Remove(asset);
+        }
+        
+        ScheduleAutosave();
+    }
+
+    private async void RemoveUnusedFonts_Click(object? sender, RoutedEventArgs e)
+    {
+        var unused = _assets.Fonts.Where(a => !_elements.Any(el => el.FontAssetId == a.Id)).ToList();
+        
+        if (unused.Count == 0)
+        {
+            ShowMessageBox("Все шрифты используются");
+            return;
+        }
+        
+        var names = string.Join("\n", unused.Select(a => a.FileName));
+        var confirm = await ShowConfirm($"Удалить {unused.Count} неиспользуемых шрифтов?\n\n{names}");
+        
+        if (!confirm) return;
+        
+        foreach (var asset in unused)
+        {
+            if (File.Exists(asset.FullPath)) File.Delete(asset.FullPath);
+            _assets.Fonts.Remove(asset);
+        }
+        
+        ScheduleAutosave();
+    }
+
+    private async Task<bool> ShowConfirm(string message)
+    {
+        var window = new Window
+        {
+            Title = "Подтверждение",
+            Width = 400,
+            Height = 250,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = new SolidColorBrush(Color.Parse("#2D2D30"))
+        };
+        
+        var tcs = new TaskCompletionSource<bool>();
+        
+        var panel = new StackPanel { Margin = new Thickness(20), Spacing = 15 };
+        
+        panel.Children.Add(new TextBlock 
+        { 
+            Text = message, 
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = Brushes.White
+        });
+        
+        var buttonPanel = new StackPanel 
+        { 
+            Orientation = Avalonia.Layout.Orientation.Horizontal, 
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
+            Spacing = 10
+        };
+        
+        var yesButton = new Button { Content = "Да", Width = 80 };
+        yesButton.Click += (_, _) => { tcs.SetResult(true); window.Close(); };
+        
+        var noButton = new Button { Content = "Нет", Width = 80 };
+        noButton.Click += (_, _) => { tcs.SetResult(false); window.Close(); };
+        
+        buttonPanel.Children.Add(yesButton);
+        buttonPanel.Children.Add(noButton);
+        panel.Children.Add(buttonPanel);
+        
+        window.Content = panel;
+        await window.ShowDialog(this);
+        
+        return await tcs.Task;
     }
 }

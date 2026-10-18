@@ -1,7 +1,9 @@
 using System;
 using System.IO;
+using System.ComponentModel;
 using System.Collections.ObjectModel;
 using System.Text.Json.Serialization;
+using System.Runtime.CompilerServices;
 
 namespace tdg_dash_studio.Models
 {
@@ -43,10 +45,43 @@ namespace tdg_dash_studio.Models
         }
     }
 
-    public class ColorAsset
+    public class ColorAsset : INotifyPropertyChanged
     {
-        public string Name { get; set; } = "Color";
-        public string Hex { get; set; } = "#FFFFFFFF"; // Формат ARGB
+        public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
+        private string _name = "Color";
+        public string Name 
+        { 
+            get => _name; 
+            set 
+            { 
+                if (_name != value) 
+                { 
+                    _name = value; 
+                    OnPropertyChanged(); 
+                } 
+            } 
+        }
+        
+        private string _hex = "#FFFFFFFF";
+        public string Hex 
+        { 
+            get => _hex; 
+            set 
+            { 
+                if (_hex != value) 
+                { 
+                    _hex = value; 
+                    OnPropertyChanged(); 
+                } 
+            } 
+        }
+        
+        public event PropertyChangedEventHandler? PropertyChanged;
+        
+        protected void OnPropertyChanged([CallerMemberName] string? propertyName = null)
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+        }
     }
 
     public class FontAsset

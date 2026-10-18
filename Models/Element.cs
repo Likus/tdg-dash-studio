@@ -57,20 +57,15 @@ namespace tdg_dash_studio.Models
             get => _rotation; 
             set { if (_rotation != value) { _rotation = value; OnPropertyChanged(); } } 
         }
-        //public double Scale 
-        //{ 
-        //   get => _scale; 
-        //   set { if (_scale != value) { _scale = value; OnPropertyChanged(); } } 
-        //}
-        public double Opacity { get; set; } = 1.0;
         public bool Visible { get; set; } = true;
         
         // Специфичные свойства (используются в зависимости от Type)
-        public int AssetIndex { get; set; } = -1; // Для IMAGE, ARROW
         public string Text { get; set; } = ""; // Для TEXT
-        public int FontIndex { get; set; } = -1; // Для TEXT, DIGT
-        public int ColorIndex { get; set; } = -1; // Для TEXT, RECTANGLE
+
+        // Ссылки на ассеты по стабильным ID (пустая строка = не используется)
         public string ImageAssetId { get; set; } = ""; // ID ассета из библиотеки
+        public string FontAssetId { get; set; } = "";    // Для TEXT, DIGT
+        public string ColorAssetId { get; set; } = "";
 
         public event PropertyChangedEventHandler PropertyChanged;
         protected void OnPropertyChanged([CallerMemberName] string name = null) =>

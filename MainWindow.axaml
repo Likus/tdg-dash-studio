@@ -94,8 +94,23 @@
                             <TextBlock Text="Высота:" Foreground="White"/>
                             <TextBox Text="{Binding Height, Mode=TwoWay, FallbackValue=100, TargetNullValue=—}" Watermark="100" Width="100"/>
                         </StackPanel>
+                            <Button Content="↺" Click="ResetSize_Click" Width="30" Height="25" 
+                                Margin="5,15,0,0" ToolTip.Tip="Сбросить размер до оригинального"/>
                     </StackPanel>
                     
+                    <!-- ВЫБОР АССЕТА ИЗОБРАЖЕНИЯ -->
+                    <TextBlock Text="Изображение:" Foreground="White" Margin="0,10,0,0"/>
+                    <ComboBox Name="ImageAssetComboBox" Height="40" SelectionChanged="ImageAssetComboBox_SelectionChanged">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="models:ImageAsset">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <Image Source="{Binding PreviewImage}" Width="24" Height="24" Stretch="Uniform"/>
+                                    <TextBlock Text="{Binding FileName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+
                     <Button Content="Сохранить проект (JSON)" Click="SaveProject_Click"/>
                     <!-- СПИСОК ЭЛЕМЕНТОВ -->
                     <TextBlock Text="Элементы страницы" FontWeight="Bold" Foreground="White" Margin="0,20,0,5"/>
@@ -127,14 +142,24 @@
                                 <ListBox Name="ImagesListBox" Grid.Row="0">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="models:ImageAsset">
-                                            <StackPanel Orientation="Horizontal" Spacing="5">
-                                                <Image Source="{Binding PreviewImage}" Width="32" Height="32" Stretch="Uniform"/>
-                                                <TextBlock Text="{Binding FileName}" VerticalAlignment="Center"/>
-                                            </StackPanel>
+                                            <Grid ColumnDefinitions="*, Auto">
+                                                <StackPanel Orientation="Horizontal" Spacing="5" Grid.Column="0">
+                                                    <Image Source="{Binding PreviewImage}" Width="32" Height="32" Stretch="Uniform"/>
+                                                    <TextBlock Text="{Binding FileName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+                                                <Button Content="🗑" Click="DeleteImageAsset_Click" 
+                                                        Width="28" Height="28" Padding="0" 
+                                                        Grid.Column="1" Margin="5,0,0,0"
+                                                        Background="Transparent" BorderThickness="0" Foreground="#FF6B6B"
+                                                        ToolTip.Tip="Удалить ассет"/>
+                                            </Grid>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
-                                <Button Content="+ Добавить изображение" Click="AddImageAsset_Click" Grid.Row="1" Margin="0,5,0,0"/>
+                                <StackPanel Orientation="Horizontal" Spacing="5" Grid.Row="1" Margin="0,5,0,0">
+                                    <Button Content="+ Добавить изображение" Click="AddImageAsset_Click" Width="150"/>
+                                    <Button Content="🗑 Неиспользуемые" Click="RemoveUnusedImages_Click" Width="130"/>
+                                </StackPanel>
                             </Grid>
                         </TabItem>
                         
@@ -144,14 +169,32 @@
                                 <ListBox Name="ColorsListBox" Grid.Row="0">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="models:ColorAsset">
-                                            <StackPanel Orientation="Horizontal" Spacing="5">
-                                                <Border Width="24" Height="24" Background="{Binding Hex}" BorderBrush="Gray" BorderThickness="1"/>
-                                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
-                                            </StackPanel>
+                                            <Grid ColumnDefinitions="*, Auto">
+                                                <StackPanel Orientation="Horizontal" Spacing="5" Grid.Column="0"
+                                                            PointerPressed="ColorItem_PointerPressed"
+                                                            Background="Transparent">
+                                                    <Border Width="24" Height="24" Background="{Binding Hex}" 
+                                                            BorderBrush="Gray" BorderThickness="1"/>
+                                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                                <StackPanel Orientation="Horizontal" Grid.Column="1" Margin="5,0,0,0">
+                                                    <Button Content="✏️" Click="EditColorAsset_Click" 
+                                                            Width="28" Height="28" Padding="0"
+                                                            Background="Transparent" BorderThickness="0"
+                                                            ToolTip.Tip="Редактировать цвет"/>
+                                                    <Button Content="🗑" Click="DeleteColorAsset_Click" 
+                                                            Width="28" Height="28" Padding="0"
+                                                            Background="Transparent" BorderThickness="0" Foreground="#FF6B6B"
+                                                            ToolTip.Tip="Удалить цвет"/>
+                                                </StackPanel>
+                                            </Grid>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
-                                <Button Content="+ Добавить цвет" Click="AddColorAsset_Click" Grid.Row="1" Margin="0,5,0,0"/>
+                                <StackPanel Orientation="Horizontal" Spacing="5" Grid.Row="1" Margin="0,5,0,0">
+                                    <Button Content="+ Добавить цвет" Click="AddColorAsset_Click" Width="150"/>
+                                    <Button Content="🗑 Неиспользуемые" Click="RemoveUnusedColors_Click" Width="130"/>
+                                </StackPanel>
                             </Grid>
                         </TabItem>
                         
@@ -161,11 +204,21 @@
                                 <ListBox Name="FontsListBox" Grid.Row="0">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="models:FontAsset">
-                                            <TextBlock Text="{Binding FileName}"/>
+                                            <Grid ColumnDefinitions="*, Auto">
+                                                <TextBlock Text="{Binding FileName}" VerticalAlignment="Center" Grid.Column="0" TextTrimming="CharacterEllipsis"/>
+                                                <Button Content="🗑" Click="DeleteFontAsset_Click" 
+                                                        Width="28" Height="28" Padding="0" 
+                                                        Grid.Column="1" Margin="5,0,0,0"
+                                                        Background="Transparent" BorderThickness="0" Foreground="#FF6B6B"
+                                                        ToolTip.Tip="Удалить шрифт"/>
+                                            </Grid>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
-                                <Button Content="+ Добавить шрифт" Click="AddFontAsset_Click" Grid.Row="1" Margin="0,5,0,0"/>
+                                <StackPanel Orientation="Horizontal" Spacing="5" Grid.Row="1" Margin="0,5,0,0">
+                                    <Button Content="+ Добавить шрифт" Click="AddFontAsset_Click" Width="150"/>
+                                    <Button Content="🗑 Неиспользуемые" Click="RemoveUnusedFonts_Click" Width="130"/>
+                                </StackPanel>
                             </Grid>
                         </TabItem>
                         
