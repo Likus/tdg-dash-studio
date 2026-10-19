@@ -52,7 +52,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     
     private readonly int[] _pages = Enumerable.Range(1, 10).ToArray();
     //private int ViewModel.CurrentPage = 1;
-    private bool _isDirty = false;
+    //private bool _isDirty = false;
 
     // Для перетаскивания
     private bool _isDragging = false;
@@ -71,28 +71,28 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private readonly DateTime _createdAt = DateTime.Now;
     private DispatcherTimer? _autosaveTimer;
 
-    private void MarkAsDirty()
+    /*private void MarkAsDirty()
     {
         if (!_isDirty)
         {
             _isDirty = true;
             UpdateWindowTitle();
         }
-    }
+    }*/
 
-    private void MarkAsClean()
+    /*private void MarkAsClean()
     {
         if (_isDirty)
         {
             _isDirty = false;
             UpdateWindowTitle();
         }
-    }
+    }*/
 
-    private void UpdateWindowTitle()
+    /*private void UpdateWindowTitle()
     {
         Title = _isDirty ? "TDG Dash Studio *" : "TDG Dash Studio";
-    }
+    }*/
 
     public MainWindow()
     {
@@ -124,12 +124,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         InitializeAssets();
 
         // Отслеживаем изменения элементов
-        ViewModel.Elements.CollectionChanged += (_, _) => MarkAsDirty();
+        //ViewModel.Elements.CollectionChanged += (_, _) => MarkAsDirty();
 
         // Отслеживаем изменения ассетов
-        ViewModel.Assets.Images.CollectionChanged += (_, _) => MarkAsDirty();
-        ViewModel.Assets.Colors.CollectionChanged += (_, _) => MarkAsDirty();
-        ViewModel.Assets.Fonts.CollectionChanged += (_, _) => MarkAsDirty();
+        //ViewModel.Assets.Images.CollectionChanged += (_, _) => MarkAsDirty();
+        //ViewModel.Assets.Colors.CollectionChanged += (_, _) => MarkAsDirty();
+        //ViewModel.Assets.Fonts.CollectionChanged += (_, _) => MarkAsDirty();
 
         // Отслеживаем закрытие окна
         this.Closing += MainWindow_Closing;
@@ -235,7 +235,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private async void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        if (!_isDirty) return;
+        if (!ViewModel.IsDirty) return;
         
         // Отменяем закрытие
         e.Cancel = true;
@@ -248,7 +248,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
         else if (result == SaveConfirmationResult.DontSave)
         {
-            _isDirty = false;
+            ViewModel.MarkAsClean();
             Close();
         }
         // Cancel - ничего не делаем, окно остаётся открытым
@@ -338,7 +338,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             ZipFile.CreateFromDirectory(workDir, savePath);
             File.Delete(checksumPath);
             
-            _isDirty = false;
+            ViewModel.MarkAsClean();
             Close();
         }
         catch (Exception ex)
@@ -682,19 +682,18 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
     }
 
-    private void ElementsListBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    /*private void ElementsListBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         var listBox = this.FindControl<ListBox>("ElementsListBox");
         if (listBox == null || listBox.SelectedItem is not Element selectedElement) return;
         
-        // Синхронизируем с холстом
         var uiImg = EditorCanvas.Children.OfType<Image>().FirstOrDefault(i => i.Tag == selectedElement);
         if (uiImg != null)
         {
             ViewModel.SelectElement(selectedElement);
         }
     }
-
+*/
     private void MoveElementUp_Click(object? sender, RoutedEventArgs e)
     {
         if (ViewModel.SelectedElement == null) return;
@@ -806,7 +805,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         // Обновляем рамку при любом изменении свойств элемента
         UpdateSelectionFrame();
-        MarkAsDirty(); // Помечаем как изменённый
+        ViewModel.MarkAsDirty(); // Помечаем как изменённый
     }
 
     private void UpdateSelectionFrame()
@@ -878,7 +877,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
             File.Delete(checksumPath);
             
-            MarkAsClean();
+            ViewModel.MarkAsClean();
             ShowMessageBox($"Проект сохранён:\n{savePath}");
         }
         catch (Exception ex)
@@ -1500,7 +1499,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         // 5. Создание пустого project.json
         WriteWorkProject();
         
-        MarkAsClean();
+        ViewModel.MarkAsClean();
         ShowMessageBox("Новый проект создан");
     }
 
@@ -1722,7 +1721,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         RefreshCanvas();
         RefreshElementsList();
         
-        MarkAsClean();
+        ViewModel.MarkAsClean();
         // 6. Показываем все предупреждения одним диалогом
         if (warnings.Count > 0)
         {
