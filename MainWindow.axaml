@@ -41,7 +41,7 @@
             </StackPanel>
         </Border>
 
-        <!-- 🔥 ПАНЕЛЬ ИНСТРУМЕНТОВ ТИПОВ ЭЛЕМЕНТОВ -->
+        <!-- ПАНЕЛЬ ИНСТРУМЕНТОВ ТИПОВ ЭЛЕМЕНТОВ -->
         <Border Grid.Row="0" Grid.Column="0" Background="#2D2D30" Padding="5" Margin="0,40,0,0">
             <StackPanel Orientation="Horizontal" Spacing="5">
                 <TextBlock Text="Добавить:" Foreground="White" VerticalAlignment="Center" Margin="0,0,10,0"/>

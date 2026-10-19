@@ -9,6 +9,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using tdg_dash_studio.Models;
 using tdg_dash_studio.Helpers;
+using tdg_dash_studio.ViewModels;
 using System;
 using System.Threading.Tasks;
 using System.Text.Json;
@@ -25,8 +26,13 @@ namespace tdg_dash_studio;
 
 public partial class MainWindow : Window, INotifyPropertyChanged
 {
-    private ObservableCollection<Element> _elements = new();
-    public ObservableCollection<ImageAsset> ImageAssets => _assets.Images;
+    private MainViewModel ViewModel => (MainViewModel)DataContext!;
+
+/*
+До рефакторинга
+*/
+    //private ObservableCollection<Element> ViewModel.Elements = new();
+    //public ObservableCollection<ImageAsset> ImageAssets => ViewModel.Assets.Images;
     private Element? _selectedElement;
     public Element? SelectedElement
     {
@@ -42,7 +48,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     }
     private Control? _selectedUiElement;
     private SelectionFrame? _selectionFrame;
-    private ProjectAssets _assets = new();
+    //private ProjectAssets ViewModel.Assets = new();
     
     private readonly int[] _pages = Enumerable.Range(1, 10).ToArray();
     private int _currentPage = 1;
@@ -93,7 +99,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         // Создаём рабочую папку проекта
         InitializeWorkDirectory();
 
-        _elements.CollectionChanged += (_, e) =>
+        InitializeComponent();
+
+        // Устанавливаем ViewModel как DataContext
+        DataContext = new MainViewModel();
+
+        ViewModel.Elements.CollectionChanged += (_, e) =>
         {
             if (e.NewItems != null)
                 foreach (Element el in e.NewItems) el.PropertyChanged += ElementChanged;
@@ -101,9 +112,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 foreach (Element el in e.OldItems) el.PropertyChanged -= ElementChanged;
             ScheduleAutosave();
         };
-
-        InitializeComponent();
-        DataContext = this;
 
         _selectionFrame = new SelectionFrame(EditorCanvas);
         _selectionFrame.Hide();
@@ -116,12 +124,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         InitializeAssets();
 
         // Отслеживаем изменения элементов
-        _elements.CollectionChanged += (_, _) => MarkAsDirty();
+        ViewModel.Elements.CollectionChanged += (_, _) => MarkAsDirty();
 
         // Отслеживаем изменения ассетов
-        _assets.Images.CollectionChanged += (_, _) => MarkAsDirty();
-        _assets.Colors.CollectionChanged += (_, _) => MarkAsDirty();
-        _assets.Fonts.CollectionChanged += (_, _) => MarkAsDirty();
+        ViewModel.Assets.Images.CollectionChanged += (_, _) => MarkAsDirty();
+        ViewModel.Assets.Colors.CollectionChanged += (_, _) => MarkAsDirty();
+        ViewModel.Assets.Fonts.CollectionChanged += (_, _) => MarkAsDirty();
 
         // Отслеживаем закрытие окна
         this.Closing += MainWindow_Closing;
@@ -289,22 +297,22 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var colorsListBox = this.FindControl<ListBox>("ColorsListBox");
         var fontsListBox = this.FindControl<ListBox>("FontsListBox");
         
-        if (imagesListBox != null) imagesListBox.ItemsSource = _assets.Images;
-        if (colorsListBox != null) colorsListBox.ItemsSource = _assets.Colors;
-        if (fontsListBox != null) fontsListBox.ItemsSource = _assets.Fonts;
+        if (imagesListBox != null) imagesListBox.ItemsSource = ViewModel.Assets.Images;
+        if (colorsListBox != null) colorsListBox.ItemsSource = ViewModel.Assets.Colors;
+        if (fontsListBox != null) fontsListBox.ItemsSource = ViewModel.Assets.Fonts;
         
         // Добавляем тестовые цвета (как в оригинальном scr.txt)
-        _assets.Colors.Add(new ColorAsset { Name = "White", Hex = "#FFFFFFFF" });
-        _assets.Colors.Add(new ColorAsset { Name = "Green", Hex = "#FF19CE3D" });
-        _assets.Colors.Add(new ColorAsset { Name = "Red", Hex = "#FFFF0000" });
+        ViewModel.Assets.Colors.Add(new ColorAsset { Name = "White", Hex = "#FFFFFFFF" });
+        ViewModel.Assets.Colors.Add(new ColorAsset { Name = "Green", Hex = "#FF19CE3D" });
+        ViewModel.Assets.Colors.Add(new ColorAsset { Name = "Red", Hex = "#FFFF0000" });
 
-        _assets.Images.CollectionChanged += (_, _) => 
+        ViewModel.Assets.Images.CollectionChanged += (_, _) => 
         {
             ScheduleAutosave();
             UpdateImageAssetComboBox(); // Обновляем ComboBox при изменении библиотеки
         };
-        _assets.Colors.CollectionChanged += (_, _) => ScheduleAutosave();
-        _assets.Fonts.CollectionChanged += (_, _) => ScheduleAutosave();
+        ViewModel.Assets.Colors.CollectionChanged += (_, _) => ScheduleAutosave();
+        ViewModel.Assets.Fonts.CollectionChanged += (_, _) => ScheduleAutosave();
     }
 
     private void PagesListBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -334,7 +342,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (panel != null) panel.DataContext = null;
 
         // Показываем только элементы текущей страницы
-        var pageElements = _elements.Where(e => e.Page == _currentPage);
+        var pageElements = ViewModel.Elements.Where(e => e.Page == _currentPage);
         
         foreach (var element in pageElements)
         {
@@ -400,7 +408,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     }
 
     private ImageAsset? FindImageAsset(string id) =>
-        string.IsNullOrEmpty(id) ? null : _assets.Images.FirstOrDefault(a => a.Id == id);
+        string.IsNullOrEmpty(id) ? null : ViewModel.Assets.Images.FirstOrDefault(a => a.Id == id);
 
     // Читаем в память, чтобы не держать файл открытым — иначе повторный импорт
     // с таким же именем не сможет его перезаписать
@@ -418,14 +426,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void CreateImage_Click(object? sender, RoutedEventArgs e)
     {
-        if (_assets.Images.Count == 0)
+        if (ViewModel.Assets.Images.Count == 0)
         {
             ShowMessageBox("Библиотека изображений пуста. Добавьте изображения через библиотеку.");
             return;
         }
         
         // Берём первое изображение из библиотеки (позже будет диалог выбора)
-        var imageAsset = _assets.Images[0];
+        var imageAsset = ViewModel.Assets.Images[0];
         
         if (!File.Exists(imageAsset.FullPath))
         {
@@ -439,16 +447,16 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             Page = _currentPage,
             Type = "IMAGE",
-            Name = $"Image {_elements.Count + 1}",
-            X = 100 + (_elements.Count * 20),
-            Y = 100 + (_elements.Count * 20),
+            Name = $"Image {ViewModel.Elements.Count + 1}",
+            X = 100 + (ViewModel.Elements.Count * 20),
+            Y = 100 + (ViewModel.Elements.Count * 20),
             Width = bitmap.Size.Width,
             Height = bitmap.Size.Height,
             Rotation = 0,
             ImageAssetId = imageAsset.Id // Связь с ассетом по ID
         };
         
-        _elements.Add(element);
+        ViewModel.Elements.Add(element);
         RefreshCanvas();
         
         var uiImg = EditorCanvas.Children.OfType<Control>().LastOrDefault(i => i.Tag == element);
@@ -579,7 +587,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (listBox == null) return;
         
         // Фильтруем элементы по текущей странице
-        var pageElements = _elements.Where(e => e.Page == _currentPage).ToList();
+        var pageElements = ViewModel.Elements.Where(e => e.Page == _currentPage).ToList();
         listBox.ItemsSource = pageElements;
         
         // Если есть выбранный элемент — выделяем его в списке
@@ -606,10 +614,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         if (SelectedElement == null) return;
         
-        int index = _elements.IndexOf(SelectedElement);
+        int index = ViewModel.Elements.IndexOf(SelectedElement);
         if (index > 0)
         {
-            _elements.Move(index, index - 1);
+            ViewModel.Elements.Move(index, index - 1);
             RefreshCanvas();
             RefreshElementsList();
         }
@@ -619,10 +627,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         if (SelectedElement == null) return;
         
-        int index = _elements.IndexOf(SelectedElement);
-        if (index < _elements.Count - 1)
+        int index = ViewModel.Elements.IndexOf(SelectedElement);
+        if (index < ViewModel.Elements.Count - 1)
         {
-            _elements.Move(index, index + 1);
+            ViewModel.Elements.Move(index, index + 1);
             RefreshCanvas();
             RefreshElementsList();
         }
@@ -633,7 +641,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (SelectedElement == null) return;
         
         //SelectedElement.PropertyChanged -= Element_PropertyChanged; // Отписываемся
-        _elements.Remove(SelectedElement);
+        ViewModel.Elements.Remove(SelectedElement);
         SelectedElement = null;
         _selectedUiElement = null;
         
@@ -695,12 +703,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (comboBox == null) return;
         
         // Заполняем список ассетов
-        comboBox.ItemsSource = _assets.Images;
+        comboBox.ItemsSource = ViewModel.Assets.Images;
         
         // Выбираем текущий ассет элемента
         if (SelectedElement != null && !string.IsNullOrEmpty(SelectedElement.ImageAssetId))
         {
-            var currentAsset = _assets.Images.FirstOrDefault(a => a.Id == SelectedElement.ImageAssetId);
+            var currentAsset = ViewModel.Assets.Images.FirstOrDefault(a => a.Id == SelectedElement.ImageAssetId);
             comboBox.SelectedItem = currentAsset;
         }
         else
@@ -954,7 +962,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             
             var relativePath = Path.GetRelativePath(workDir, destPath);
             
-            _assets.Images.Add(new ImageAsset
+            ViewModel.Assets.Images.Add(new ImageAsset
             {
                 FileName = fileName,
                 RelativePath = relativePath
@@ -965,9 +973,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void AddColorAsset_Click(object? sender, RoutedEventArgs e)
     {
         // Пока добавляем фиксированный цвет — потом сделаем диалог выбора
-        _assets.Colors.Add(new ColorAsset
+        ViewModel.Assets.Colors.Add(new ColorAsset
         {
-            Name = $"Color {_assets.Colors.Count + 1}",
+            Name = $"Color {ViewModel.Assets.Colors.Count + 1}",
             Hex = "#FF" + Guid.NewGuid().ToString("N")[..6].ToUpper()
         });
     }
@@ -1001,7 +1009,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         
         var relativePath = Path.GetRelativePath(workDir, destPath);
         
-        _assets.Fonts.Add(new FontAsset
+        ViewModel.Assets.Fonts.Add(new FontAsset
         {
             FileName = fileName,
             RelativePath = relativePath
@@ -1040,7 +1048,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private ProjectDocument BuildProjectDocument()
     {
-        var pagesWithContent = _elements
+        var pagesWithContent = ViewModel.Elements
             .GroupBy(el => el.Page).OrderBy(g => g.Key).Select(g => g.Key).ToList();
         
         return new ProjectDocument
@@ -1062,18 +1070,18 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             Pages = pagesWithContent,
             Assets = new ProjectAssets
             {
-                Images = _assets.Images,
-                Colors = _assets.Colors,
-                Fonts = _assets.Fonts
+                Images = ViewModel.Assets.Images,
+                Colors = ViewModel.Assets.Colors,
+                Fonts = ViewModel.Assets.Fonts
             },
-            Elements = _elements.ToList()
+            Elements = ViewModel.Elements.ToList()
         };
     }
 
     public bool IsAssetUsed(string assetId)
     {
         if (string.IsNullOrEmpty(assetId)) return false;
-        return _elements.Any(e => 
+        return ViewModel.Elements.Any(e => 
             e.ImageAssetId == assetId || 
             e.FontAssetId == assetId || 
             e.ColorAssetId == assetId);
@@ -1087,7 +1095,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
         
-        var asset = _assets.Images.FirstOrDefault(a => a.Id == assetId);
+        var asset = ViewModel.Assets.Images.FirstOrDefault(a => a.Id == assetId);
         if (asset != null)
         {
             // 1. Удаляем физический файл из _work/
@@ -1098,7 +1106,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             }
             
             // 2. Удаляем из коллекции (это автоматически обновит UI и запустит автосейв)
-            _assets.Images.Remove(asset);
+            ViewModel.Assets.Images.Remove(asset);
             ScheduleAutosave();
         }
     }
@@ -1112,11 +1120,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
         
-        var asset = _assets.Fonts.FirstOrDefault(a => a.Id == assetId);
+        var asset = ViewModel.Assets.Fonts.FirstOrDefault(a => a.Id == assetId);
         if (asset != null)
         {
             if (File.Exists(asset.FullPath)) File.Delete(asset.FullPath);
-            _assets.Fonts.Remove(asset);
+            ViewModel.Assets.Fonts.Remove(asset);
             ScheduleAutosave();
         }
     }
@@ -1145,11 +1153,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
         
-        var asset = _assets.Colors.FirstOrDefault(a => a.Id == assetId);
+        var asset = ViewModel.Assets.Colors.FirstOrDefault(a => a.Id == assetId);
         if (asset != null)
         {
             // Цвета не имеют физического файла, просто удаляем из коллекции
-            _assets.Colors.Remove(asset);
+            ViewModel.Assets.Colors.Remove(asset);
             ScheduleAutosave();
         }
     }
@@ -1230,7 +1238,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (SelectedElement == null) return;
         if (string.IsNullOrEmpty(SelectedElement.ImageAssetId)) return;
         
-        var asset = _assets.Images.FirstOrDefault(a => a.Id == SelectedElement.ImageAssetId);
+        var asset = ViewModel.Assets.Images.FirstOrDefault(a => a.Id == SelectedElement.ImageAssetId);
         if (asset == null || !File.Exists(asset.FullPath)) return;
         
         try
@@ -1245,7 +1253,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private async void RemoveUnusedImages_Click(object? sender, RoutedEventArgs e)
     {
-        var unused = _assets.Images.Where(a => !_elements.Any(el => el.ImageAssetId == a.Id)).ToList();
+        var unused = ViewModel.Assets.Images.Where(a => !ViewModel.Elements.Any(el => el.ImageAssetId == a.Id)).ToList();
         
         if (unused.Count == 0)
         {
@@ -1261,7 +1269,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         foreach (var asset in unused)
         {
             if (File.Exists(asset.FullPath)) File.Delete(asset.FullPath);
-            _assets.Images.Remove(asset);
+            ViewModel.Assets.Images.Remove(asset);
         }
         
         ScheduleAutosave();
@@ -1269,7 +1277,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private async void RemoveUnusedColors_Click(object? sender, RoutedEventArgs e)
     {
-        var unused = _assets.Colors.Where(a => !_elements.Any(el => el.ColorAssetId == a.Id)).ToList();
+        var unused = ViewModel.Assets.Colors.Where(a => !ViewModel.Elements.Any(el => el.ColorAssetId == a.Id)).ToList();
         
         if (unused.Count == 0)
         {
@@ -1284,7 +1292,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         
         foreach (var asset in unused)
         {
-            _assets.Colors.Remove(asset);
+            ViewModel.Assets.Colors.Remove(asset);
         }
         
         ScheduleAutosave();
@@ -1292,7 +1300,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private async void RemoveUnusedFonts_Click(object? sender, RoutedEventArgs e)
     {
-        var unused = _assets.Fonts.Where(a => !_elements.Any(el => el.FontAssetId == a.Id)).ToList();
+        var unused = ViewModel.Assets.Fonts.Where(a => !ViewModel.Elements.Any(el => el.FontAssetId == a.Id)).ToList();
         
         if (unused.Count == 0)
         {
@@ -1308,7 +1316,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         foreach (var asset in unused)
         {
             if (File.Exists(asset.FullPath)) File.Delete(asset.FullPath);
-            _assets.Fonts.Remove(asset);
+            ViewModel.Assets.Fonts.Remove(asset);
         }
         
         ScheduleAutosave();
@@ -1362,17 +1370,17 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private async void NewProject_Click(object? sender, RoutedEventArgs e)
     {
         // Подтверждение, если есть элементы
-        if (_elements.Count > 0 || _assets.Images.Count > 0 || _assets.Colors.Count > 0 || _assets.Fonts.Count > 0)
+        if (ViewModel.Elements.Count > 0 || ViewModel.Assets.Images.Count > 0 || ViewModel.Assets.Colors.Count > 0 || ViewModel.Assets.Fonts.Count > 0)
         {
             var confirm = await ShowConfirm("Создать новый проект?\nВсе несохранённые изменения будут потеряны.");
             if (!confirm) return;
         }
         
         // 1. Очистка модели в памяти
-        _elements.Clear();
-        _assets.Images.Clear();
-        _assets.Colors.Clear();
-        _assets.Fonts.Clear();
+        ViewModel.Elements.Clear();
+        ViewModel.Assets.Images.Clear();
+        ViewModel.Assets.Colors.Clear();
+        ViewModel.Assets.Fonts.Clear();
         
         // 2. Очистка _work/
         var workDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "_work");
@@ -1414,7 +1422,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private async void OpenProject_Click(object? sender, RoutedEventArgs e)
     {
         // Подтверждение, если есть несохранённые изменения
-        if (_elements.Count > 0 || _assets.Images.Count > 0)
+        if (ViewModel.Elements.Count > 0 || ViewModel.Assets.Images.Count > 0)
         {
             var confirm = await ShowConfirm("Открыть проект?\nВсе несохранённые изменения будут потеряны.");
             if (!confirm) return;
@@ -1541,10 +1549,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
         
         // 2. Очистка текущей модели
-        _elements.Clear();
-        _assets.Images.Clear();
-        _assets.Colors.Clear();
-        _assets.Fonts.Clear();
+        ViewModel.Elements.Clear();
+        ViewModel.Assets.Images.Clear();
+        ViewModel.Assets.Colors.Clear();
+        ViewModel.Assets.Fonts.Clear();
         
         // 3. Загрузка ассетов с проверкой файлов
         if (doc.Assets != null)
@@ -1557,7 +1565,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                     {
                         warnings.Add($"• Отсутствует файл изображения: {img.FileName}");
                     }
-                    _assets.Images.Add(img);
+                    ViewModel.Assets.Images.Add(img);
                 }
             }
             
@@ -1565,7 +1573,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             {
                 foreach (var col in doc.Assets.Colors)
                 {
-                    _assets.Colors.Add(col);
+                    ViewModel.Assets.Colors.Add(col);
                 }
             }
             
@@ -1577,7 +1585,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                     {
                         warnings.Add($"• Отсутствует файл шрифта: {fnt.FileName}");
                     }
-                    _assets.Fonts.Add(fnt);
+                    ViewModel.Assets.Fonts.Add(fnt);
                 }
             }
         }
@@ -1593,24 +1601,24 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             {
                 // Проверяем ссылки на ассеты
                 if (!string.IsNullOrEmpty(elem.ImageAssetId) && 
-                    !_assets.Images.Any(a => a.Id == elem.ImageAssetId))
+                    !ViewModel.Assets.Images.Any(a => a.Id == elem.ImageAssetId))
                 {
                     warnings.Add($"• Элемент '{elem.Name}' ссылается на отсутствующее изображение");
                 }
                 
                 if (!string.IsNullOrEmpty(elem.FontAssetId) && 
-                    !_assets.Fonts.Any(a => a.Id == elem.FontAssetId))
+                    !ViewModel.Assets.Fonts.Any(a => a.Id == elem.FontAssetId))
                 {
                     warnings.Add($"• Элемент '{elem.Name}' ссылается на отсутствующий шрифт");
                 }
                 
                 if (!string.IsNullOrEmpty(elem.ColorAssetId) && 
-                    !_assets.Colors.Any(a => a.Id == elem.ColorAssetId))
+                    !ViewModel.Assets.Colors.Any(a => a.Id == elem.ColorAssetId))
                 {
                     warnings.Add($"• Элемент '{elem.Name}' ссылается на отсутствующий цвет");
                 }
                 
-                _elements.Add(elem);
+                ViewModel.Elements.Add(elem);
             }
         }
         else

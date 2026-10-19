@@ -68,22 +68,22 @@ project.tdgds  (ZIP-архив)
 
 ### База MVVM
 
-- [ ] Создать `ViewModels/ViewModelBase.cs` с реализацией `INotifyPropertyChanged`
-- [ ] Создать `ViewModels/MainViewModel.cs` — пустой класс, наследующий `ViewModelBase`
-- [ ] В `MainWindow` установить `DataContext = new MainViewModel()`
-- [ ] Проверить: приложение запускается, ничего не сломалось
+- [X] Создать `ViewModels/ViewModelBase.cs` с реализацией `INotifyPropertyChanged`
+- [X] Создать `ViewModels/MainViewModel.cs` — пустой класс, наследующий `ViewModelBase`
+- [X] В `MainWindow` установить `DataContext = new MainViewModel()`
+- [X] Проверить: приложение запускается, ничего не сломалось
 
 ### Состояния - элементы
-- [ ] В `MainViewModel` добавить свойство `ObservableCollection<Element> Elements`
-- [ ] Перенести инициализацию `_elements` из `MainWindow` в `MainViewModel`
-- [ ] В `MainWindow` заменить все обращения к `_elements` на `ViewModel.Elements`
-- [ ] Проверить: создание/удаление элементов работает, автосейв пишет элементы
+- [X] В `MainViewModel` добавить свойство `ObservableCollection<Element> Elements`
+- [X] Перенести инициализацию `_elements` из `MainWindow` в `MainViewModel`
+- [X] В `MainWindow` заменить все обращения к `_elements` на `ViewModel.Elements`
+- [X] Проверить: создание/удаление элементов работает, автосейв пишет элементы
 
 ### Состояния - ассеты
-- [ ] В `MainViewModel` добавить свойство `ProjectAssets Assets`
-- [ ] Перенести инициализацию `_assets` из `MainWindow` в `MainViewModel`
-- [ ] В `MainWindow` заменить все обращения к `_assets` на `ViewModel.Assets`
-- [ ] Проверить: импорт/удаление ассетов работает, превьюшки отображаются
+- [X] В `MainViewModel` добавить свойство `ProjectAssets Assets`
+- [X] Перенести инициализацию `_assets` из `MainWindow` в `MainViewModel`
+- [X] В `MainWindow` заменить все обращения к `_assets` на `ViewModel.Assets`
+- [X] Проверить: импорт/удаление ассетов работает, превьюшки отображаются
 
 ### Состояния - текущее
 - [ ] В `MainViewModel` добавить свойства `int CurrentPage`, `Element? SelectedElement`
