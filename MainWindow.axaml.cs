@@ -33,25 +33,25 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 */
     //private ObservableCollection<Element> ViewModel.Elements = new();
     //public ObservableCollection<ImageAsset> ImageAssets => ViewModel.Assets.Images;
-    private Element? _selectedElement;
-    public Element? SelectedElement
+    //private Element? ViewModel.SelectedElement;
+    /*public Element? SelectedElement
     {
-        get => _selectedElement;
+        get => ViewModel.SelectedElement;
         set
         {
-            if (_selectedElement != value)
+            if (ViewModel.SelectedElement != value)
             {
-                _selectedElement = value;
+                ViewModel.SelectedElement = value;
                 OnPropertyChanged(); // Уведомляем UI, что выбранный элемент сменился
             }
         }
-    }
+    }*/
     private Control? _selectedUiElement;
     private SelectionFrame? _selectionFrame;
     //private ProjectAssets ViewModel.Assets = new();
     
     private readonly int[] _pages = Enumerable.Range(1, 10).ToArray();
-    private int _currentPage = 1;
+    //private int ViewModel.CurrentPage = 1;
     private bool _isDirty = false;
 
     // Для перетаскивания
@@ -137,6 +137,91 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         // Автозагрузка проекта из _work/
         //LoadProjectFromWorkDirectory();
         this.Opened += MainWindow_Opened;
+
+        // Реагируем на изменение выделенного элемента в ViewModel
+        ViewModel.PropertyChanged += (s, e) =>
+        {
+            if (e.PropertyName == nameof(ViewModel.SelectedElement))
+            {
+                OnSelectedElementChanged();
+            }
+        };
+    }
+
+    private void OnSelectedElementChanged()
+    {
+        var newElement = ViewModel.SelectedElement;
+
+        // 1. Отписываемся от старого элемента
+        if (ViewModel.SelectedElement != null) // Здесь был баг в логике: нужно отписываться от СТАРОГО, а не нового
+        {
+            // Исправление: нам нужно знать предыдущий элемент. 
+            // Но проще всего отписаться от всех, а потом подписаться на новый.
+            // Или хранить ссылку на текущий UI-элемент.
+        }
+        
+        // Более чистый подход:
+        // Сначала отписываемся от того, от чего были подписаны (если _selectedUiElement.Tag был элементом)
+        if (_selectedUiElement?.Tag is Element oldElement)
+        {
+            oldElement.PropertyChanged -= SelectedElement_PropertyChanged;
+        }
+
+        // 2. Обновляем внутреннее поле View
+        _selectedUiElement = null;
+        if (newElement != null)
+        {
+            // Ищем соответствующий Control на холсте по Tag
+            _selectedUiElement = EditorCanvas.Children
+                .OfType<Control>()
+                .FirstOrDefault(c => c.Tag == newElement);
+
+            if (_selectedUiElement != null)
+            {
+                newElement.PropertyChanged += SelectedElement_PropertyChanged;
+            }
+        }
+
+        // 3. Обновляем рамку выделения
+        if (_selectionFrame != null)
+        {
+            if (newElement != null && _selectedUiElement != null)
+            {
+                _selectionFrame.Show();
+                UpdateSelectionFrame();
+            }
+            else
+            {
+                _selectionFrame.Hide();
+            }
+        }
+
+        // 4. Обновляем панель свойств
+        var propertiesPanel = this.FindControl<Border>("PropertiesPanel");
+        if (propertiesPanel != null)
+        {
+            propertiesPanel.DataContext = newElement;
+        }
+
+        // 5. Синхронизируем ListBox (пока вручную, как ты и сказал)
+        var listBox = this.FindControl<ListBox>("ElementsListBox");
+        if (listBox != null)
+        {
+            listBox.SelectedItem = newElement;
+        }
+
+        // 6. Обновляем ComboBox ассетов
+        UpdateImageAssetComboBox();
+
+        // 7. Логирование
+        if (newElement != null)
+        {
+            Console.WriteLine($"[DEBUG] Выбран элемент: {newElement.Name}, X={newElement.X}, Y={newElement.Y}");
+        }
+        else
+        {
+            Console.WriteLine("[DEBUG] Выделение снято");
+        }
     }
 
     private async void MainWindow_Opened(object? sender, EventArgs e)
@@ -319,30 +404,30 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         if (e.AddedItems.Count > 0 && e.AddedItems[0] is int page)
         {
-            _currentPage = page;
+            ViewModel.CurrentPage = page;
             RefreshCanvas(); // Перерисовываем холст с элементами текущей страницы
         }
     }
 
     private void RefreshCanvas()
     {
-        if (_selectedElement != null)
+        if (ViewModel.SelectedElement != null)
         {
-            _selectedElement.PropertyChanged -= SelectedElement_PropertyChanged;
+            ViewModel.SelectedElement.PropertyChanged -= SelectedElement_PropertyChanged;
         }
 
         foreach (var child in EditorCanvas.Children.OfType<Image>()
                           .Where(i => i.Tag is Element).ToList())
         EditorCanvas.Children.Remove(child);
         
-        _selectedElement = null;
+        ViewModel.SelectedElement = null;
         _selectedUiElement = null;
 
         var panel = this.FindControl<Border>("PropertiesPanel");
         if (panel != null) panel.DataContext = null;
 
         // Показываем только элементы текущей страницы
-        var pageElements = ViewModel.Elements.Where(e => e.Page == _currentPage);
+        var pageElements = ViewModel.Elements.Where(e => e.Page == ViewModel.CurrentPage);
         
         foreach (var element in pageElements)
         {
@@ -445,7 +530,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         
         var element = new Element
         {
-            Page = _currentPage,
+            Page = ViewModel.CurrentPage,
             Type = "IMAGE",
             Name = $"Image {ViewModel.Elements.Count + 1}",
             X = 100 + (ViewModel.Elements.Count * 20),
@@ -460,7 +545,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         RefreshCanvas();
         
         var uiImg = EditorCanvas.Children.OfType<Control>().LastOrDefault(i => i.Tag == element);
-        if (uiImg != null) SelectElement(element, uiImg);
+        if (uiImg != null) ViewModel.SelectElement(element);
     }
 
     // Логика выделения и перетаскивания
@@ -490,7 +575,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 if (bounds.Contains(local))
                 {
                     Console.WriteLine($"[DEBUG] SELECTED: {element.Name}");
-                    SelectElement(element, child);
+                    ViewModel.SelectElement(element);
                     _isDragging = true;
                     _startMousePos = pos;
                     _startElementX = element.X;
@@ -502,14 +587,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
         Console.WriteLine("[DEBUG] No element selected");
         // Если клик не попал ни на один элемент — сбрасываем выделение
-        ClearSelection();
+        ViewModel.ClearSelection();
     }
 
-    private void ClearSelection()
+    /*private void ClearSelection()
     {
-        if (_selectedElement != null)
+        if (ViewModel.SelectedElement != null)
         {
-            _selectedElement.PropertyChanged -= SelectedElement_PropertyChanged;
+            ViewModel.SelectedElement.PropertyChanged -= SelectedElement_PropertyChanged;
         }
         
         SelectedElement = null;
@@ -530,7 +615,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             listBox.SelectedItem = null;
         }
-    }
+    }*/
 
     private void Canvas_PointerMoved(object? sender, PointerEventArgs e)
     {
@@ -539,10 +624,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             ResizeSelectedElement(e.GetPosition(EditorCanvas));
             return;
         }
-        if (_isRotating && SelectedElement != null)
+        if (_isRotating && ViewModel.SelectedElement != null)
         {
             var mouse = e.GetPosition(EditorCanvas);
-            var el = SelectedElement;
+            var el = ViewModel.SelectedElement;
             var center = new Point(el.X + el.Width / 2, el.Y + el.Height / 2);
 
             var currentAngle = Math.Atan2(mouse.Y - center.Y, mouse.X - center.X) * 180.0 / Math.PI;
@@ -551,14 +636,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             el.Rotation = _rotateElementStartRotation + delta;
             return;
         }
-        if (!_isDragging || _selectedElement == null || _selectedUiElement == null) return;
+        if (!_isDragging || ViewModel.SelectedElement == null || _selectedUiElement == null) return;
 
         var pos = e.GetPosition(EditorCanvas);
         double dx = pos.X - _startMousePos.X;
         double dy = pos.Y - _startMousePos.Y;
 
-        SelectedElement.X = _startElementX + (pos.X - _startMousePos.X);
-        SelectedElement.Y = _startElementY + (pos.Y - _startMousePos.Y);
+        ViewModel.SelectedElement.X = _startElementX + (pos.X - _startMousePos.X);
+        ViewModel.SelectedElement.Y = _startElementY + (pos.Y - _startMousePos.Y);
         
         UpdateSelectionFrame();
     }
@@ -587,13 +672,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         if (listBox == null) return;
         
         // Фильтруем элементы по текущей странице
-        var pageElements = ViewModel.Elements.Where(e => e.Page == _currentPage).ToList();
+        var pageElements = ViewModel.Elements.Where(e => e.Page == ViewModel.CurrentPage).ToList();
         listBox.ItemsSource = pageElements;
         
         // Если есть выбранный элемент — выделяем его в списке
-        if (SelectedElement != null && pageElements.Contains(SelectedElement))
+        if (ViewModel.SelectedElement != null && pageElements.Contains(ViewModel.SelectedElement))
         {
-            listBox.SelectedItem = SelectedElement;
+            listBox.SelectedItem = ViewModel.SelectedElement;
         }
     }
 
@@ -606,15 +691,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var uiImg = EditorCanvas.Children.OfType<Image>().FirstOrDefault(i => i.Tag == selectedElement);
         if (uiImg != null)
         {
-            SelectElement(selectedElement, uiImg);
+            ViewModel.SelectElement(selectedElement);
         }
     }
 
     private void MoveElementUp_Click(object? sender, RoutedEventArgs e)
     {
-        if (SelectedElement == null) return;
+        if (ViewModel.SelectedElement == null) return;
         
-        int index = ViewModel.Elements.IndexOf(SelectedElement);
+        int index = ViewModel.Elements.IndexOf(ViewModel.SelectedElement);
         if (index > 0)
         {
             ViewModel.Elements.Move(index, index - 1);
@@ -625,9 +710,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void MoveElementDown_Click(object? sender, RoutedEventArgs e)
     {
-        if (SelectedElement == null) return;
+        if (ViewModel.SelectedElement == null) return;
         
-        int index = ViewModel.Elements.IndexOf(SelectedElement);
+        int index = ViewModel.Elements.IndexOf(ViewModel.SelectedElement);
         if (index < ViewModel.Elements.Count - 1)
         {
             ViewModel.Elements.Move(index, index + 1);
@@ -638,11 +723,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void DeleteElement_Click(object? sender, RoutedEventArgs e)
     {
-        if (SelectedElement == null) return;
+        if (ViewModel.SelectedElement == null) return;
         
         //SelectedElement.PropertyChanged -= Element_PropertyChanged; // Отписываемся
-        ViewModel.Elements.Remove(SelectedElement);
-        SelectedElement = null;
+        ViewModel.Elements.Remove(ViewModel.SelectedElement);
+        ViewModel.SelectedElement = null;
         _selectedUiElement = null;
         
         RefreshCanvas();
@@ -654,26 +739,26 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         // Игнорируем, если фокус в TextBox (пользователь печатает)
         if (FocusManager?.GetFocusedElement() is TextBox) return;
         
-        if (e.Key == Key.Delete && SelectedElement != null)
+        if (e.Key == Key.Delete && ViewModel.SelectedElement != null)
         {
             DeleteElement_Click(sender, e);
             e.Handled = true;
         }
-        else if (e.Key == Key.Escape && SelectedElement != null)
+        else if (e.Key == Key.Escape && ViewModel.SelectedElement != null)
         {
-            ClearSelection();
+            ViewModel.ClearSelection();
             e.Handled = true;
         }
     }
 
-    private void SelectElement(Element element, Control uiElement)
+    /*private void SelectElement(Element element, Control uiElement)
     {
-        if (_selectedElement != null)
+        if (ViewModel.SelectedElement != null)
         {
-            _selectedElement.PropertyChanged -= SelectedElement_PropertyChanged;
+            ViewModel.SelectedElement.PropertyChanged -= SelectedElement_PropertyChanged;
         }
 
-        _selectedElement = element;
+        ViewModel.SelectedElement = element;
         _selectedUiElement = uiElement;
 
         element.PropertyChanged += SelectedElement_PropertyChanged;
@@ -695,7 +780,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         UpdateImageAssetComboBox();
 
         Console.WriteLine($"[DEBUG] Выбран элемент: {element.Name}, X={element.X}, Y={element.Y}");
-    }
+    }*/
 
     private void UpdateImageAssetComboBox()
     {
@@ -706,9 +791,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         comboBox.ItemsSource = ViewModel.Assets.Images;
         
         // Выбираем текущий ассет элемента
-        if (SelectedElement != null && !string.IsNullOrEmpty(SelectedElement.ImageAssetId))
+        if (ViewModel.SelectedElement != null && !string.IsNullOrEmpty(ViewModel.SelectedElement.ImageAssetId))
         {
-            var currentAsset = ViewModel.Assets.Images.FirstOrDefault(a => a.Id == SelectedElement.ImageAssetId);
+            var currentAsset = ViewModel.Assets.Images.FirstOrDefault(a => a.Id == ViewModel.SelectedElement.ImageAssetId);
             comboBox.SelectedItem = currentAsset;
         }
         else
@@ -726,14 +811,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void UpdateSelectionFrame()
     {
-        if (_selectionFrame == null || SelectedElement == null) return;
+        if (_selectionFrame == null || ViewModel.SelectedElement == null) return;
         
         _selectionFrame.UpdatePosition(
-            SelectedElement.X,
-            SelectedElement.Y,
-            SelectedElement.Width,
-            SelectedElement.Height,
-            SelectedElement.Rotation
+            ViewModel.SelectedElement.X,
+            ViewModel.SelectedElement.Y,
+            ViewModel.SelectedElement.Width,
+            ViewModel.SelectedElement.Height,
+            ViewModel.SelectedElement.Rotation
         );
     }
 
@@ -845,9 +930,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void Handle_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (sender is not Border handle || handle.Tag is not int index) return;
-        if (SelectedElement == null) return;
+        if (ViewModel.SelectedElement == null) return;
 
-        var el = SelectedElement;
+        var el = ViewModel.SelectedElement;
         _resizeIndex = index;
         _resizeStartX = el.X;
         _resizeStartY = el.Y;
@@ -866,7 +951,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void ResizeSelectedElement(Point mouse)
     {
-        var el = SelectedElement;
+        var el = ViewModel.SelectedElement;
         if (el == null) return;
 
         int i = _resizeIndex;
@@ -917,9 +1002,9 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void RotateHandle_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (SelectedElement == null) return;
+        if (ViewModel.SelectedElement == null) return;
 
-        var el = SelectedElement;
+        var el = ViewModel.SelectedElement;
         var mouse = e.GetPosition(EditorCanvas);
         var center = new Point(el.X + el.Width / 2, el.Y + el.Height / 2);
 
@@ -1213,10 +1298,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void ImageAssetComboBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (sender is not ComboBox comboBox) return;
-        if (SelectedElement == null) return;
+        if (ViewModel.SelectedElement == null) return;
         if (comboBox.SelectedItem is not ImageAsset selectedAsset) return;
         
-        SelectedElement.ImageAssetId = selectedAsset.Id;
+        ViewModel.SelectedElement.ImageAssetId = selectedAsset.Id;
         ScheduleAutosave();
 
         // Обновляем изображение на холсте
@@ -1235,17 +1320,17 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void ResetSize_Click(object? sender, RoutedEventArgs e)
     {
-        if (SelectedElement == null) return;
-        if (string.IsNullOrEmpty(SelectedElement.ImageAssetId)) return;
+        if (ViewModel.SelectedElement == null) return;
+        if (string.IsNullOrEmpty(ViewModel.SelectedElement.ImageAssetId)) return;
         
-        var asset = ViewModel.Assets.Images.FirstOrDefault(a => a.Id == SelectedElement.ImageAssetId);
+        var asset = ViewModel.Assets.Images.FirstOrDefault(a => a.Id == ViewModel.SelectedElement.ImageAssetId);
         if (asset == null || !File.Exists(asset.FullPath)) return;
         
         try
         {
             using var bitmap = new Bitmap(new MemoryStream(File.ReadAllBytes(asset.FullPath)));
-            SelectedElement.Width = bitmap.Size.Width;
-            SelectedElement.Height = bitmap.Size.Height;
+            ViewModel.SelectedElement.Width = bitmap.Size.Width;
+            ViewModel.SelectedElement.Height = bitmap.Size.Height;
             ScheduleAutosave();
         }
         catch { }
@@ -1402,7 +1487,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
         
         // 4. Обновление UI
-        SelectedElement = null;
+        ViewModel.SelectedElement = null;
         _selectedUiElement = null;
         _selectionFrame?.Hide();
         
@@ -1627,7 +1712,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
         
         // 5. Обновление UI
-        SelectedElement = null;
+        ViewModel.SelectedElement = null;
         _selectedUiElement = null;
         _selectionFrame?.Hide();
         
