@@ -1,30 +1,61 @@
+// ============================================================================
+// ColorEditorDialog.cs
+// ============================================================================
+// Диалоговое окно для редактирования или создания цвета.
+// Поддерживает ввод HEX, синхронизацию с RGB(A) слайдерами и живое превью.
+// 
+// Автор: Likus
+// 20.10.2026
+// ============================================================================
+
+using System;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using System;
-using System.Text.RegularExpressions;
 
 namespace tdg_dash_studio.Views
 {
     public partial class ColorEditorDialog : Window
     {
+        /// <summary>
+        /// Имя цвета, введенное пользователем (если IsConfirmed == true).
+        /// </summary>
         public string? ResultName { get; private set; }
+
+        /// <summary>
+        /// Нормализованный HEX-код цвета в формате #AARRGGBB (если IsConfirmed == true).
+        /// </summary>
         public string? ResultHex { get; private set; }
+
+        /// <summary>
+        /// Флаг, указывающий, что пользователь нажал "OK", а не "Отмена".
+        /// </summary>
         public bool IsConfirmed { get; private set; }
 
         public ColorEditorDialog()
         {
             InitializeComponent();
             
-            // При изменении HEX обновляем превью
-            HexTextBox.TextChanged += (_, _) => UpdatePreview();
+            // При изменении HEX обновляем превью и очищаем ошибки
+            HexTextBox.TextChanged += (_, _) => 
+            {
+                ClearError();
+                UpdatePreview();
+            };
+            
+            // Очистка ошибки при изменении имени
+            NameTextBox.TextChanged += (_, _) => ClearError();
         }
 
+        /// <summary>
+        /// Инициализирует диалог начальными значениями.
+        /// </summary>
         public void Initialize(string name, string hex)
         {
             NameTextBox.Text = name;
             HexTextBox.Text = hex;
+            ClearError();
 
             try
             {
@@ -39,7 +70,10 @@ namespace tdg_dash_studio.Views
                 BlueValue.Text = color.B.ToString();
                 AlphaValue.Text = color.A.ToString();
             }
-            catch { }
+            catch 
+            {
+                // Игнорируем ошибки парсинга при инициализации, превью будет прозрачным
+            }
 
             UpdatePreview();
         }
@@ -49,6 +83,8 @@ namespace tdg_dash_studio.Views
             var hex = HexTextBox.Text?.Trim() ?? "";
             var border = this.FindControl<Border>("PreviewBorder");
             
+            if (border == null) return;
+
             try
             {
                 var color = ParseColor(hex);
@@ -64,7 +100,6 @@ namespace tdg_dash_studio.Views
         {
             hex = hex.Trim().TrimStart('#');
             
-            // Поддерживаем форматы: AARRGGBB, RRGGBB, ARGB, RGB
             return hex.Length switch
             {
                 8 => Color.Parse("#" + hex),                              // AARRGGBB
@@ -77,12 +112,14 @@ namespace tdg_dash_studio.Views
 
         private void Ok_Click(object? sender, RoutedEventArgs e)
         {
+            ClearError();
+            
             var name = NameTextBox.Text?.Trim();
             var hex = HexTextBox.Text?.Trim();
             
             if (string.IsNullOrWhiteSpace(name))
             {
-                ShowError("Имя не может быть пустым");
+                ShowError("Имя цвета не может быть пустым");
                 return;
             }
             
@@ -103,7 +140,7 @@ namespace tdg_dash_studio.Views
             }
             catch
             {
-                ShowError("Неверный формат HEX. Используйте #AARRGGBB или #RRGGBB");
+                ShowError("Неверный формат HEX. Используйте #AARRGGBB, #RRGGBB, #ARGB или #RGB");
             }
         }
 
@@ -115,34 +152,22 @@ namespace tdg_dash_studio.Views
 
         private void ShowError(string message)
         {
-            // Простое сообщение об ошибке — можно заменить на красивый popup
-            var errorWindow = new Window
+            // Чистый способ показать ошибку: используем TextBlock в XAML
+            var errorTextBlock = this.FindControl<TextBlock>("ErrorTextBlock");
+            if (errorTextBlock != null)
             {
-                Title = "Ошибка",
-                Width = 300,
-                Height = 120,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                Content = new StackPanel
-                {
-                    Margin = new Avalonia.Thickness(20),
-                    Spacing = 15,
-                    Children =
-                    {
-                        new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
-                        new Button 
-                        { 
-                            Content = "OK", 
-                            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
-                            Width = 80
-                        }
-                    }
-                }
-            };
-            
-            var okButton = (Button)((StackPanel)errorWindow.Content!).Children[1];
-            okButton.Click += (_, _) => errorWindow.Close();
-            
-            errorWindow.ShowDialog(this);
+                errorTextBlock.Text = message;
+                errorTextBlock.IsVisible = true;
+            }
+        }
+
+        private void ClearError()
+        {
+            var errorTextBlock = this.FindControl<TextBlock>("ErrorTextBlock");
+            if (errorTextBlock != null)
+            {
+                errorTextBlock.IsVisible = false;
+            }
         }
 
         private void Slider_ValueChanged(object? sender, RangeBaseValueChangedEventArgs e)
@@ -157,7 +182,7 @@ namespace tdg_dash_studio.Views
             BlueValue.Text = b.ToString();
             AlphaValue.Text = a.ToString();
             
-            // Обновляем HEX и превью
+            // Обновляем HEX (это автоматически вызовет TextChanged и обновит превью)
             HexTextBox.Text = $"#{a:X2}{r:X2}{g:X2}{b:X2}";
         }
     }
