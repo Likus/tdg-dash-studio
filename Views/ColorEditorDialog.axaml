@@ -18,13 +18,13 @@
                    FontWeight="SemiBold"/>
 
         <TextBlock Text="Имя цвета:" Foreground="White" FontWeight="SemiBold"/>
-        <TextBox Name="NameTextBox" Watermark="Например, Red"/>
+        <TextBox Name="NameTextBox" PlaceholderText="Например, Red"/>
         
         <TextBlock Text="HEX (ARGB):" Foreground="White" FontWeight="SemiBold" Margin="0,5,0,0"/>
         
         <StackPanel Orientation="Horizontal" Spacing="15">
             <!-- Поле HEX с ограничением длины -->
-            <TextBox Name="HexTextBox" Width="150" Watermark="#FFFFFFFF" MaxLength="9" VerticalAlignment="Center"/>
+            <TextBox Name="HexTextBox" Width="150" PlaceholderText="#FFFFFFFF" MaxLength="9" VerticalAlignment="Center"/>
             
             <!-- Слайдеры с правильным вертикальным выравниванием -->
             <StackPanel Spacing="5" VerticalAlignment="Center">

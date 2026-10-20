@@ -17,7 +17,7 @@ namespace tdg_dash_studio.Models
     /// <summary>
     /// Представляет визуальный элемент на холсте редактора.
     /// </summary>
-    public class Element : INotifyPropertyChanged
+    public class Element : ObservableObject
     {
         private string _name = "Element";
         private double _x;
@@ -46,14 +46,7 @@ namespace tdg_dash_studio.Models
         public string Name 
         { 
             get => _name; 
-            set 
-            { 
-                if (_name != value) 
-                { 
-                    _name = value; 
-                    OnPropertyChanged(); 
-                } 
-            } 
+            set => SetProperty(ref _name, value); 
         }
         /// <summary>
         /// Координата X левого верхнего угла элемента относительно холста.
@@ -61,7 +54,7 @@ namespace tdg_dash_studio.Models
         public double X
         { 
             get => _x; 
-            set { if (_x != value) { _x = value; OnPropertyChanged(); } } 
+            set => SetProperty(ref _x, value); 
         }
         /// <summary>
         /// Координата Y левого верхнего угла элемента относительно холста.
@@ -69,7 +62,7 @@ namespace tdg_dash_studio.Models
         public double Y 
         { 
             get => _y; 
-            set { if (_y != value) { _y = value; OnPropertyChanged(); } } 
+            set => SetProperty(ref _y, value); 
         }
         /// <summary>
         /// Ширина элемента в пикселях.
@@ -77,7 +70,7 @@ namespace tdg_dash_studio.Models
         public double Width 
         { 
             get => _width; 
-            set { if (_width != value) { _width = value; OnPropertyChanged(); } } 
+            set => SetProperty(ref _width, value); 
         }
         /// <summary>
         /// Высота элемента в пикселях.
@@ -85,7 +78,7 @@ namespace tdg_dash_studio.Models
         public double Height 
         { 
             get => _height; 
-            set { if (_height != value) { _height = value; OnPropertyChanged(); } } 
+            set => SetProperty(ref _height, value); 
         }
         /// <summary>
         /// Угол поворота элемента в градусах (по часовой стрелке).
@@ -93,7 +86,7 @@ namespace tdg_dash_studio.Models
         public double Rotation 
         { 
             get => _rotation; 
-            set { if (_rotation != value) { _rotation = value; OnPropertyChanged(); } } 
+            set => SetProperty(ref _rotation, value); 
         }
         /// <summary>
         /// Флаг видимости элемента на холсте.
@@ -101,7 +94,7 @@ namespace tdg_dash_studio.Models
         public bool Visible 
         { 
             get => _visible; 
-            set { if (_visible != value) { _visible = value; OnPropertyChanged(); } } 
+            set => SetProperty(ref _visible, value); 
         }
         /// <summary>
         /// Текстовое содержимое (используется для типов TEXT, DIGT).
@@ -119,10 +112,5 @@ namespace tdg_dash_studio.Models
         /// Стабильный ID цвета из библиотеки.
         /// </summary>
         public string ColorAssetId { get; set; } = "";
-
-        public event PropertyChangedEventHandler? PropertyChanged;
-
-        protected void OnPropertyChanged([CallerMemberName] string? name = null) =>
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 }

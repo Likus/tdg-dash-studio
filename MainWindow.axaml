@@ -1,17 +1,19 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:tdg_dash_studio.ViewModels"
         x:Class="tdg_dash_studio.MainWindow"
+        x:DataType="vm:MainViewModel"
         Title="TDG Dash Studio"
         WindowState="Maximized"
         Background="#1E1E1E">
 
     <!-- Временная заглушка, чтобы убедиться, что окно открылось -->
     <Grid>
-        <TextBlock Text="Чистый старт. Ожидание инициализации ViewModel..." 
-                   HorizontalAlignment="Center" 
-                   VerticalAlignment="Center" 
-                   Foreground="#888888" 
-                   FontSize="24"/>
+        <TextBlock Text="{Binding ApplicationTitle}" 
+           HorizontalAlignment="Center" 
+           VerticalAlignment="Center" 
+           Foreground="#888888" 
+           FontSize="24"/>
     </Grid>
 
 </Window>

@@ -8,6 +8,9 @@ namespace tdg_dash_studio
         public MainWindow()
         {
             InitializeComponent();
+
+            // Подключаем ViewModel к окну
+            DataContext = new ViewModels.MainViewModel();
             
             Opened += MainWindow_Opened;
             KeyDown += MainWindow_KeyDown;
@@ -15,7 +18,19 @@ namespace tdg_dash_studio
 
         private void MainWindow_Opened(object? sender, System.EventArgs e)
         {
-            // Будет вызов ViewModel
+            var vm = DataContext as ViewModels.MainViewModel;
+            if (vm != null)
+            {
+                // Добавляем тестовый элемент
+                vm.Editor.AddElement(new Models.Element
+                {
+                    Name = "Test Element",
+                    X = 100,
+                    Y = 100,
+                    Width = 150,
+                    Height = 100
+                });
+            }
         }
 
         private void MainWindow_KeyDown(object? sender, KeyEventArgs e)

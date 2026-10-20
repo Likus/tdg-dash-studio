@@ -1,0 +1,85 @@
+// ============================================================================
+// EditorState.cs
+// ============================================================================
+// Состояние редактора: управление элементами на холсте и текущей страницей.
+// Отвечает за фильтрацию, сортировку и групповые операции с элементами.
+// 
+// Автор: Likus
+// 20.10.2026
+// ============================================================================
+
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.Linq;
+
+namespace tdg_dash_studio.Models
+{
+    /// <summary>
+    /// Управляет состоянием редактора: коллекцией элементов и текущей страницей.
+    /// </summary>
+    public class EditorState : ObservableObject
+    {
+        private ObservableCollection<Element> _elements = new();
+        private readonly ReadOnlyObservableCollection<Element> _readOnlyElements;
+        private int _currentPage = 1;
+
+        /// <summary>
+        /// Коллекция всех элементов на всех страницах.
+        /// Изменения должны идти через методы AddElement() / RemoveElement().
+        /// </summary>
+        public ReadOnlyObservableCollection<Element> Elements => _readOnlyElements;
+
+        /// <summary>
+        /// Номер текущей страницы (1-10).
+        /// </summary>
+        public int CurrentPage
+        {
+            get => _currentPage;
+            set => SetProperty(ref _currentPage, value);
+        }
+
+        /// <summary>
+        /// Событие, возникающее при любом изменении коллекции элементов
+        /// (добавление, удаление, очистка).
+        /// </summary>
+        public event EventHandler? ElementsChanged;
+
+        /// <summary>
+        /// Возвращает элементы, принадлежащие текущей странице.
+        /// </summary>
+        public IEnumerable<Element> GetElementsForCurrentPage()
+        {
+            return Elements.Where(e => e.Page == CurrentPage);
+        }
+
+        /// <summary>
+        /// Добавляет элемент в коллекцию.
+        /// </summary>
+        public void AddElement(Element element)
+        {
+            _elements.Add(element);
+        }
+
+        /// <summary>
+        /// Удаляет элемент из коллекции.
+        /// </summary>
+        public void RemoveElement(Element element)
+        {
+            _elements.Remove(element);
+        }
+
+        public EditorState()
+        {
+                _readOnlyElements = new ReadOnlyObservableCollection<Element>(_elements);
+                _elements.CollectionChanged += OnElementsCollectionChanged;
+        }
+
+        private void OnElementsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            // Уведомляем подписчиков (MainViewModel), что коллекция изменилась
+            ElementsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+}

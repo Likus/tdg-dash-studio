@@ -67,14 +67,34 @@ project.tdgds  (ZIP-архив)
 ## Этап 3: Фундамент (переход на MVVM и подготовка к расширению)
 
 ### Архитектура и рефакторинг
-- [X] Переименовать папку `Helpers` → `Components` (или `Views/Components`), так как `SelectionFrame` — это UI-компонент, а не абстрактный "помощник".
-- [ ] Создать базовый класс `ViewModels/ViewModelBase` (реализация `INotifyPropertyChanged`).
-- [ ] Создать `ViewModels/MainViewModel` и установить его как `DataContext` для `MainWindow`.
-- [ ] Перенести состояние из `MainWindow` в `MainViewModel`:
-  - `Elements`, `Assets`, `CurrentPage`, `SelectedElement`, `IsDirty`.
-- [ ] Создать `Services/ProjectStorage` (чистая работа с файлами, ZIP, контрольными суммами, без знаний об UI).
-- [ ] Создать `Services/DialogService` (обёртки над `StorageProvider` и модальными окнами).
-- [ ] Очистить `MainWindow.axaml.cs`: оставить только обработку сырых UI-событий (клики по холсту, клавиши) и вызовы команд ViewModel. Целевой размер: < 250 строк.
+- [X] Переименовать папку `Helpers` → `Components` (или `Views/Components`).
+- [X] Создать ObservableObject — нейтральная база уведомлений INotifyPropertyChanged
+      (корень проекта, общий для моделей и ViewModel; без зависимости Models → ViewModels)
+- [X] Создать `ViewModels/MainViewModel` и установить его как `DataContext` для `MainWindow`.
+- [ ] Создать Models/EditorState — управление элементами на холсте:
+  - [X] ObservableCollection<Element> Elements — все элементы
+  - [X] int CurrentPage — текущая страница (1-10)
+  - [X] Методы: AddElement(), RemoveElement()
+  - [ ] GetElementsForPage()
+  - [ ] MoveElementUp(), MoveElementDown()
+  - [X] Подписки на CollectionChanged для отслеживания изменений
+- [ ] Создать Models/AssetLibrary — управление библиотекой ресурсов:
+  - [ ] ProjectAssets Assets — коллекция ассетов (изображения, цвета, шрифты)
+  - [ ] Методы: ImportImage(), ImportFont(), AddColor(), RemoveAsset(), IsAssetUsed(), RemoveUnusedAssets()
+  - [ ] Работа с файловой системой (копирование файлов в _work/assets/)
+- [ ] Обновить MainViewModel — координатор состояния:
+  - [ ] Свойства: EditorState Editor, AssetLibrary Assets
+  - [ ] Координационные свойства: Element? SelectedElement, bool IsDirty, string WindowTitle
+  - [ ] Подписки на изменения Editor и Assets для управления IsDirty
+- [ ] Создать Services/ProjectStorage — чистая работа с файлами:
+  - [ ] Сохранение/загрузка .tdgds (ZIP-архив)
+  - [ ] Автосейв в _work/project.json
+  - [ ] Контрольные суммы SHA256
+  - [ ] Резервные копии .bak
+- [ ] Создать Services/DialogService — обёртки над диалогами:
+  - [ ] ShowMessage(), ShowConfirm(), ShowSaveConfirmation()
+  - [ ] ShowFilePicker() для открытия/сохранения файлов
+- [ ] Очистить MainWindow.axaml.cs: оставить только обработку сырых UI-событий (клики по холсту, клавиши) и вызовы команд ViewModel. Целевой размер: < 250 строк.
 
 ### Реестр типов и динамические свойства
 - [ ] Создать `Models/ElementTypeDescriptor` (тип, имя, иконка, дефолтные значения, требуемые ассеты).

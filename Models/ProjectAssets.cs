@@ -96,7 +96,7 @@ namespace tdg_dash_studio.Models
     /// <summary>
     /// Модель ресурса цвета.
     /// </summary>
-    public class ColorAsset : INotifyPropertyChanged
+    public class ColorAsset : ObservableObject
     {
         /// <summary>
         /// Короткий стабильный ID (8 символов).
@@ -110,14 +110,7 @@ namespace tdg_dash_studio.Models
         public string Name 
         { 
             get => _name; 
-            set 
-            { 
-                if (_name != value) 
-                { 
-                    _name = value; 
-                    OnPropertyChanged(); 
-                } 
-            } 
+            set => SetProperty(ref _name, value); 
         }
         
         private string _hex = "#FFFFFFFF";
@@ -127,21 +120,7 @@ namespace tdg_dash_studio.Models
         public string Hex 
         { 
             get => _hex; 
-            set 
-            { 
-                if (_hex != value) 
-                { 
-                    _hex = value; 
-                    OnPropertyChanged(); 
-                } 
-            } 
-        }
-        
-        public event PropertyChangedEventHandler? PropertyChanged;
-        
-        protected void OnPropertyChanged([CallerMemberName] string? propertyName = null)
-        {
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+            set => SetProperty(ref _hex, value); 
         }
     }
     /// <summary>
