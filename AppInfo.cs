@@ -29,5 +29,10 @@ namespace tdg_dash_studio
         /// Полное название для отображения (например, в заголовке "О программе").
         /// </summary>
         public static string FullName => $"{Name} v{Version}";
+
+        /// <summary>
+        /// Версия формата сохранения проекта .tdgds
+        /// </summary>
+        public const string FormatVersion = "1.0";
     }
 }

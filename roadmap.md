@@ -98,11 +98,14 @@ project.tdgds  (ZIP-архив)
       НЕ через подписку на PropertyChanged (ложные срабатывания при загрузке)
   - [X] Подписки на изменения Editor и Assets для управления IsDirty
 - [ ] Создать Services/ProjectStorage — чистая работа с файлами:
-  - [ ] Работа с файловой системой (копирование файлов в _work/assets/)
-  - [ ] Сохранение/загрузка .tdgds (ZIP-архив)
-  - [ ] Автосейв в _work/project.json
-  - [ ] Контрольные суммы SHA256
+  - [X] Работа с файловой системой (копирование файлов в _work/assets/)
+  - [X] Сохранение/загрузка .tdgds (ZIP-архив)
+  - [X] Контрольные суммы SHA256
   - [ ] Резервные копии .bak
+- [X] AutosaveService
+  - [X] Подписываться на изменения (CollectionChanged, PropertyChanged).
+  - [X] Реализовывать debounce (таймер, который сбрасывается при каждом изменении).
+  - [X] Вызывать ProjectStorage.SaveProjectJson() через N секунд после последнего изменения.
 - [ ] Создать Services/DialogService — обёртки над диалогами:
   - [ ] ShowMessage(), ShowConfirm(), ShowSaveConfirmation()
   - [ ] ShowFilePicker() для открытия/сохранения файлов

@@ -9,6 +9,8 @@
 // 21.10.2026
 // ============================================================================
 using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using tdg_dash_studio.Models;
@@ -29,6 +31,7 @@ namespace tdg_dash_studio.ViewModels
         /// Библиотека ресурсов: изображения, цвета, шрифты.
         /// </summary>
         public AssetLibrary Assets { get; } = new();
+        private readonly Services.AutosaveService _autosave;
         
         private Element? _selectedElement;
         /// <summary>
@@ -64,13 +67,31 @@ namespace tdg_dash_studio.ViewModels
         /// </summary>
         public string WindowTitle => IsDirty ? $"{AppInfo.Name} *" : AppInfo.Name;
 
+        private readonly DateTimeOffset _createdAt;
+
         public MainViewModel()
         {
+            _createdAt = DateTimeOffset.UtcNow;
+
+            var storage = new Services.ProjectStorage();
+            
+            // Инициализируем рабочую папку при старте
+            storage.InitializeWorkDirectory();
+
+            // Создаём сервис автосейва с задержкой 0.6 секунды
+            _autosave = new Services.AutosaveService(storage, GetSnapshot, TimeSpan.FromSeconds(0.6));
+
             // Подписываемся на изменения элементов
-            Editor.ElementsCollectionChanged += (_, _) => MarkAsDirty();
+            Editor.ElementsCollectionChanged += (_, _) => {
+                MarkAsDirty();
+                _autosave.Trigger();
+            };
 
             // Подписываемся на изменения ассетов
-            Assets.AssetsChanged += (_, _) => MarkAsDirty();
+            Assets.AssetsChanged += (_, _) => {
+                MarkAsDirty();
+                _autosave.Trigger();
+            };
 
             // Подписываемся на изменение текущей страницы для сброса выделения
             Editor.PropertyChanged += OnEditorPropertyChanged;
@@ -119,5 +140,30 @@ namespace tdg_dash_studio.ViewModels
                 IsDirty = false;
             }
         }
+
+        /// <summary>
+        /// Собирает текущее состояние редактора в ProjectDocument для сохранения.
+        /// </summary>
+        public ProjectDocument GetSnapshot() => new ProjectDocument
+        {
+            Metadata = new ProjectMetadata
+            {
+                Format = AppInfo.Name.Replace(" ", "_").ToUpper(), // "TDG_DASH_STUDIO"
+                Version = AppInfo.FormatVersion,
+                App = AppInfo.FullName,
+                CreatedAt = _createdAt.ToString("O"),
+                ModifiedAt = DateTimeOffset.UtcNow.ToString("O"),
+                TotalPages = 10
+            },
+            Canvas = new CanvasSettings { Width = 1920, Height = 1080 }, // Пока хардкод, потом вынесем
+            Pages = new List<int> { Editor.CurrentPage },
+            Assets = new ProjectAssets
+            {
+                Images = new ObservableCollection<ImageAsset>(Assets.Images),
+                Colors = new ObservableCollection<ColorAsset>(Assets.Colors),
+                Fonts = new ObservableCollection<FontAsset>(Assets.Fonts)
+            },
+            Elements = [.. Editor.Elements]
+        };
     }
 }
