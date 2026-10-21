@@ -76,13 +76,19 @@ namespace tdg_dash_studio.Models
         /// <summary>
         /// Добавляет изображение в библиотеку.
         /// </summary>
+        /// <exception cref="ArgumentNullException">Если image равен null.</exception>
+        /// <exception cref="InvalidOperationException">Если изображение с таким ID уже существует.</exception>
         public void AddImage(ImageAsset image)
         {
+            if (image == null) throw new ArgumentNullException(nameof(image));
+            if (_images.Any(i => i.Id == image.Id))
+                throw new InvalidOperationException($"Изображение с ID {image.Id} уже существует");
             _images.Add(image);
         }
 
         /// <summary>
         /// Удаляет изображение из библиотеки.
+        /// Файл на диске не удаляется — это произойдёт при сохранении проекта.
         /// </summary>
         public void RemoveImage(ImageAsset image)
         {
@@ -90,10 +96,22 @@ namespace tdg_dash_studio.Models
         }
 
         /// <summary>
+        /// Находит изображение по ID.
+        /// </summary>
+        /// <param name="id">ID изображения для поиска.</param>
+        /// <returns>Изображение или null, если не найдено.</returns>
+        public ImageAsset? FindImageById(string id) => _images.FirstOrDefault(i => i.Id == id);
+
+        /// <summary>
         /// Добавляет цвет в библиотеку.
         /// </summary>
+        /// <exception cref="ArgumentNullException">Если color равен null.</exception>
+        /// <exception cref="InvalidOperationException">Если цвет с таким ID уже существует.</exception>
         public void AddColor(ColorAsset color)
         {
+            if (color == null) throw new ArgumentNullException(nameof(color));
+            if (_colors.Any(c => c.Id == color.Id))
+                throw new InvalidOperationException($"Цвет с ID {color.Id} уже существует");
             _colors.Add(color);
         }
 
@@ -106,10 +124,22 @@ namespace tdg_dash_studio.Models
         }
 
         /// <summary>
+        /// Находит цвет по ID.
+        /// </summary>
+        /// <param name="id">ID цвета для поиска.</param>
+        /// <returns>Цвет или null, если не найдено.</returns>
+        public ColorAsset? FindColorById(string id) => _colors.FirstOrDefault(c => c.Id == id);
+
+        /// <summary>
         /// Добавляет шрифт в библиотеку.
         /// </summary>
+        /// <exception cref="ArgumentNullException">Если font равен null.</exception>
+        /// <exception cref="InvalidOperationException">Если шрифт с таким ID уже существует.</exception>
         public void AddFont(FontAsset font)
         {
+            if (font == null) throw new ArgumentNullException(nameof(font));
+            if (_fonts.Any(f => f.Id == font.Id))
+                throw new InvalidOperationException($"Шрифт с ID {font.Id} уже существует");
             _fonts.Add(font);
         }
 
@@ -120,6 +150,13 @@ namespace tdg_dash_studio.Models
         {
             _fonts.Remove(font);
         }
+
+        /// <summary>
+        /// Находит шрифт по ID.
+        /// </summary>
+        /// <param name="id">ID шрифта для поиска.</param>
+        /// <returns>Шрифт или null, если не найдено.</returns>
+        public FontAsset? FindFontById(string id) => _fonts.FirstOrDefault(f => f.Id == id);
     
         /// <summary>
         /// Проверяет, используется ли ассет хотя бы одним элементом.
@@ -155,6 +192,17 @@ namespace tdg_dash_studio.Models
             foreach (var fnt in unusedFonts) _fonts.Remove(fnt);
 
             return (unusedImages.Count, unusedColors.Count, unusedFonts.Count);
+        }
+
+        /// <summary>
+        /// Очищает все коллекции ассетов.
+        /// Используется при создании нового проекта или загрузке существующего.
+        /// </summary>
+        public void Clear()
+        {
+            _images.Clear();
+            _colors.Clear();
+            _fonts.Clear();
         }
     }
 }

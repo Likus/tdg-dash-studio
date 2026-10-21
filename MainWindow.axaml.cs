@@ -22,29 +22,33 @@ namespace tdg_dash_studio
             var vm = DataContext as ViewModels.MainViewModel;
             if (vm != null)
             {
-                // Создаём тестовые ассеты
+                // Тест 1: Добавление и поиск
                 var redColor = new Models.ColorAsset { Name = "Red", Hex = "#FFFF0000" };
-                var greenColor = new Models.ColorAsset { Name = "Green", Hex = "#FF19CE3D" };
-                var blueColor = new Models.ColorAsset { Name = "Blue", Hex = "#FF0000FF" };
-                
                 vm.Assets.AddColor(redColor);
-                vm.Assets.AddColor(greenColor);
-                vm.Assets.AddColor(blueColor);
+                
+                var foundColor = vm.Assets.FindColorById(redColor.Id);
+                Console.WriteLine($"[MVVM] Color finded: {foundColor?.Name}"); // Ожидается: Red
 
-                // Создаём элемент, который ссылается только на красный цвет
-                vm.Editor.AddElement(new Models.Element
+                // Тест 2: Поиск несуществующего
+                var notFound = vm.Assets.FindColorById("nonexistent");
+                Console.WriteLine($"[MVVM] No color: {notFound?.Name ?? "null"}"); // Ожидается: null
+
+                // Тест 3: Валидация дубликатов
+                try
                 {
-                    Name = "Test Element",
-                    ColorAssetId = redColor.Id
-                });
+                    vm.Assets.AddColor(redColor); // Повторное добавление
+                    Console.WriteLine("[MVVM] ERROR: duplicated color!");
+                }
+                catch (InvalidOperationException ex)
+                {
+                    Console.WriteLine($"[MVVM] Right: {ex.Message}");
+                }
 
-                Console.WriteLine($"[MVVM] Before clean: {vm.Assets.Colors.Count} colors");
-
-                // Удаляем неиспользуемые
-                var removed = vm.Assets.RemoveUnusedAssets(vm.Editor.Elements);
-
-                Console.WriteLine($"[MVVM] After clean: {vm.Assets.Colors.Count} colors");
-                Console.WriteLine($"[MVVM] Deleted: {removed.ImagesRemoved} img., {removed.ColorsRemoved} colors, {removed.FontsRemoved} fonts");
+                // Тест 4: Очистка
+                vm.Assets.AddColor(new Models.ColorAsset { Name = "Green", Hex = "#FF19CE3D" });
+                Console.WriteLine($"[MVVM] Befor clean: {vm.Assets.Colors.Count} colors"); // Ожидается: 2
+                vm.Assets.Clear();
+                Console.WriteLine($"[MVVM] After clean: {vm.Assets.Colors.Count} colors"); // Ожидается: 0
             }
         }
 

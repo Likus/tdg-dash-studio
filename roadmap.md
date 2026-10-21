@@ -85,6 +85,9 @@ project.tdgds  (ZIP-архив)
   - [X] AddFont(), RemoveFont
   - [X] IsAssetUsed()
   - [X] RemoveUnusedAssets()
+  - [X] Clear()
+  - [X] Find{asset}ById()
+  - [X] Add проверка
 - [ ] Обновить MainViewModel — координатор состояния:
   - [X] Свойства: EditorState Editor, AssetLibrary Assets
   - [ ] Координационные свойства: Element? SelectedElement, bool IsDirty, string WindowTitle
