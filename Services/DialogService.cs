@@ -1,0 +1,114 @@
+// ============================================================================
+// DialogService.cs
+// ============================================================================
+// Сервис для показа модальных диалогов.
+// Обёртка над кастомными диалогами (ConfirmDialog) и системными диалогами
+// выбора файлов (StorageProvider).
+// 
+// Автор: Likus
+// 10.2026
+// ============================================================================
+
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Platform.Storage;
+using tdg_dash_studio.Views.Components;
+
+namespace tdg_dash_studio.Services
+{
+    /// <summary>
+    /// Сервис для показа модальных диалогов.
+    /// </summary>
+    public class DialogService
+    {
+        private readonly Window _owner;
+
+        /// <summary>
+        /// Создаёт экземпляр DialogService.
+        /// </summary>
+        /// <param name="owner">Родительское окно для модальных диалогов.</param>
+        public DialogService(Window owner)
+        {
+            _owner = owner ?? throw new ArgumentNullException(nameof(owner));
+        }
+
+        // --- Кастомные диалоги ---
+
+        /// <summary>
+        /// Показывает диалог подтверждения "Да/Нет".
+        /// </summary>
+        /// <param name="title">Заголовок диалога.</param>
+        /// <param name="message">Сообщение для пользователя.</param>
+        /// <returns>True, если пользователь нажал "Да"; иначе False.</returns>
+        public async Task<bool> ShowConfirmAsync(string title, string message)
+        {
+            return await ConfirmDialog.ShowAsync(_owner, title, message);
+        }
+
+        // --- Системные диалоги выбора файлов ---
+
+        /// <summary>
+        /// Показывает диалог открытия файла.
+        /// </summary>
+        /// <param name="title">Заголовок диалога (опционально).</param>
+        /// <param name="filters">Фильтры типов файлов (опционально).</param>
+        /// <returns>Путь к выбранному файлу или null, если пользователь отменил выбор.</returns>
+        public async Task<string?> ShowOpenFileDialogAsync(
+            string? title = null,
+            IReadOnlyList<FilePickerFileType>? filters = null)
+        {
+            var storageProvider = _owner.StorageProvider;
+
+            var options = new FilePickerOpenOptions
+            {
+                Title = title ?? "Открыть файл",
+                AllowMultiple = false,
+                FileTypeFilter = filters
+            };
+
+            var result = await storageProvider.OpenFilePickerAsync(options);
+
+            if (result.Count > 0)
+            {
+                // Получаем локальный путь из IStorageFile
+                return result[0].TryGetLocalPath();
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Показывает диалог сохранения файла.
+        /// </summary>
+        /// <param name="title">Заголовок диалога (опционально).</param>
+        /// <param name="defaultFileName">Имя файла по умолчанию (опционально).</param>
+        /// <param name="filters">Фильтры типов файлов (опционально).</param>
+        /// <returns>Путь к файлу для сохранения или null, если пользователь отменил выбор.</returns>
+        public async Task<string?> ShowSaveFileDialogAsync(
+            string? title = null,
+            string? defaultFileName = null,
+            IReadOnlyList<FilePickerFileType>? filters = null)
+        {
+            var storageProvider = _owner.StorageProvider;
+
+            var options = new FilePickerSaveOptions
+            {
+                Title = title ?? "Сохранить файл",
+                SuggestedFileName = defaultFileName,
+                FileTypeChoices = filters
+            };
+
+            var result = await storageProvider.SaveFilePickerAsync(options);
+
+            if (result != null)
+            {
+                // Получаем локальный путь из IStorageFile
+                return result.TryGetLocalPath();
+            }
+
+            return null;
+        }
+    }
+}

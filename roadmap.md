@@ -107,7 +107,7 @@ project.tdgds  (ZIP-архив)
   - [X] Реализовывать debounce (таймер, который сбрасывается при каждом изменении).
   - [X] Вызывать ProjectStorage.SaveProjectJson() через N секунд после последнего изменения.
 - [ ] DialogService и NotificationService
-  - [ ] DialogService
+  - [X] DialogService
     - [X] BaseDialog
     - [X] ConfirmDialog
   - [ ] NotificationService
