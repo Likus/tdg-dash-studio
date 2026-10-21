@@ -1,6 +1,8 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:tdg_dash_studio.ViewModels"
+        xmlns:models="using:tdg_dash_studio.Models"
+        xmlns:components="using:tdg_dash_studio.Views.Components"
         x:Class="tdg_dash_studio.MainWindow"
         x:DataType="vm:MainViewModel"
         Title="{Binding WindowTitle}"
@@ -14,6 +16,18 @@
            VerticalAlignment="Center" 
            Foreground="#888888" 
            FontSize="24"/>
+
+        <!-- Overlay для уведомлений (поверх контента) -->
+        <ItemsControl ItemsSource="{Binding Notifications}"
+                      VerticalAlignment="Bottom"
+                      HorizontalAlignment="Center"
+                      Margin="0,0,0,40">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="models:Notification">
+                    <components:NotificationToast/>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
     </Grid>
 
 </Window>

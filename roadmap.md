@@ -110,9 +110,10 @@ project.tdgds  (ZIP-архив)
   - [X] DialogService
     - [X] BaseDialog
     - [X] ConfirmDialog
-  - [ ] NotificationService
-  - [ ] Overlay в MainWindow.axaml
-  - [ ] Подключение оба сервиса в MainViewModel — через конструктор
+  - [X] NotificationService
+  - [X] NotificationToast.axaml
+  - [X] Overlay в MainWindow.axaml
+  - [X] Подключение оба сервиса в MainViewModel — через конструктор
 - [ ] Очистить MainWindow.axaml.cs: оставить только обработку сырых UI-событий (клики по холсту, клавиши) и вызовы команд ViewModel. Целевой размер: < 250 строк.
 
 ### Реестр типов и динамические свойства

@@ -23,6 +23,9 @@ namespace tdg_dash_studio.ViewModels
     /// </summary>
     public class MainViewModel : ObservableObject
     {
+        private readonly Services.DialogService _dialogService;
+        private readonly Services.NotificationService _notificationService;
+
         /// <summary>
         /// Состояние редактора: элементы и текущая страница.
         /// </summary>
@@ -31,6 +34,15 @@ namespace tdg_dash_studio.ViewModels
         /// Библиотека ресурсов: изображения, цвета, шрифты.
         /// </summary>
         public AssetLibrary Assets { get; } = new();
+
+        public Services.DialogService DialogService => _dialogService;
+        public Services.NotificationService NotificationService => _notificationService;
+
+        /// <summary>
+        /// Коллекция активных уведомлений для биндинга в UI.
+        /// </summary>
+        public ObservableCollection<Notification> Notifications => _notificationService.Notifications;
+
         private readonly Services.AutosaveService _autosave;
         
         private Element? _selectedElement;
@@ -69,8 +81,16 @@ namespace tdg_dash_studio.ViewModels
 
         private readonly DateTimeOffset _createdAt;
 
-        public MainViewModel()
+        /// <summary>
+        /// Создаёт MainViewModel с зависимостями.
+        /// </summary>
+        /// <param name="dialogService">Сервис для показа модальных диалогов.</param>
+        /// <param name="notificationService">Сервис для показа уведомлений-тостов.</param>
+        public MainViewModel(Services.DialogService dialogService, Services.NotificationService notificationService)
         {
+            _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
+            _notificationService = notificationService ?? throw new ArgumentNullException(nameof(notificationService));
+
             _createdAt = DateTimeOffset.UtcNow;
 
             var storage = new Services.ProjectStorage();

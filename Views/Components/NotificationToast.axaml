@@ -1,0 +1,61 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="using:tdg_dash_studio.Models"
+             x:Class="tdg_dash_studio.Views.Components.NotificationToast"
+             x:DataType="models:Notification"
+             Width="360"
+             Opacity="0">
+
+    <UserControl.Transitions>
+        <Transitions>
+            <DoubleTransition Property="Opacity" Duration="0:0:0.3"/>
+        </Transitions>
+    </UserControl.Transitions>
+
+    <Border x:Name="RootBorder"
+            Background="#2D2D30"
+            BorderBrush="#3F3F46"
+            BorderThickness="1"
+            CornerRadius="6"
+            Padding="12">
+
+        <Border.RenderTransform>
+            <TranslateTransform Y="24">
+                <TranslateTransform.Transitions>
+                    <Transitions>
+                        <DoubleTransition Property="Y" Duration="0:0:0.3"/>
+                    </Transitions>
+                </TranslateTransform.Transitions>
+            </TranslateTransform>
+        </Border.RenderTransform>
+
+        <Grid ColumnDefinitions="Auto,*,Auto">
+
+            <TextBlock x:Name="IconText"
+                       Grid.Column="0"
+                       Text="ℹ"
+                       FontSize="16"
+                       FontWeight="Bold"
+                       Foreground="#4A90E2"
+                       VerticalAlignment="Center"/>
+
+            <TextBlock x:Name="MessageText"
+                       Grid.Column="1"
+                       Margin="10,0,10,0"
+                       Text="{Binding Message}"
+                       Foreground="White"
+                       TextWrapping="Wrap"
+                       VerticalAlignment="Center"/>
+
+            <Button Grid.Column="2"
+                    Content="✕"
+                    Background="Transparent"
+                    Foreground="#9A9A9A"
+                    BorderThickness="0"
+                    FontSize="14"
+                    Padding="6,2"
+                    Click="CloseButton_Click"/>
+
+        </Grid>
+    </Border>
+</UserControl>
