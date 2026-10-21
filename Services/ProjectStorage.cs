@@ -222,8 +222,9 @@ namespace tdg_dash_studio.Services
 
         /// <summary>
         /// Упаковывает рабочую папку в .tdgds.
-        /// Контрольная сумма вычисляется внутри метода для актуального состояния
-        /// и удаляется из рабочей папки после упаковки (в том числе при ошибке).
+        /// Если файл уже существует, создаёт резервную копию (.bak) перед перезаписью.
+        /// При ошибке записи автоматически восстанавливает бэкап.
+        /// Контрольная сумма вычисляется внутри метода и удаляется из рабочей папки после упаковки.
         /// </summary>
         public void SaveToFile(string filePath)
         {
@@ -232,23 +233,43 @@ namespace tdg_dash_studio.Services
 
             InitializeWorkDirectory();
 
+            var backupPath = filePath + ".bak";
+            bool backupCreated = false;
+
             try
             {
-                // Печатаем ровно то состояние, которое сейчас в рабочей папке.
-                // Вызывающий код не обязан вызывать CalculateChecksum() сам.
+                // Создаём контрольную сумму для актуального состояния
                 CalculateChecksum();
 
+                // Если файл уже существует, создаём резервную копию
                 if (File.Exists(filePath))
                 {
-                    File.Delete(filePath);
+                    // Удаляем старый бэкап, если он есть
+                    if (File.Exists(backupPath))
+                    {
+                        File.Delete(backupPath);
+                    }
+                    
+                    // Переименовываем текущий файл в .bak
+                    File.Move(filePath, backupPath);
+                    backupCreated = true;
                 }
 
+                // Создаём новый файл
                 ZipFile.CreateFromDirectory(_workDir, filePath);
+            }
+            catch
+            {
+                // Если создание нового файла упало, восстанавливаем бэкап
+                if (backupCreated && File.Exists(backupPath) && !File.Exists(filePath))
+                {
+                    File.Move(backupPath, filePath);
+                }
+                throw;
             }
             finally
             {
-                // Печать нужна снимку, а не рабочей области.
-                // finally гарантирует уборку даже если упаковка завершилась ошибкой.
+                // Убираем контрольную сумму из рабочей папки (в том числе при ошибке)
                 var checksumPath = Path.Combine(_workDir, ChecksumFileName);
                 if (File.Exists(checksumPath))
                 {
