@@ -22,22 +22,30 @@ namespace tdg_dash_studio
             var vm = DataContext as ViewModels.MainViewModel;
             if (vm != null)
             {
-                // Добавляем тестовый элемент
+                // Создаём тестовые ассеты
+                var redColor = new Models.ColorAsset { Name = "Red", Hex = "#FFFF0000" };
+                var greenColor = new Models.ColorAsset { Name = "Green", Hex = "#FF19CE3D" };
+                var blueColor = new Models.ColorAsset { Name = "Blue", Hex = "#FF0000FF" };
+                
+                vm.Assets.AddColor(redColor);
+                vm.Assets.AddColor(greenColor);
+                vm.Assets.AddColor(blueColor);
+
+                // Создаём элемент, который ссылается только на красный цвет
                 vm.Editor.AddElement(new Models.Element
                 {
                     Name = "Test Element",
-                    X = 100,
-                    Y = 100,
-                    Width = 150,
-                    Height = 100
+                    ColorAssetId = redColor.Id
                 });
-            }
-            // Тестовые цвета
-        vm.Assets.AddColor(new Models.ColorAsset { Name = "White", Hex = "#FFFFFFFF" });
-        vm.Assets.AddColor(new Models.ColorAsset { Name = "Green", Hex = "#FF19CE3D" });
-        vm.Assets.AddColor(new Models.ColorAsset { Name = "Red", Hex = "#FFFF0000" });
 
-        Console.WriteLine($"[MVVM] Colors in Lib: {vm.Assets.Colors.Count}");
+                Console.WriteLine($"[MVVM] Before clean: {vm.Assets.Colors.Count} colors");
+
+                // Удаляем неиспользуемые
+                var removed = vm.Assets.RemoveUnusedAssets(vm.Editor.Elements);
+
+                Console.WriteLine($"[MVVM] After clean: {vm.Assets.Colors.Count} colors");
+                Console.WriteLine($"[MVVM] Deleted: {removed.ImagesRemoved} img., {removed.ColorsRemoved} colors, {removed.FontsRemoved} fonts");
+            }
         }
 
         private void MainWindow_KeyDown(object? sender, KeyEventArgs e)

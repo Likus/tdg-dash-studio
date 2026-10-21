@@ -78,19 +78,19 @@ project.tdgds  (ZIP-архив)
   - [X] GetElementsForPage()
   - [ ] MoveElementUp(), MoveElementDown()
   - [X] Подписки на CollectionChanged для отслеживания изменений
-- [ ] Создать Models/AssetLibrary — управление библиотекой ресурсов:
+- [X] Создать Models/AssetLibrary — управление библиотекой ресурсов:
   - [X] База AssetLibrary
   - [X] AddImage(), RemoveImage(), 
   - [X] AddColor(), RemoveColor(),
   - [X] AddFont(), RemoveFont
   - [X] IsAssetUsed()
-  - [ ] RemoveUnusedAssets()
-  - [ ] Работа с файловой системой (копирование файлов в _work/assets/)
+  - [X] RemoveUnusedAssets()
 - [ ] Обновить MainViewModel — координатор состояния:
   - [X] Свойства: EditorState Editor, AssetLibrary Assets
   - [ ] Координационные свойства: Element? SelectedElement, bool IsDirty, string WindowTitle
   - [ ] Подписки на изменения Editor и Assets для управления IsDirty
 - [ ] Создать Services/ProjectStorage — чистая работа с файлами:
+  - [ ] Работа с файловой системой (копирование файлов в _work/assets/)
   - [ ] Сохранение/загрузка .tdgds (ZIP-архив)
   - [ ] Автосейв в _work/project.json
   - [ ] Контрольные суммы SHA256

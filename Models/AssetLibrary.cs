@@ -4,6 +4,10 @@
 // Библиотека ресурсов проекта: изображения, цвета, шрифты.
 // Управляет импортом, удалением и проверкой использования ассетов.
 // 
+// НЕ работает с файловой системой напрямую. Физическое удаление файлов
+// происходит при сохранении проекта через ProjectStorage, который
+// копирует только те файлы, что присутствуют в коллекциях.
+//
 // Автор: Likus
 // 21.10.2026
 // ============================================================================
@@ -129,6 +133,28 @@ namespace tdg_dash_studio.Models
                 e.ImageAssetId == assetId || 
                 e.ColorAssetId == assetId || 
                 e.FontAssetId == assetId);
+        }
+    
+        /// <summary>
+        /// Удаляет из библиотеки все ассеты, на которые не ссылается ни один элемент.
+        /// Физические файлы на диске не удаляются — это произойдёт при сохранении проекта.
+        /// </summary>
+        /// <param name="elements">Коллекция элементов для проверки ссылок.</param>
+        /// <returns>Количество удалённых ассетов по каждому типу.</returns>
+        public (int ImagesRemoved, int ColorsRemoved, int FontsRemoved) RemoveUnusedAssets(IEnumerable<Element> elements)
+        {
+            // Материализуем в список, чтобы избежать проблем с модификацией коллекции во время итерации
+            var elementsList = elements.ToList();
+
+            var unusedImages = _images.Where(img => !IsAssetUsed(img.Id, elementsList)).ToList();
+            var unusedColors = _colors.Where(col => !IsAssetUsed(col.Id, elementsList)).ToList();
+            var unusedFonts = _fonts.Where(fnt => !IsAssetUsed(fnt.Id, elementsList)).ToList();
+
+            foreach (var img in unusedImages) _images.Remove(img);
+            foreach (var col in unusedColors) _colors.Remove(col);
+            foreach (var fnt in unusedFonts) _fonts.Remove(fnt);
+
+            return (unusedImages.Count, unusedColors.Count, unusedFonts.Count);
         }
     }
 }
