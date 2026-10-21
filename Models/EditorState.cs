@@ -47,11 +47,20 @@ namespace tdg_dash_studio.Models
         public event EventHandler? ElementsChanged;
 
         /// <summary>
+        /// Возвращает элементы, принадлежащие указанной странице.
+        /// </summary>
+        /// <param name="pageNumber">Номер страницы (1-10).</param>
+        public IEnumerable<Element> GetElementsForPage(int pageNumber)
+        {
+            return Elements.Where(e => e.Page == pageNumber);
+        }
+
+        /// <summary>
         /// Возвращает элементы, принадлежащие текущей странице.
         /// </summary>
         public IEnumerable<Element> GetElementsForCurrentPage()
         {
-            return Elements.Where(e => e.Page == CurrentPage);
+            return GetElementsForPage(CurrentPage);
         }
 
         /// <summary>

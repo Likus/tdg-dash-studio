@@ -75,15 +75,19 @@ project.tdgds  (ZIP-архив)
   - [X] ObservableCollection<Element> Elements — все элементы
   - [X] int CurrentPage — текущая страница (1-10)
   - [X] Методы: AddElement(), RemoveElement()
-  - [ ] GetElementsForPage()
+  - [X] GetElementsForPage()
   - [ ] MoveElementUp(), MoveElementDown()
   - [X] Подписки на CollectionChanged для отслеживания изменений
 - [ ] Создать Models/AssetLibrary — управление библиотекой ресурсов:
-  - [ ] ProjectAssets Assets — коллекция ассетов (изображения, цвета, шрифты)
-  - [ ] Методы: ImportImage(), ImportFont(), AddColor(), RemoveAsset(), IsAssetUsed(), RemoveUnusedAssets()
+  - [X] База AssetLibrary
+  - [X] AddImage(), RemoveImage(), 
+  - [X] AddColor(), RemoveColor(),
+  - [X] AddFont(), RemoveFont
+  - [X] IsAssetUsed()
+  - [ ] RemoveUnusedAssets()
   - [ ] Работа с файловой системой (копирование файлов в _work/assets/)
 - [ ] Обновить MainViewModel — координатор состояния:
-  - [ ] Свойства: EditorState Editor, AssetLibrary Assets
+  - [X] Свойства: EditorState Editor, AssetLibrary Assets
   - [ ] Координационные свойства: Element? SelectedElement, bool IsDirty, string WindowTitle
   - [ ] Подписки на изменения Editor и Assets для управления IsDirty
 - [ ] Создать Services/ProjectStorage — чистая работа с файлами:

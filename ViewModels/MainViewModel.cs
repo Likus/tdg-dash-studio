@@ -20,6 +20,7 @@ namespace tdg_dash_studio.ViewModels
     public class MainViewModel : ObservableObject
     {
         public EditorState Editor { get; } = new();
+        public AssetLibrary Assets { get; } = new();
 
         private string _applicationTitle = "TDG Dash Studio";
 
@@ -40,6 +41,11 @@ namespace tdg_dash_studio.ViewModels
             {
                 // Пока просто выводим в консоль. В будущем здесь будет MarkAsDirty()
                 Console.WriteLine("[MVVM] Element Added");
+            };
+            // Подписываемся на изменения ассетов
+            Assets.AssetsChanged += (_, _) => 
+            {
+                Console.WriteLine("[MVVM] Assets Changed");
             };
         }
     }

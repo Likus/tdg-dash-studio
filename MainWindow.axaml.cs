@@ -1,3 +1,4 @@
+using System;
 using Avalonia.Controls;
 using Avalonia.Input;
 
@@ -31,6 +32,12 @@ namespace tdg_dash_studio
                     Height = 100
                 });
             }
+            // Тестовые цвета
+        vm.Assets.AddColor(new Models.ColorAsset { Name = "White", Hex = "#FFFFFFFF" });
+        vm.Assets.AddColor(new Models.ColorAsset { Name = "Green", Hex = "#FF19CE3D" });
+        vm.Assets.AddColor(new Models.ColorAsset { Name = "Red", Hex = "#FFFF0000" });
+
+        Console.WriteLine($"[MVVM] Colors in Lib: {vm.Assets.Colors.Count}");
         }
 
         private void MainWindow_KeyDown(object? sender, KeyEventArgs e)
