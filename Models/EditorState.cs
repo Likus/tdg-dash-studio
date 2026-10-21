@@ -44,7 +44,7 @@ namespace tdg_dash_studio.Models
         /// Событие, возникающее при любом изменении коллекции элементов
         /// (добавление, удаление, очистка).
         /// </summary>
-        public event EventHandler? ElementsChanged;
+        public event NotifyCollectionChangedEventHandler? ElementsCollectionChanged;
 
         /// <summary>
         /// Возвращает элементы, принадлежащие указанной странице.
@@ -88,7 +88,7 @@ namespace tdg_dash_studio.Models
         private void OnElementsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
         {
             // Уведомляем подписчиков (MainViewModel), что коллекция изменилась
-            ElementsChanged?.Invoke(this, EventArgs.Empty);
+            ElementsCollectionChanged?.Invoke(this, e);
         }
     }
 }

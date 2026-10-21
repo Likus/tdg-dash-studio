@@ -92,7 +92,10 @@ project.tdgds  (ZIP-архив)
   - [X] Свойства: EditorState Editor, AssetLibrary Assets
   - [X] IsDirty
   - [X] WindowTitle
-  - [ ] Element? SelectedElement
+  - [X] Element? SelectedElement
+  - [ ] Пометка IsDirty при редактировании свойств элемента
+    - через команды редактирования (раздел Undo/Redo),
+      НЕ через подписку на PropertyChanged (ложные срабатывания при загрузке)
   - [X] Подписки на изменения Editor и Assets для управления IsDirty
 - [ ] Создать Services/ProjectStorage — чистая работа с файлами:
   - [ ] Работа с файловой системой (копирование файлов в _work/assets/)

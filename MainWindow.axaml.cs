@@ -19,33 +19,29 @@ namespace tdg_dash_studio
 
         private void MainWindow_Opened(object? sender, System.EventArgs e)
         {
-            var vm = DataContext as ViewModels.MainViewModel;
-            if (vm != null)
-            {
-                Console.WriteLine($"[MVVM] Title: {vm.WindowTitle}"); // Ожидается: TDG Dash Studio
-                Console.WriteLine($"[MVVM] IsDirty: {vm.IsDirty}"); // Ожидается: False
+            var vm = (ViewModels.MainViewModel)DataContext!;
 
-                // Добавляем элемент — это должно установить IsDirty = true
-                vm.Editor.AddElement(new Models.Element
-                {
-                    Name = "Test Element",
-                    X = 100,
-                    Y = 100,
-                    Width = 150,
-                    Height = 100
-                });
+            // Создаём два элемента на странице 1
+            var element1 = new Models.Element { Name = "Element 1", Page = 1 };
+            var element2 = new Models.Element { Name = "Element 2", Page = 1 };
+            vm.Editor.AddElement(element1);
+            vm.Editor.AddElement(element2);
 
-                Console.WriteLine($"[MVVM] After Element Added:");
-                Console.WriteLine($"[MVVM] Title: {vm.WindowTitle}"); // Ожидается: TDG Dash Studio *
-                Console.WriteLine($"[MVVM] IsDirty: {vm.IsDirty}"); // Ожидается: True
+            // Тест 1: Выделяем element1
+            vm.SelectedElement = element1;
+            Console.WriteLine($"[TEST 1] Select: {vm.SelectedElement?.Name}"); // Element 1
 
-                // Помечаем как сохранённый
-                vm.MarkAsClean();
+            // Тест 2: Удаляем выделенный элемент → выделение должно сброситься
+            vm.Editor.RemoveElement(element1);
+            Console.WriteLine($"[TEST 2] After delet: {vm.SelectedElement?.Name ?? "<non>"}"); // <нет>
 
-                Console.WriteLine($"[MVVM] After MarkAsClean():");
-                Console.WriteLine($"[MVVM] Title: {vm.WindowTitle}"); // Ожидается: TDG Dash Studio
-                Console.WriteLine($"[MVVM] IsDirty: {vm.IsDirty}"); // Ожидается: False
-            }
+            // Тест 3: Выделяем element2
+            vm.SelectedElement = element2;
+            Console.WriteLine($"[TEST 3] Select: {vm.SelectedElement?.Name}"); // Element 2
+
+            // Тест 4: Меняем страницу → выделение должно сброситься
+            vm.Editor.CurrentPage = 2;
+            Console.WriteLine($"[TEST 4] After page change: {vm.SelectedElement?.Name ?? "<нет>"}"); // <нет>
         }
 
         private void MainWindow_KeyDown(object? sender, KeyEventArgs e)
