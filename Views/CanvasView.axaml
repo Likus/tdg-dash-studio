@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:components="using:tdg_dash_studio.Views.Components"
+             x:Class="tdg_dash_studio.Views.CanvasView">
+    
+    <Grid>
+        <!-- Холст для элементов -->
+        <Canvas x:Name="ElementsCanvas" Background="#1E1E1E">
+            <!-- Рамка выделения (поверх элементов) -->
+            <components:SelectionFrame x:Name="SelectionFrameControl" IsVisible="False"/>
+        </Canvas>
+    </Grid>
+    
+</UserControl>

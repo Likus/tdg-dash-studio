@@ -106,7 +106,7 @@ project.tdgds  (ZIP-архив)
   - [X] Подписываться на изменения (CollectionChanged, PropertyChanged).
   - [X] Реализовывать debounce (таймер, который сбрасывается при каждом изменении).
   - [X] Вызывать ProjectStorage.SaveProjectJson() через N секунд после последнего изменения.
-- [ ] DialogService и NotificationService
+- [X] DialogService и NotificationService
   - [X] DialogService
     - [X] BaseDialog
     - [X] ConfirmDialog
@@ -114,7 +114,14 @@ project.tdgds  (ZIP-архив)
   - [X] NotificationToast.axaml
   - [X] Overlay в MainWindow.axaml
   - [X] Подключение оба сервиса в MainViewModel — через конструктор
-- [ ] Очистить MainWindow.axaml.cs: оставить только обработку сырых UI-событий (клики по холсту, клавиши) и вызовы команд ViewModel. Целевой размер: < 250 строк.
+- [ ] Восстановить интерфейс приложения (MVVM-архитектура):
+  - [X] Базовый layout (Grid: панель инструментов | холст | панель свойств)
+  - [X] Холст и отрисовка элементов
+  - [X] Выделение элементов (клик по элементу → SelectedElement)
+  - [ ] Снятие выднеления
+  - [ ] Панель свойств (редактирование X, Y, Width, Height, Name)
+  - [ ] Меню/тулбар (Сохранить, Открыть, Создать)
+  - [ ] Индикатор текущей страницы (1-10)
 
 ### Реестр типов и динамические свойства
 - [ ] Создать `Models/ElementTypeDescriptor` (тип, имя, иконка, дефолтные значения, требуемые ассеты).
