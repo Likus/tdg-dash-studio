@@ -1,0 +1,37 @@
+<components:BaseDialog xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:components="using:tdg_dash_studio.Views.Components"
+        x:Class="tdg_dash_studio.Views.Components.ConfirmDialog"
+        Title="Подтверждение"
+        Width="400" Height="200">
+    
+    <Grid RowDefinitions="*,Auto">
+        
+        <!-- Сообщение -->
+        <TextBlock Name="MessageTextBlock" 
+                   Grid.Row="0"
+                   Text="Вы уверены?"
+                   Foreground="White"
+                   TextWrapping="Wrap"
+                   VerticalAlignment="Center"
+                   HorizontalAlignment="Center"
+                   Margin="0,0,0,20"/>
+        
+        <!-- Кнопки -->
+        <StackPanel Grid.Row="1" 
+                    Orientation="Horizontal" 
+                    HorizontalAlignment="Right"
+                    Spacing="10">
+            <Button Name="NoButton" 
+                    Content="Нет" 
+                    Width="100" 
+                    Click="NoButton_Click"/>
+            <Button Name="YesButton" 
+                    Content="Да" 
+                    Width="100" 
+                    Click="YesButton_Click"/>
+        </StackPanel>
+        
+    </Grid>
+    
+</components:BaseDialog>

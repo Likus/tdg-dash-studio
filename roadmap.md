@@ -106,9 +106,13 @@ project.tdgds  (ZIP-архив)
   - [X] Подписываться на изменения (CollectionChanged, PropertyChanged).
   - [X] Реализовывать debounce (таймер, который сбрасывается при каждом изменении).
   - [X] Вызывать ProjectStorage.SaveProjectJson() через N секунд после последнего изменения.
-- [ ] Создать Services/DialogService — обёртки над диалогами:
-  - [ ] ShowMessage(), ShowConfirm(), ShowSaveConfirmation()
-  - [ ] ShowFilePicker() для открытия/сохранения файлов
+- [ ] DialogService и NotificationService
+  - [ ] DialogService
+    - [X] BaseDialog
+    - [X] ConfirmDialog
+  - [ ] NotificationService
+  - [ ] Overlay в MainWindow.axaml
+  - [ ] Подключение оба сервиса в MainViewModel — через конструктор
 - [ ] Очистить MainWindow.axaml.cs: оставить только обработку сырых UI-событий (клики по холсту, клавиши) и вызовы команд ViewModel. Целевой размер: < 250 строк.
 
 ### Реестр типов и динамические свойства

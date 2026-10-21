@@ -29,7 +29,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 
-namespace tdg_dash_studio.Components
+namespace tdg_dash_studio.Views.Components
 {
     /// <summary>
     /// Компонент визуального выделения элемента на холсте.
