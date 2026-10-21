@@ -3,13 +3,13 @@
         xmlns:vm="using:tdg_dash_studio.ViewModels"
         x:Class="tdg_dash_studio.MainWindow"
         x:DataType="vm:MainViewModel"
-        Title="TDG Dash Studio"
+        Title="{Binding WindowTitle}"
         WindowState="Maximized"
         Background="#1E1E1E">
 
     <!-- Временная заглушка, чтобы убедиться, что окно открылось -->
     <Grid>
-        <TextBlock Text="{Binding ApplicationTitle}" 
+        <TextBlock Text="{Binding WindowTitle}" 
            HorizontalAlignment="Center" 
            VerticalAlignment="Center" 
            Foreground="#888888" 

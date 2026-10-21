@@ -6,7 +6,7 @@
 // Служит посредником между View (MainWindow) и моделями данных.
 // 
 // Автор: Likus
-// 20.10.2026
+// 21.10.2026
 // ============================================================================
 using System;
 using tdg_dash_studio.Models;
@@ -19,34 +19,68 @@ namespace tdg_dash_studio.ViewModels
     /// </summary>
     public class MainViewModel : ObservableObject
     {
-        public EditorState Editor { get; } = new();
-        public AssetLibrary Assets { get; } = new();
-
-        private string _applicationTitle = "TDG Dash Studio";
-
         /// <summary>
-        /// Заголовок главного окна приложения.
-        /// В будущем будет включать индикатор несохранённых изменений (*).
+        /// Состояние редактора: элементы и текущая страница.
         /// </summary>
-        public string ApplicationTitle
+        public EditorState Editor { get; } = new();
+        /// <summary>
+        /// Библиотека ресурсов: изображения, цвета, шрифты.
+        /// </summary>
+        public AssetLibrary Assets { get; } = new();
+        
+        private bool _isDirty;
+        /// <summary>
+        /// Флаг несохранённых изменений.
+        /// Устанавливается автоматически при любом изменении элементов или ассетов.
+        /// </summary>
+        public bool IsDirty
         {
-            get => _applicationTitle;
-            set => SetProperty(ref _applicationTitle, value);
+            get => _isDirty;
+            private set
+            {
+                if (SetProperty(ref _isDirty, value))
+                {
+                    // Уведомляем, что WindowTitle тоже изменился
+                    OnPropertyChanged(nameof(WindowTitle));
+                }
+            }
         }
+        /// <summary>
+        /// Заголовок главного окна.
+        /// Включает индикатор несохранённых изменений (*).
+        /// </summary>
+        public string WindowTitle => IsDirty ? $"{AppInfo.Name} *" : AppInfo.Name;
 
         public MainViewModel()
         {
             // Подписываемся на изменения элементов для управления IsDirty
-            Editor.ElementsChanged += (_, _) => 
-            {
-                // Пока просто выводим в консоль. В будущем здесь будет MarkAsDirty()
-                Console.WriteLine("[MVVM] Element Added");
-            };
+            // Подписываемся на изменения элементов
+            Editor.ElementsChanged += (_, _) => MarkAsDirty();
+
             // Подписываемся на изменения ассетов
-            Assets.AssetsChanged += (_, _) => 
+            Assets.AssetsChanged += (_, _) => MarkAsDirty();
+        }
+
+        /// <summary>
+        /// Помечает проект как имеющий несохранённые изменения.
+        /// </summary>
+        public void MarkAsDirty()
+        {
+            if (!_isDirty)
             {
-                Console.WriteLine("[MVVM] Assets Changed");
-            };
+                IsDirty = true;
+            }
+        }
+
+        /// <summary>
+        /// Помечает проект как сохранённый (сбрасывает флаг изменений).
+        /// </summary>
+        public void MarkAsClean()
+        {
+            if (_isDirty)
+            {
+                IsDirty = false;
+            }
         }
     }
 }

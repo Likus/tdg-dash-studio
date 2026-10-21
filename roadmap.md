@@ -90,8 +90,10 @@ project.tdgds  (ZIP-архив)
   - [X] Add проверка
 - [ ] Обновить MainViewModel — координатор состояния:
   - [X] Свойства: EditorState Editor, AssetLibrary Assets
-  - [ ] Координационные свойства: Element? SelectedElement, bool IsDirty, string WindowTitle
-  - [ ] Подписки на изменения Editor и Assets для управления IsDirty
+  - [X] IsDirty
+  - [X] WindowTitle
+  - [ ] Element? SelectedElement
+  - [X] Подписки на изменения Editor и Assets для управления IsDirty
 - [ ] Создать Services/ProjectStorage — чистая работа с файлами:
   - [ ] Работа с файловой системой (копирование файлов в _work/assets/)
   - [ ] Сохранение/загрузка .tdgds (ZIP-архив)

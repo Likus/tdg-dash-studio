@@ -22,33 +22,29 @@ namespace tdg_dash_studio
             var vm = DataContext as ViewModels.MainViewModel;
             if (vm != null)
             {
-                // Тест 1: Добавление и поиск
-                var redColor = new Models.ColorAsset { Name = "Red", Hex = "#FFFF0000" };
-                vm.Assets.AddColor(redColor);
-                
-                var foundColor = vm.Assets.FindColorById(redColor.Id);
-                Console.WriteLine($"[MVVM] Color finded: {foundColor?.Name}"); // Ожидается: Red
+                Console.WriteLine($"[MVVM] Title: {vm.WindowTitle}"); // Ожидается: TDG Dash Studio
+                Console.WriteLine($"[MVVM] IsDirty: {vm.IsDirty}"); // Ожидается: False
 
-                // Тест 2: Поиск несуществующего
-                var notFound = vm.Assets.FindColorById("nonexistent");
-                Console.WriteLine($"[MVVM] No color: {notFound?.Name ?? "null"}"); // Ожидается: null
-
-                // Тест 3: Валидация дубликатов
-                try
+                // Добавляем элемент — это должно установить IsDirty = true
+                vm.Editor.AddElement(new Models.Element
                 {
-                    vm.Assets.AddColor(redColor); // Повторное добавление
-                    Console.WriteLine("[MVVM] ERROR: duplicated color!");
-                }
-                catch (InvalidOperationException ex)
-                {
-                    Console.WriteLine($"[MVVM] Right: {ex.Message}");
-                }
+                    Name = "Test Element",
+                    X = 100,
+                    Y = 100,
+                    Width = 150,
+                    Height = 100
+                });
 
-                // Тест 4: Очистка
-                vm.Assets.AddColor(new Models.ColorAsset { Name = "Green", Hex = "#FF19CE3D" });
-                Console.WriteLine($"[MVVM] Befor clean: {vm.Assets.Colors.Count} colors"); // Ожидается: 2
-                vm.Assets.Clear();
-                Console.WriteLine($"[MVVM] After clean: {vm.Assets.Colors.Count} colors"); // Ожидается: 0
+                Console.WriteLine($"[MVVM] After Element Added:");
+                Console.WriteLine($"[MVVM] Title: {vm.WindowTitle}"); // Ожидается: TDG Dash Studio *
+                Console.WriteLine($"[MVVM] IsDirty: {vm.IsDirty}"); // Ожидается: True
+
+                // Помечаем как сохранённый
+                vm.MarkAsClean();
+
+                Console.WriteLine($"[MVVM] After MarkAsClean():");
+                Console.WriteLine($"[MVVM] Title: {vm.WindowTitle}"); // Ожидается: TDG Dash Studio
+                Console.WriteLine($"[MVVM] IsDirty: {vm.IsDirty}"); // Ожидается: False
             }
         }
 
