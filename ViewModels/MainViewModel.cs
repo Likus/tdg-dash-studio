@@ -53,8 +53,19 @@ namespace tdg_dash_studio.ViewModels
         public Element? SelectedElement
         {
             get => _selectedElement;
-            set => SetProperty(ref _selectedElement, value);
+            set
+            {
+                if (SetProperty(ref _selectedElement, value))
+                {
+                    OnPropertyChanged(nameof(HasSelection));
+                }
+            }
         }
+
+        /// <summary>
+        /// Есть ли выделенный элемент. Управляет доступностью панели свойств.
+        /// </summary>
+        public bool HasSelection => _selectedElement is not null;
 
         private bool _isDirty;
         /// <summary>
@@ -102,10 +113,10 @@ namespace tdg_dash_studio.ViewModels
             _autosave = new Services.AutosaveService(storage, GetSnapshot, TimeSpan.FromSeconds(0.6));
 
             // Подписываемся на изменения элементов
-            Editor.ElementsCollectionChanged += (_, _) => {
-                MarkAsDirty();
-                _autosave.Trigger();
-            };
+            //Editor.ElementsCollectionChanged += (_, _) => {
+            //    MarkAsDirty();
+            //    _autosave.Trigger();
+            //};
 
             // Подписываемся на изменения ассетов
             Assets.AssetsChanged += (_, _) => {
@@ -128,15 +139,48 @@ namespace tdg_dash_studio.ViewModels
             }
         }
 
+        /// <summary>
+        /// Реакция на добавление/удаление элементов: подписка на их свойства,
+        /// сброс выделения при удалении, пометка проекта и запуск автосейва.
+        /// </summary>
         private void OnElementsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
         {
-            if (e.Action == NotifyCollectionChangedAction.Remove && SelectedElement != null)
+            // Отписываемся от удалённых, иначе за ними будет тянуться подписка.
+            if (e.OldItems is not null)
+            {
+                foreach (Element element in e.OldItems)
+                    element.PropertyChanged -= OnElementPropertyChanged;
+            }
+
+            // Подписываемся на добавленные. Именно это заставляет автосейв
+            // реагировать на правки координат и размеров в панели свойств.
+            if (e.NewItems is not null)
+            {
+                foreach (Element element in e.NewItems)
+                    element.PropertyChanged += OnElementPropertyChanged;
+            }
+
+            // Существующая логика сброса выделения.
+            if (e.Action == NotifyCollectionChangedAction.Remove && SelectedElement is not null)
             {
                 if (e.OldItems != null && e.OldItems.Contains(SelectedElement))
                 {
                     SelectedElement = null;
                 }
             }
+
+            MarkAsDirty();
+            _autosave.Trigger();
+        }
+
+        /// <summary>
+        /// Изменение свойства уже существующего элемента (X, Y, Width, Height, Name).
+        /// Без этой подписки правки из панели свойств не попадали бы в автосейв.
+        /// </summary>
+        private void OnElementPropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            MarkAsDirty();
+            _autosave.Trigger();
         }
 
         /// <summary>

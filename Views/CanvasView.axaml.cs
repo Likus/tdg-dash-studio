@@ -31,6 +31,24 @@ namespace tdg_dash_studio.Views
         public CanvasView()
         {
             InitializeComponent();
+
+            ElementsCanvas.PointerPressed += OnCanvasClicked;
+        }
+
+        /// <summary>
+        /// Обработчик клика по пустому месту холста.
+        /// Сбрасывает выделение, если клик произошёл по самому Canvas (а не по элементу или маркеру).
+        /// </summary>
+        private void OnCanvasClicked(object? sender, PointerPressedEventArgs e)
+        {
+            if (_viewModel == null) return;
+            
+            // Если клик по самому Canvas (а не по дочернему элементу)
+            if (e.Source == ElementsCanvas)
+            {
+                _viewModel.SelectedElement = null;
+                e.Handled = true;
+            }
         }
 
         protected override void OnDataContextChanged(EventArgs e)
@@ -86,6 +104,9 @@ namespace tdg_dash_studio.Views
         {
             if (_viewModel == null) return;
 
+            foreach (var element in _elementVisuals.Keys)
+            element.PropertyChanged -= OnElementPropertyChanged;
+
             // Очищаем холст
             ElementsCanvas.Children.Clear();
             _elementVisuals.Clear();
@@ -100,6 +121,7 @@ namespace tdg_dash_studio.Views
                 var visual = CreateElementVisual(element);
                 ElementsCanvas.Children.Add(visual);
                 _elementVisuals[element] = visual;
+                element.PropertyChanged += OnElementPropertyChanged;
             }
 
             // Перемещаем рамку выделения в конец, чтобы она была поверх элементов
@@ -107,6 +129,28 @@ namespace tdg_dash_studio.Views
             ElementsCanvas.Children.Add(SelectionFrameControl);
 
             UpdateSelectionFrame();
+        }
+
+        /// <summary>
+        /// Обновляет визуальное представление элемента при изменении его свойств.
+        /// Вызывается при правках из панели свойств, а позже — при перетаскивании.
+        /// </summary>
+        private void OnElementPropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (sender is not Element element) return;
+            if (!_elementVisuals.TryGetValue(element, out var visual)) return;
+
+            visual.Width = element.Width;
+            visual.Height = element.Height;
+            Canvas.SetLeft(visual, element.X);
+            Canvas.SetTop(visual, element.Y);
+
+            if (visual.Child is TextBlock text)
+                text.Text = element.Name;
+
+            // Рамка выделения живёт отдельно и должна следовать за элементом.
+            if (_viewModel?.SelectedElement == element)
+                UpdateSelectionFrame();
         }
 
         /// <summary>
