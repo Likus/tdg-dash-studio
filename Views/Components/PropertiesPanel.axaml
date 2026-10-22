@@ -1,0 +1,75 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:tdg_dash_studio.ViewModels"
+             x:Class="tdg_dash_studio.Views.Components.PropertiesPanel"
+             x:DataType="vm:MainViewModel"
+             Focusable="True">
+    
+    <ScrollViewer Padding="8">
+        <Grid>
+            <!-- Заглушка: элемент не выбран -->
+            <TextBlock x:Name="NoSelectionMessage"
+                    Text="Элемент не выбран"
+                    Foreground="#888888"
+                    VerticalAlignment="Center"
+                    HorizontalAlignment="Center"/>
+            
+            <!-- Поля свойств (видимы только при выделении) -->
+            <StackPanel x:Name="FieldsPanel" Spacing="12">
+                
+                <TextBlock Text="Свойства элемента" FontWeight="Bold" Foreground="White" FontSize="14"/>
+                
+                <!-- Имя -->
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Имя" Foreground="#AAAAAA" FontSize="12"/>
+                    <TextBox x:Name="NameBox" 
+                            Background="#1E1E1E" 
+                            Foreground="White" 
+                            BorderBrush="#3F3F46"/>
+                </StackPanel>
+
+                <!-- Координаты (в одной строке) -->
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <StackPanel Grid.Column="0" Spacing="4">
+                        <TextBlock Text="X" Foreground="#AAAAAA" FontSize="12"/>
+                        <TextBox x:Name="XBox" 
+                                Background="#1E1E1E" 
+                                Foreground="White" 
+                                BorderBrush="#3F3F46"
+                                TextAlignment="Right"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="4">
+                        <TextBlock Text="Y" Foreground="#AAAAAA" FontSize="12"/>
+                        <TextBox x:Name="YBox" 
+                                Background="#1E1E1E" 
+                                Foreground="White" 
+                                BorderBrush="#3F3F46"
+                                TextAlignment="Right"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Размеры (в одной строке) -->
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <StackPanel Grid.Column="0" Spacing="4">
+                        <TextBlock Text="Ширина" Foreground="#AAAAAA" FontSize="12"/>
+                        <TextBox x:Name="WidthBox" 
+                                Background="#1E1E1E" 
+                                Foreground="White" 
+                                BorderBrush="#3F3F46"
+                                TextAlignment="Right"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="4">
+                        <TextBlock Text="Высота" Foreground="#AAAAAA" FontSize="12"/>
+                        <TextBox x:Name="HeightBox" 
+                                Background="#1E1E1E" 
+                                Foreground="White" 
+                                BorderBrush="#3F3F46"
+                                TextAlignment="Right"/>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+    
+    
+</UserControl>

@@ -28,6 +28,11 @@ namespace tdg_dash_studio.Views
         private readonly Dictionary<Element, Border> _elementVisuals = new();
         private MainViewModel? _viewModel;
 
+        private Element? _draggedElement;
+        private Point _dragStartMouse;
+        private double _dragStartX;
+        private double _dragStartY;
+
         public CanvasView()
         {
             InitializeComponent();
@@ -179,8 +184,10 @@ namespace tdg_dash_studio.Views
             Canvas.SetLeft(border, element.X);
             Canvas.SetTop(border, element.Y);
 
-            // Обработчик клика для выделения
-            border.PointerPressed += (sender, e) => OnElementClicked(element, e);
+            // Обработчики drag для перемещения
+            border.PointerPressed += (sender, e) => OnElementPointerPressed(element, border, e);
+            border.PointerMoved += (sender, e) => OnElementDragMoved(e);
+            border.PointerReleased += (sender, e) => OnElementDragEnded(e);
 
             return border;
         }
@@ -188,11 +195,22 @@ namespace tdg_dash_studio.Views
         /// <summary>
         /// Обработчик клика по элементу.
         /// </summary>
-        private void OnElementClicked(Element element, PointerPressedEventArgs e)
+        private void OnElementPointerPressed(Element element, Border border, PointerPressedEventArgs e)
         {
             if (_viewModel == null) return;
+            if (!e.GetCurrentPoint(ElementsCanvas).Properties.IsLeftButtonPressed) return;
 
             _viewModel.SelectedElement = element;
+
+            // Начинаем drag
+            _draggedElement = element;
+            _dragStartMouse = e.GetPosition(ElementsCanvas);
+            _dragStartX = element.X;
+            _dragStartY = element.Y;
+
+            // Захватываем мышь
+            e.Pointer.Capture(border);
+
             e.Handled = true; // Предотвращаем всплытие события
         }
 
@@ -224,6 +242,32 @@ namespace tdg_dash_studio.Views
             // Передаём размеры и поворот внутрь UserControl
             // Если в твоей модели Element есть свойство Rotation, передай selected.Rotation вместо 0
             SelectionFrameControl.UpdatePosition(selected.Width, selected.Height, 0);
+        }
+
+        /// <summary>
+        /// Процесс перетаскивания элемента.
+        /// </summary>
+        private void OnElementDragMoved(PointerEventArgs e)
+        {
+            if (_draggedElement == null) return;
+            
+            var currentMouse = e.GetPosition(ElementsCanvas);
+            var deltaX = currentMouse.X - _dragStartMouse.X;
+            var deltaY = currentMouse.Y - _dragStartMouse.Y;
+            
+            _draggedElement.X = _dragStartX + deltaX;
+            _draggedElement.Y = _dragStartY + deltaY;
+        }
+
+        /// <summary>
+        /// Завершение перетаскивания элемента.
+        /// </summary>
+        private void OnElementDragEnded(PointerReleasedEventArgs e)
+        {
+            if (_draggedElement == null) return;
+
+            _draggedElement = null;
+            e.Pointer.Capture(null);
         }
     }
 }

@@ -229,5 +229,63 @@ namespace tdg_dash_studio.ViewModels
             },
             Elements = [.. Editor.Elements]
         };
+    
+        /// <summary>
+        /// Пытается обновить свойство выделенного элемента из строкового значения.
+        /// Возвращает true при успехе, false при ошибке валидации.
+        /// </qa>
+        public bool TryUpdateElementProperty(string propertyName, string rawValue)
+        {
+            if (SelectedElement == null) return false;
+
+            // Используем InvariantCulture, чтобы точка всегда была разделителем, независимо от настроек ОС
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+
+            switch (propertyName)
+            {
+                case nameof(Element.Name):
+                    SelectedElement.Name = rawValue;
+                    return true;
+
+                case nameof(Element.X):
+                    if (double.TryParse(rawValue, System.Globalization.NumberStyles.Any, culture, out double x))
+                    {
+                        SelectedElement.X = x;
+                        return true;
+                    }
+                    NotificationService.ShowError("Координата X должна быть числом");
+                    return false;
+
+                case nameof(Element.Y):
+                    if (double.TryParse(rawValue, System.Globalization.NumberStyles.Any, culture, out double y))
+                    {
+                        SelectedElement.Y = y;
+                        return true;
+                    }
+                    NotificationService.ShowError("Координата Y должна быть числом");
+                    return false;
+
+                case nameof(Element.Width):
+                    if (double.TryParse(rawValue, System.Globalization.NumberStyles.Any, culture, out double w) && w > 0)
+                    {
+                        SelectedElement.Width = w;
+                        return true;
+                    }
+                    NotificationService.ShowError("Ширина должна быть числом больше 0");
+                    return false;
+
+                case nameof(Element.Height):
+                    if (double.TryParse(rawValue, System.Globalization.NumberStyles.Any, culture, out double h) && h > 0)
+                    {
+                        SelectedElement.Height = h;
+                        return true;
+                    }
+                    NotificationService.ShowError("Высота должна быть числом больше 0");
+                    return false;
+
+                default:
+                    return false;
+            }
+        }
     }
 }
