@@ -85,9 +85,6 @@
             <Border Grid.Row="0" Padding="8" BorderBrush="#3F3F46" BorderThickness="1,0,0,0">
                 <Grid RowDefinitions="Auto,*">
                     
-                    <!-- Заголовок -->
-                    <TextBlock Grid.Row="0" Text="Свойства" Foreground="White" FontWeight="Bold" Margin="0,0,0,8"/>
-                    
                     <!-- Панель свойств выделенного элемента -->
                     <components:PropertiesPanel Grid.Row="1" DataContext="{Binding}"/>
                     

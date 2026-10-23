@@ -32,12 +32,21 @@ namespace tdg_dash_studio.Views
         private Point _dragStartMouse;
         private double _dragStartX;
         private double _dragStartY;
+        private int _resizeHandleIndex = -1;
+        private Point _resizeStartMouse;
+        private double _resizeStartX;
+        private double _resizeStartY;
+        private double _resizeStartWidth;
+        private double _resizeStartHeight;
+        private bool _isRotating = false;
 
         public CanvasView()
         {
             InitializeComponent();
 
             ElementsCanvas.PointerPressed += OnCanvasClicked;
+            SubscribeToResizeHandles();
+            SubscribeToRotateHandle();
         }
 
         /// <summary>
@@ -150,6 +159,10 @@ namespace tdg_dash_studio.Views
             Canvas.SetLeft(visual, element.X);
             Canvas.SetTop(visual, element.Y);
 
+            // Применяем поворот вокруг центра элемента
+            visual.RenderTransform = new Avalonia.Media.RotateTransform(element.Rotation);
+            visual.RenderTransformOrigin = new Avalonia.RelativePoint(0.5, 0.5, Avalonia.RelativeUnit.Relative);
+
             if (visual.Child is TextBlock text)
                 text.Text = element.Name;
 
@@ -241,7 +254,7 @@ namespace tdg_dash_studio.Views
             
             // Передаём размеры и поворот внутрь UserControl
             // Если в твоей модели Element есть свойство Rotation, передай selected.Rotation вместо 0
-            SelectionFrameControl.UpdatePosition(selected.Width, selected.Height, 0);
+            SelectionFrameControl.UpdatePosition(selected.Width, selected.Height, selected.Rotation);
         }
 
         /// <summary>
@@ -268,6 +281,193 @@ namespace tdg_dash_studio.Views
 
             _draggedElement = null;
             e.Pointer.Capture(null);
+        }
+
+        /// <summary>
+        /// Подписывается на события маркеров SelectionFrame для изменения размеров.
+        /// </summary>
+        private void SubscribeToResizeHandles()
+        {
+            foreach (var handle in SelectionFrameControl.Handles)
+            {
+                handle.PointerPressed += OnResizeHandlePressed;
+                handle.PointerMoved += OnResizeHandleMoved;
+                handle.PointerReleased += OnResizeHandleReleased;
+            }
+        }
+
+        /// <summary>
+        /// Начало изменения размера через маркер.
+        /// </summary>
+        private void OnResizeHandlePressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (sender is not Border handle) return;
+            if (_viewModel?.SelectedElement == null) return;
+            if (!e.GetCurrentPoint(ElementsCanvas).Properties.IsLeftButtonPressed) return;
+
+            // Получаем индекс маркера из Tag
+            if (handle.Tag is not int handleIndex) return;
+
+            _resizeHandleIndex = handleIndex;
+            _resizeStartMouse = e.GetPosition(ElementsCanvas);
+            
+            var element = _viewModel.SelectedElement;
+            _resizeStartX = element.X;
+            _resizeStartY = element.Y;
+            _resizeStartWidth = element.Width;
+            _resizeStartHeight = element.Height;
+
+            // Захватываем мышь на самом маркере
+            e.Pointer.Capture(handle);
+            
+            //System.Diagnostics.Debug.WriteLine($"Resize started: handle={handleIndex}, mouse=({_resizeStartMouse.X}, {_resizeStartMouse.Y})");
+            
+            e.Handled = true;
+        }
+
+        /// <summary>
+        /// Процесс изменения размера через маркер.
+        /// </summary>
+        private void OnResizeHandleMoved(object? sender, PointerEventArgs e)
+        {
+            if (_resizeHandleIndex < 0) return;
+            if (_viewModel?.SelectedElement == null) return;
+            if (!e.GetCurrentPoint(ElementsCanvas).Properties.IsLeftButtonPressed) return;
+
+            var currentMouse = e.GetPosition(ElementsCanvas);
+            var deltaX = currentMouse.X - _resizeStartMouse.X;
+            var deltaY = currentMouse.Y - _resizeStartMouse.Y;
+
+            var element = _viewModel.SelectedElement;
+            
+            // Применяем изменения в зависимости от индекса маркера
+            switch (_resizeHandleIndex)
+            {
+                case 0: // Верхний левый
+                    element.X = _resizeStartX + deltaX;
+                    element.Y = _resizeStartY + deltaY;
+                    element.Width = _resizeStartWidth - deltaX;
+                    element.Height = _resizeStartHeight - deltaY;
+                    break;
+                case 1: // Верхний центр
+                    element.Y = _resizeStartY + deltaY;
+                    element.Height = _resizeStartHeight - deltaY;
+                    break;
+                case 2: // Верхний правый
+                    element.Y = _resizeStartY + deltaY;
+                    element.Width = _resizeStartWidth + deltaX;
+                    element.Height = _resizeStartHeight - deltaY;
+                    break;
+                case 3: // Правый центр
+                    element.Width = _resizeStartWidth + deltaX;
+                    break;
+                case 4: // Нижний правый
+                    element.Width = _resizeStartWidth + deltaX;
+                    element.Height = _resizeStartHeight + deltaY;
+                    break;
+                case 5: // Нижний центр
+                    element.Height = _resizeStartHeight + deltaY;
+                    break;
+                case 6: // Нижний левый
+                    element.X = _resizeStartX + deltaX;
+                    element.Width = _resizeStartWidth - deltaX;
+                    element.Height = _resizeStartHeight + deltaY;
+                    break;
+                case 7: // Левый центр
+                    element.X = _resizeStartX + deltaX;
+                    element.Width = _resizeStartWidth - deltaX;
+                    break;
+            }
+
+            // Минимальные размеры
+            if (element.Width < 10) element.Width = 10;
+            if (element.Height < 10) element.Height = 10;
+
+            //System.Diagnostics.Debug.WriteLine($"Resize moved: handle={_resizeHandleIndex}, size=({element.Width}, {element.Height})");
+        }
+
+        /// <summary>
+        /// Завершение изменения размера через маркер.
+        /// </summary>
+        private void OnResizeHandleReleased(object? sender, PointerReleasedEventArgs e)
+        {
+            if (_resizeHandleIndex < 0) return;
+
+            _resizeHandleIndex = -1;
+            e.Pointer.Capture(null);
+        }
+
+        private void SubscribeToRotateHandle()
+        {
+            var rotateHandle = SelectionFrameControl.RotateHandle;
+            if (rotateHandle != null)
+            {
+                rotateHandle.PointerPressed += OnRotateHandlePressed;
+                rotateHandle.PointerMoved += OnRotateHandleMoved;
+                rotateHandle.PointerReleased += OnRotateHandleReleased;
+            }
+        }
+
+        /// <summary>
+        /// Начало поворота элемента.
+        /// </summary>
+        private void OnRotateHandlePressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (_viewModel?.SelectedElement == null) return;
+            if (!e.GetCurrentPoint(ElementsCanvas).Properties.IsLeftButtonPressed) return;
+
+            _isRotating = true;
+
+            // Захватываем мышь на маркере поворота
+            if (sender is Border handle)
+            {
+                e.Pointer.Capture(handle);
+            }
+            
+            e.Handled = true;
+        }
+
+        /// <summary>
+        /// Процесс поворота элемента.
+        /// </summary>
+        private void OnRotateHandleMoved(object? sender, PointerEventArgs e)
+        {
+            if (!_isRotating || _viewModel?.SelectedElement == null) return;
+            if (!e.GetCurrentPoint(ElementsCanvas).Properties.IsLeftButtonPressed) return;
+
+            var element = _viewModel.SelectedElement;
+            
+            // Центр элемента (точка вращения)
+            double centerX = element.X + element.Width / 2.0;
+            double centerY = element.Y + element.Height / 2.0;
+
+            // Текущая позиция мыши
+            var currentMouse = e.GetPosition(ElementsCanvas);
+            double dx = currentMouse.X - centerX;
+            double dy = currentMouse.Y - centerY;
+
+            // Вычисляем угол в радианах и переводим в градусы.
+            // Math.Atan2 возвращает угол от положительной оси X. 
+            // Добавляем 90 градусов, чтобы 0° соответствовал направлению "Вверх" (12 часов).
+            double angleRadians = Math.Atan2(dy, dx);
+            double angleDegrees = angleRadians * (180.0 / Math.PI) + 90.0;
+
+            // Округляем до 1 знака для плавности и чистоты данных
+            element.Rotation = Math.Round(angleDegrees, 1);
+        }
+
+        /// <summary>
+        /// Завершение поворота элемента.
+        /// </summary>
+        private void OnRotateHandleReleased(object? sender, PointerReleasedEventArgs e)
+        {
+            if (!_isRotating) return;
+
+            _isRotating = false;
+            if (sender is Border handle)
+            {
+                e.Pointer.Capture(null);
+            }
         }
     }
 }
