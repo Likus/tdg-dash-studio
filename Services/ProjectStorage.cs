@@ -280,10 +280,10 @@ namespace tdg_dash_studio.Services
 
         /// <summary>
         /// Распаковывает .tdgds в рабочую папку и проверяет целостность.
-        /// Бросает InvalidDataException при несовпадении контрольной суммы.
+        /// Возвращает true, если контрольная сумма совпала; false, если нет (но файл всё равно загружен).
         /// Печать после проверки удаляется из рабочей папки.
         /// </summary>
-        public void LoadFromFile(string filePath)
+        public bool LoadFromFile(string filePath)
         {
             if (!File.Exists(filePath))
             {
@@ -296,11 +296,11 @@ namespace tdg_dash_studio.Services
             {
                 ZipFile.ExtractToDirectory(filePath, _workDir);
 
-                if (!VerifyChecksum())
-                {
-                    throw new InvalidDataException(
-                        "Контрольная сумма не совпадает. Файл проекта повреждён.");
-                }
+                bool isValid = VerifyChecksum();
+
+                // Мы НЕ выбрасываем исключение, чтобы дать пользователю шанс открыть повреждённый файл.
+                // Возвращаем статус проверки, чтобы ViewModel мог показать предупреждение.
+                return isValid;
             }
             finally
             {

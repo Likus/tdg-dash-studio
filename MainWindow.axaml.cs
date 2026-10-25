@@ -24,37 +24,16 @@ namespace tdg_dash_studio
 
         /// <summary>
         /// Вызывается сразу после открытия окна.
-        /// Используется для первоначальной настройки и тестовых данных.
+        /// Пытается загрузить последний проект из _work/, либо создаёт новый.
         /// </summary>
         protected override void OnOpened(EventArgs e)
         {
-            base.OnOpened(e); // Обязательно вызываем базовую реализацию
+            base.OnOpened(e);
 
             var vm = (ViewModels.MainViewModel)DataContext!;
-
-            // Добавляем тестовые элементы для демонстрации
-            vm.Editor.AddElement(new Models.Element
-            {
-                Name = "Элемент 1",
-                X = 100,
-                Y = 100,
-                Width = 150,
-                Height = 100,
-                Page = 1
-            });
-
-            vm.Editor.AddElement(new Models.Element
-            {
-                Name = "Элемент 2",
-                X = 300,
-                Y = 200,
-                Width = 120,
-                Height = 80,
-                Page = 1
-            });
-
-            // Тестовое уведомление
-            vm.NotificationService.ShowInfo("Приложение запущено");
+            
+            // Пытаемся восстановить последний сеанс
+            vm.TryLoadLastProject();
         }
 
         /// <summary>

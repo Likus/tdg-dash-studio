@@ -383,10 +383,10 @@ namespace tdg_dash_studio.ViewModels
                 
                 var storage = new Services.ProjectStorage();
                 
-                // Распаковка может занять время, делаем в фоновом потоке
-                await Task.Run(() => storage.LoadFromFile(filePath));
+                // Распаковка может занять время, делаем в фоновом потоке.
+                // Получаем статус проверки контрольной суммы.
+                bool isChecksumValid = await Task.Run(() => storage.LoadFromFile(filePath));
                 
-                // Читаем JSON из уже распакованной рабочей папки
                 var document = storage.LoadProjectJson();
                 
                 if (document != null)
@@ -394,33 +394,34 @@ namespace tdg_dash_studio.ViewModels
                     Editor.Clear();
                     Assets.Clear();
                     
-                    // Восстанавливаем элементы
                     if (document.Elements != null)
-                    {
-                        foreach (var element in document.Elements)
-                            Editor.AddElement(element);
-                    }
+                        foreach (var element in document.Elements) Editor.AddElement(element);
                     
-                    // Восстанавливаем ассеты (зависит от твоей структуры AssetLibrary)
                     if (document.Assets != null)
                     {
                         if (document.Assets.Images != null)
                             foreach (var img in document.Assets.Images) Assets.AddImage(img);
-                        
                         if (document.Assets.Colors != null)
                             foreach (var col in document.Assets.Colors) Assets.AddColor(col);
-                        
                         if (document.Assets.Fonts != null)
                             foreach (var font in document.Assets.Fonts) Assets.AddFont(font);
                     }
                     
                     _currentProjectPath = filePath;
                     MarkAsClean();
-                    NotificationService.ShowSuccess($"Проект открыт: {System.IO.Path.GetFileName(filePath)}");
+                    
+                    if (!isChecksumValid)
+                    {
+                        NotificationService.ShowWarning("⚠️ Проект открыт, но контрольная сумма не совпадает. Файл мог быть повреждён.");
+                    }
+                    else
+                    {
+                        NotificationService.ShowSuccess($"Проект открыт: {System.IO.Path.GetFileName(filePath)}");
+                    }
                 }
                 else
                 {
-                    NotificationService.ShowError("Не удалось прочитать данные проекта.");
+                    NotificationService.ShowError("Не удалось прочитать данные проекта (файл пуст или повреждён).");
                 }
             }
             catch (Exception ex)
@@ -742,6 +743,57 @@ namespace tdg_dash_studio.ViewModels
                 SelectedFont = null;
                 
                 NotificationService.ShowSuccess($"{assetType} удалён");
+            }
+        }
+    
+        /// <summary>
+        /// Пытается загрузить последний проект из рабочей папки _work/ при запуске приложения.
+        /// Если проект не найден или пуст, инициализирует чистое состояние.
+        /// </summary>
+        public void TryLoadLastProject()
+        {
+            var storage = new Services.ProjectStorage();
+            storage.InitializeWorkDirectory(); // Убеждаемся, что папка _work существует
+
+            var document = storage.LoadProjectJson();
+
+            // Проверяем, что документ существует и в нём есть элементы (или ассеты)
+            bool hasContent = (document?.Elements != null && document.Elements.Any()) || 
+                            (document?.Assets != null && (document.Assets.Images.Any() || document.Assets.Colors.Any() || document.Assets.Fonts.Any()));
+
+            if (hasContent)
+            {
+                // Загружаем элементы
+                Editor.Clear();
+                if (document.Elements != null)
+                {
+                    foreach (var element in document.Elements)
+                        Editor.AddElement(element);
+                }
+
+                // Загружаем ассеты
+                if (document.Assets != null)
+                {
+                    if (document.Assets.Images != null)
+                        foreach (var img in document.Assets.Images) Assets.AddImage(img);
+                    if (document.Assets.Colors != null)
+                        foreach (var col in document.Assets.Colors) Assets.AddColor(col);
+                    if (document.Assets.Fonts != null)
+                        foreach (var font in document.Assets.Fonts) Assets.AddFont(font);
+                }
+
+                _currentProjectPath = null; // Путь сбрасываем, так как это автосейв, а не явное открытие файла
+                MarkAsClean();
+                NotificationService.ShowInfo("Загружен последний сеанс работы");
+            }
+            else
+            {
+                // Чистый старт
+                Editor.Clear();
+                Assets.Clear();
+                _currentProjectPath = null;
+                MarkAsClean();
+                NotificationService.ShowInfo("Создан новый пустой проект");
             }
         }
     }
