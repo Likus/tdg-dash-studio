@@ -118,5 +118,10 @@ namespace tdg_dash_studio.Services
 
             return null;
         }
+    
+        public async Task<string?> ShowTextInputAsync(string title, string message, string defaultValue = "")
+        {
+            return await TextInputDialog.ShowAsync(_owner, title, message, defaultValue);
+        }
     }
 }

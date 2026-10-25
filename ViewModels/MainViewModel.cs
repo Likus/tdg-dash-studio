@@ -552,5 +552,197 @@ namespace tdg_dash_studio.ViewModels
                 return false; // Отменить закрытие
             }
         }
+
+        // --- Свойства для привязки коллекций и выделенных элементов ---
+
+        public ReadOnlyObservableCollection<ImageAsset> Images => Assets.Images;
+        public ReadOnlyObservableCollection<ColorAsset> Colors => Assets.Colors;
+        public ReadOnlyObservableCollection<FontAsset> Fonts => Assets.Fonts;
+
+        private ImageAsset? _selectedImage;
+        public ImageAsset? SelectedImage 
+        { 
+            get => _selectedImage; 
+            set
+            {
+                if(SetProperty(ref _selectedImage, value))
+                {
+                    OnPropertyChanged(nameof(HasSelectedAsset));
+                }
+            }
+        }
+
+        private ColorAsset? _selectedColor;
+        public ColorAsset? SelectedColor 
+        { 
+            get => _selectedColor; 
+            set
+            {
+                if(SetProperty(ref _selectedColor, value))
+                {
+                    OnPropertyChanged(nameof(HasSelectedAsset));
+                }
+            }
+        }
+
+        private FontAsset? _selectedFont;
+        public FontAsset? SelectedFont 
+        { 
+            get => _selectedFont; 
+            set
+            {
+                if(SetProperty(ref _selectedFont, value))
+                {
+                    OnPropertyChanged(nameof(HasSelectedAsset));
+                }
+            }
+        }
+
+        public bool HasSelectedAsset => SelectedImage != null || SelectedColor != null || SelectedFont != null;
+
+        // --- Методы управления ассетами ---
+
+        /// <summary>
+        /// Добавляет изображение из файла.
+        /// </summary>
+        public async Task AddImageAsync()
+        {
+            var filters = new FilePickerFileType[]
+            {
+                new("Изображения") { Patterns = new[] { "*.png", "*.jpg", "*.jpeg", "*.bmp" } }
+            };
+
+            var filePath = await DialogService.ShowOpenFileDialogAsync("Добавить изображение", filters);
+            if (string.IsNullOrEmpty(filePath)) return;
+
+            try
+            {
+                var storage = new Services.ProjectStorage();
+                var fileName = System.IO.Path.GetFileName(filePath);
+                
+                // Копируем в _work и получаем относительный путь
+                var relativePath = storage.CopyImageToWork(filePath, fileName);
+                
+                var newImage = new ImageAsset
+                {
+                    FileName = fileName,
+                    RelativePath = relativePath
+                };
+                
+                Assets.AddImage(newImage);
+                NotificationService.ShowSuccess($"Добавлено изображение: {fileName}");
+            }
+            catch (Exception ex)
+            {
+                NotificationService.ShowError($"Ошибка добавления изображения: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Добавляет цвет через ввод HEX-кода.
+        /// </summary>
+        public async Task AddColorAsync()
+        {
+            var hex = await DialogService.ShowTextInputAsync("Добавить цвет", "Введите HEX-код (например, #FF0000 или #FFFF0000):", "#FFFFFFFF");
+            if (string.IsNullOrWhiteSpace(hex)) return;
+
+            // Простая валидация
+            if (!hex.StartsWith("#") || (hex.Length != 7 && hex.Length != 9))
+            {
+                NotificationService.ShowError("Неверный формат HEX. Используйте #RRGGBB или #AARRGGBB");
+                return;
+            }
+
+            try
+            {
+                // Проверка, что Avalonia может распарсить этот цвет
+                _ = Avalonia.Media.Color.Parse(hex);
+                
+                var newColor = new ColorAsset
+                {
+                    Name = $"Color_{Assets.Colors.Count + 1}",
+                    Hex = hex.ToUpper()
+                };
+                
+                Assets.AddColor(newColor);
+                NotificationService.ShowSuccess("Цвет добавлен");
+            }
+            catch
+            {
+                NotificationService.ShowError("Не удалось распознать цвет. Проверьте HEX-код.");
+            }
+        }
+
+        /// <summary>
+        /// Добавляет шрифт из файла.
+        /// </summary>
+        public async Task AddFontAsync()
+        {
+            var filters = new FilePickerFileType[]
+            {
+                new("Шрифты") { Patterns = new[] { "*.ttf", "*.otf", "*.fon" } }
+            };
+
+            var filePath = await DialogService.ShowOpenFileDialogAsync("Добавить шрифт", filters);
+            if (string.IsNullOrEmpty(filePath)) return;
+
+            try
+            {
+                var storage = new Services.ProjectStorage();
+                var fileName = System.IO.Path.GetFileName(filePath);
+                var relativePath = storage.CopyFontToWork(filePath, fileName);
+                
+                var newFont = new FontAsset
+                {
+                    FileName = fileName,
+                    RelativePath = relativePath
+                };
+                
+                Assets.AddFont(newFont);
+                NotificationService.ShowSuccess($"Добавлен шрифт: {fileName}");
+            }
+            catch (Exception ex)
+            {
+                NotificationService.ShowError($"Ошибка добавления шрифта: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Удаляет выбранный ассет (зависит от активной вкладки, но для простоты проверим все).
+        /// </summary>
+        public async Task RemoveSelectedAssetAsync()
+        {
+            string? assetId = null;
+            string assetType = "";
+
+            if (SelectedImage != null) { assetId = SelectedImage.Id; assetType = "изображение"; }
+            else if (SelectedColor != null) { assetId = SelectedColor.Id; assetType = "цвет"; }
+            else if (SelectedFont != null) { assetId = SelectedFont.Id; assetType = "шрифт"; }
+
+            if (string.IsNullOrEmpty(assetId)) return;
+
+            if (Assets.IsAssetUsed(assetId, Editor.Elements))
+            {
+                NotificationService.ShowError($"Невозможно удалить: {assetType} используется элементами на холсте.");
+                return;
+            }
+
+            var confirmed = await DialogService.ShowConfirmAsync(
+                "Удалить ассет", 
+                $"Вы уверены, что хотите удалить этот {assetType}?");
+
+            if (confirmed)
+            {
+                if (SelectedImage != null) Assets.RemoveImage(SelectedImage);
+                else if (SelectedColor != null) Assets.RemoveColor(SelectedColor);
+                else if (SelectedFont != null) Assets.RemoveFont(SelectedFont);
+
+                SelectedImage = null;
+                SelectedColor = null;
+                SelectedFont = null;
+                
+                NotificationService.ShowSuccess($"{assetType} удалён");
+            }
+        }
     }
 }

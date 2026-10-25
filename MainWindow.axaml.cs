@@ -77,7 +77,7 @@ namespace tdg_dash_studio
             // Здесь позже добавим обработку Key.Delete для удаления выделенного элемента
         }
 
-        protected override async void OnClosing(Avalonia.Controls.WindowClosingEventArgs e)
+        protected override async void OnClosing(WindowClosingEventArgs e)
         {
             base.OnClosing(e);
 
