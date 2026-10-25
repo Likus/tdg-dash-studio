@@ -61,6 +61,27 @@ namespace tdg_dash_studio.ViewModels
             {
                 if (SetProperty(ref _selectedElement, value))
                 {
+                    if (value != null)
+                    {
+                        SelectedFillModeIndex = (int)value.FillMode;
+                        SelectedFillColor = string.IsNullOrEmpty(value.ColorAssetId) 
+                            ? null 
+                            : Assets.FindColorById(value.ColorAssetId);
+                        SelectedSecondaryColor = string.IsNullOrEmpty(value.SecondaryColorAssetId) 
+                            ? null 
+                            : Assets.FindColorById(value.SecondaryColorAssetId);
+                    }
+                    else
+                    {
+                        SelectedFillModeIndex = 0;
+                        SelectedFillColor = null;
+                        SelectedSecondaryColor = null;
+                    }
+
+                    OnPropertyChanged(nameof(IsRectangleSelected));
+                    OnPropertyChanged(nameof(IsTextSelected));
+                    OnPropertyChanged(nameof(IsImageSelected));
+                    OnPropertyChanged(nameof(IsPictogramSelected));
                     OnPropertyChanged(nameof(HasSelection));
                 }
             }
@@ -108,6 +129,15 @@ namespace tdg_dash_studio.ViewModels
         /// </summary>
         public IEnumerable<Element> ElementsOnCurrentPage 
             => Editor.GetElementsForPage(Editor.CurrentPage);
+
+        public Services.ElementTypeRegistry TypeRegistry { get; } = new Services.ElementTypeRegistry();
+
+        // Хелпер-свойства для удобной привязки IsVisible в XAML (вместо сложных конвертеров)
+        public bool IsRectangleSelected => SelectedElement?.Type == ElementType.Rectangle;
+        public bool IsTextSelected => SelectedElement?.Type == ElementType.Text;
+        public bool IsImageSelected => SelectedElement?.Type == ElementType.Image;
+        public bool IsPictogramSelected => SelectedElement?.Type == ElementType.Pictogram;
+
 
         /// <summary>
         /// Создаёт MainViewModel с зависимостями.
@@ -757,43 +787,134 @@ namespace tdg_dash_studio.ViewModels
 
             var document = storage.LoadProjectJson();
 
-            // Проверяем, что документ существует и в нём есть элементы (или ассеты)
-            bool hasContent = (document?.Elements != null && document.Elements.Any()) || 
-                            (document?.Assets != null && (document.Assets.Images.Any() || document.Assets.Colors.Any() || document.Assets.Fonts.Any()));
-
-            if (hasContent)
+            if (document != null)
             {
-                // Загружаем элементы
-                Editor.Clear();
-                if (document.Elements != null)
-                {
-                    foreach (var element in document.Elements)
-                        Editor.AddElement(element);
-                }
+                bool hasElements = document.Elements != null && document.Elements.Any();
+                bool hasAssets = document.Assets != null && 
+                                (document.Assets.Images.Any() || 
+                                document.Assets.Colors.Any() || 
+                                document.Assets.Fonts.Any());
 
-                // Загружаем ассеты
-                if (document.Assets != null)
+                if (hasElements || hasAssets)
                 {
-                    if (document.Assets.Images != null)
-                        foreach (var img in document.Assets.Images) Assets.AddImage(img);
-                    if (document.Assets.Colors != null)
-                        foreach (var col in document.Assets.Colors) Assets.AddColor(col);
-                    if (document.Assets.Fonts != null)
-                        foreach (var font in document.Assets.Fonts) Assets.AddFont(font);
-                }
+                    // Загружаем элементы
+                    Editor.Clear();
+                    Assets.Clear();
 
-                _currentProjectPath = null; // Путь сбрасываем, так как это автосейв, а не явное открытие файла
-                MarkAsClean();
-                NotificationService.ShowInfo("Загружен последний сеанс работы");
+                    if (document.Elements != null) // Теперь компилятор ЗНАЕТ, что document не null
+                    {
+                        foreach (var element in document.Elements)
+                            Editor.AddElement(element);
+                    }
+
+                    // Загружаем ассеты
+                    if (document.Assets != null)
+                    {
+                        if (document.Assets.Images != null)
+                            foreach (var img in document.Assets.Images) Assets.AddImage(img);
+                        if (document.Assets.Colors != null)
+                            foreach (var col in document.Assets.Colors) Assets.AddColor(col);
+                        if (document.Assets.Fonts != null)
+                            foreach (var font in document.Assets.Fonts) Assets.AddFont(font);
+                    }
+
+                    _currentProjectPath = null;
+                    MarkAsClean();
+                    NotificationService.ShowInfo("Загружен последний сеанс работы");
+                    return; // Успешно загрузили, выходим
+                }
             }
-            else
+
+            // Если document == null ИЛИ в нём нет контента -> чистый старт
+            Editor.Clear();
+            Assets.Clear();
+            _currentProjectPath = null;
+            MarkAsClean();
+            NotificationService.ShowInfo("Создан новый пустой проект");
+        }
+
+        /// <summary>
+        /// Добавляет новый прямоугольник на текущую страницу и выделяет его.
+        /// </summary>
+        public void AddRectangle()
+        {
+            var descriptor = TypeRegistry.GetDescriptor(ElementType.Rectangle);
+            
+            // Смещаем новый элемент немного, чтобы он не перекрывал предыдущий полностью
+            int offset = (Editor.Elements.Count % 10) * 20; 
+
+            var newElement = new Element
             {
-                // Чистый старт
-                Editor.Clear();
-                Assets.Clear();
-                _currentProjectPath = null;
-                MarkAsClean();
-                NotificationService.ShowInfo("Создан новый пустой проект");
+                Type = ElementType.Rectangle,
+                Name = $"Прямоугольник {Editor.Elements.Count + 1}",
+                X = 100 + offset,
+                Y = 100 + offset,
+                Width = descriptor.DefaultWidth,
+                Height = descriptor.DefaultHeight,
+                Page = Editor.CurrentPage,
+                FillMode = RectangleFillMode.Solid,
+                ColorAssetId = "" // По умолчанию без заливки (или можно задать дефолтный ID)
+            };
+
+            Editor.AddElement(newElement);
+            SelectedElement = newElement; // Сразу выделяем новый элемент
+        }
+
+        // Опции для ComboBox режима заливки
+        public string[] FillModeOptions { get; } = new[] { "Сплошной", "Вертикальный градиент", "Горизонтальный градиент" };
+
+        /// <summary>
+        /// Возвращает true, если выбран режим градиентной заливки (для скрытия/показа поля вторичного цвета).
+        /// </summary>
+        public bool IsGradientMode => SelectedFillModeIndex == (int)RectangleFillMode.VerticalGradient 
+                                || SelectedFillModeIndex == (int)RectangleFillMode.HorizontalGradient;
+
+        private int _selectedFillModeIndex;
+        public int SelectedFillModeIndex
+        {
+            get => _selectedFillModeIndex;
+            set
+            {
+                if (SetProperty(ref _selectedFillModeIndex, value))
+                {
+                    if (SelectedElement != null && value >= 0 && value < FillModeOptions.Length)
+                    {
+                        SelectedElement.FillMode = (RectangleFillMode)value;
+                    }
+                    OnPropertyChanged(nameof(IsGradientMode));
+                }
+            }
+        }
+
+        private ColorAsset? _selectedFillColor;
+        public ColorAsset? SelectedFillColor
+        {
+            get => _selectedFillColor;
+            set
+            {
+                if (SetProperty(ref _selectedFillColor, value))
+                {
+                    if (SelectedElement != null)
+                    {
+                        SelectedElement.ColorAssetId = value?.Id ?? "";
+                    }
+                }
+            }
+        }
+
+        private ColorAsset? _selectedSecondaryColor;
+        public ColorAsset? SelectedSecondaryColor
+        {
+            get => _selectedSecondaryColor;
+            set
+            {
+                if (SetProperty(ref _selectedSecondaryColor, value))
+                {
+                    if (SelectedElement != null)
+                    {
+                        SelectedElement.SecondaryColorAssetId = value?.Id ?? "";
+                    }
+                }
             }
         }
     }

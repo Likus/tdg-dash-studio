@@ -122,6 +122,28 @@ namespace tdg_dash_studio.Models
             get => _hex; 
             set => SetProperty(ref _hex, value); 
         }
+
+        /// <summary>
+        /// Готовая кисть для привязки в UI. Не сохраняется в JSON.
+        /// </summary>
+        [JsonIgnore]
+        public Avalonia.Media.IBrush? Brush
+        {
+            get
+            {
+                if (string.IsNullOrEmpty(Hex)) 
+                    return Avalonia.Media.Brushes.Transparent;
+                    
+                try 
+                { 
+                    return new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse(Hex)); 
+                }
+                catch 
+                { 
+                    return Avalonia.Media.Brushes.Gray; // Fallback при невалидном HEX
+                }
+            }
+        }
     }
     /// <summary>
     /// Модель ресурса шрифта.

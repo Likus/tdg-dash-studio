@@ -78,6 +78,86 @@
                             TextAlignment="Right"/>
                 </StackPanel>
 
+                <!-- === ДИНАМИЧЕСКИЕ СВОЙСТВА В ЗАВИСИМОСТИ ОТ ТИПА === -->
+
+                <!-- === СВОЙСТВА ПРЯМОУГОЛЬНИКА === -->
+                <StackPanel Spacing="12" IsVisible="{Binding IsRectangleSelected}" Margin="0,16,0,0">
+                    <TextBlock Text="Заливка" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
+                    
+                    <!-- Режим заливки -->
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Режим" Foreground="#AAAAAA" FontSize="11"/>
+                        <ComboBox ItemsSource="{Binding FillModeOptions}" 
+                                SelectedIndex="{Binding SelectedFillModeIndex, Mode=TwoWay}"
+                                Background="#1E1E1E" 
+                                Foreground="White" 
+                                BorderBrush="#3F3F46"/>
+                    </StackPanel>
+                    
+                    <!-- Основной цвет -->
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Основной цвет" Foreground="#AAAAAA" FontSize="11"/>
+                        <ComboBox ItemsSource="{Binding Colors}" 
+                                SelectedItem="{Binding SelectedFillColor, Mode=TwoWay}"
+                                Background="#1E1E1E" 
+                                Foreground="White" 
+                                BorderBrush="#3F3F46">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Border Width="20" Height="20" 
+                                                Background="{Binding Brush}" 
+                                                BorderBrush="#3F3F46" 
+                                                BorderThickness="1" 
+                                                CornerRadius="2"/>
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+                    
+                    <!-- Вторичный цвет (для градиента) -->
+                    <StackPanel Spacing="4" IsVisible="{Binding IsGradientMode}">
+                        <TextBlock Text="Вторичный цвет" Foreground="#AAAAAA" FontSize="11"/>
+                        <ComboBox ItemsSource="{Binding Colors}" 
+                                SelectedItem="{Binding SelectedSecondaryColor, Mode=TwoWay}"
+                                Background="#1E1E1E" 
+                                Foreground="White" 
+                                BorderBrush="#3F3F46">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Border Width="20" Height="20" 
+                                                Background="{Binding Brush}" 
+                                                BorderBrush="#3F3F46" 
+                                                BorderThickness="1" 
+                                                CornerRadius="2"/>
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Свойства для TEXT и PICTOGRAM (пример) -->
+                <StackPanel Spacing="12" IsVisible="{Binding IsTextSelected}">
+                    <TextBlock Text="Свойства текста" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
+                    <TextBlock Text="Здесь будут поля: Шрифт, Цвет, Выравнивание, Текст" Foreground="#AAAAAA" FontSize="12"/>
+                    <!-- Сюда позже добавим реальные ComboBox и TextBox -->
+                </StackPanel>
+
+                <StackPanel Spacing="12" IsVisible="{Binding IsImageSelected}">
+                    <TextBlock Text="Свойства изображения" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
+                    <TextBlock Text="Здесь будет поле: Выбор изображения из библиотеки" Foreground="#AAAAAA" FontSize="12"/>
+                </StackPanel>
+
+                <StackPanel Spacing="12" IsVisible="{Binding IsPictogramSelected}">
+                    <TextBlock Text="Свойства пиктограммы" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
+                    <TextBlock Text="Здесь будут поля: Выбор изображения + Выбор цвета тонировки" Foreground="#AAAAAA" FontSize="12"/>
+                </StackPanel>
+
             </StackPanel>
         </Grid>
     </ScrollViewer>

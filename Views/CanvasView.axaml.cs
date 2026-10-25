@@ -166,6 +166,19 @@ namespace tdg_dash_studio.Views
             if (visual.Child is TextBlock text)
                 text.Text = element.Name;
 
+            // === Обновление фона при изменении свойств заливки ===
+            if (e.PropertyName == nameof(Element.ColorAssetId) ||
+                e.PropertyName == nameof(Element.SecondaryColorAssetId) ||
+                e.PropertyName == nameof(Element.FillMode) ||
+                e.PropertyName == nameof(Element.Type))
+            {
+                if (element.Type == ElementType.Rectangle)
+                {
+                    visual.Background = CreateRectangleBackground(element);
+                }
+            }
+            // ============================================================
+
             // Рамка выделения живёт отдельно и должна следовать за элементом.
             if (_viewModel?.SelectedElement == element)
                 UpdateSelectionFrame();
@@ -180,18 +193,29 @@ namespace tdg_dash_studio.Views
             {
                 Width = element.Width,
                 Height = element.Height,
-                Background = new SolidColorBrush(Color.Parse("#4A90E2")),
+                // Тонкая рамка по умолчанию, чтобы элемент был виден даже без заливки
                 BorderBrush = new SolidColorBrush(Color.Parse("#2E5C8A")),
-                BorderThickness = new Thickness(2),
-                Child = new TextBlock
+                BorderThickness = new Thickness(1),
+            };
+
+            // Применяем фон в зависимости от типа элемента
+            if (element.Type == ElementType.Rectangle)
+            {
+                border.Background = CreateRectangleBackground(element);
+            }
+            else
+            {
+                // Временная заглушка для других типов (Text, Image и т.д.)
+                border.Background = new SolidColorBrush(Color.Parse("#4A90E2"));
+                border.Child = new TextBlock
                 {
                     Text = element.Name,
                     Foreground = Brushes.White,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
                     TextWrapping = TextWrapping.Wrap
-                }
-            };
+                };
+            }
 
             // Позиционирование на Canvas
             Canvas.SetLeft(border, element.X);
@@ -505,6 +529,58 @@ namespace tdg_dash_studio.Views
             {
                 e.Pointer.Capture(null);
             }
+        }
+
+        /// <summary>
+        /// Получает кисть (Brush) для заливки прямоугольника на основе его свойств.
+        /// </summary>
+        private IBrush CreateRectangleBackground(Element element)
+        {
+            var primaryBrush = GetBrushFromAssetId(element.ColorAssetId);
+            
+            // Если режим сплошной заливки или нет вторичного цвета, возвращаем основной
+            if (element.FillMode == RectangleFillMode.Solid)
+                return primaryBrush;
+
+            var secondaryBrush = GetBrushFromAssetId(element.SecondaryColorAssetId);
+            
+            // Если вторичный цвет не найден, деградируем до сплошного цвета
+            if (secondaryBrush is not SolidColorBrush secondarySolid)
+                return primaryBrush;
+
+            // Создаём градиент
+            var gradient = new LinearGradientBrush();
+            
+            var color1 = ((SolidColorBrush)primaryBrush).Color;
+            var color2 = secondarySolid.Color;
+
+            gradient.GradientStops.Add(new GradientStop(color1, 0.0));
+            gradient.GradientStops.Add(new GradientStop(color2, 1.0));
+
+            if (element.FillMode == RectangleFillMode.VerticalGradient)
+            {
+                gradient.StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative);
+                gradient.EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative);
+            }
+            else if (element.FillMode == RectangleFillMode.HorizontalGradient)
+            {
+                gradient.StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative);
+                gradient.EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative);
+            }
+
+            return gradient;
+        }
+
+        /// <summary>
+        /// Получает кисть по ID цвета из библиотеки.
+        /// </summary>
+        private IBrush GetBrushFromAssetId(string? assetId)
+        {
+            if (string.IsNullOrEmpty(assetId) || _viewModel == null)
+                return Brushes.Transparent;
+
+            var colorAsset = _viewModel.Assets.FindColorById(assetId);
+            return colorAsset?.Brush ?? Brushes.Transparent;
         }
     }
 }

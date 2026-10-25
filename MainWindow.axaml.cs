@@ -107,5 +107,13 @@ namespace tdg_dash_studio
             if (vm != null)
                 await vm.SaveProjectAsAsync();
         }
+
+        private void OnAddRectangleClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            if (DataContext is ViewModels.MainViewModel vm)
+            {
+                vm.AddRectangle();
+            }
+        }
     }
 }
