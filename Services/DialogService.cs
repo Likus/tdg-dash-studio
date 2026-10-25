@@ -47,6 +47,14 @@ namespace tdg_dash_studio.Services
             return await ConfirmDialog.ShowAsync(_owner, title, message);
         }
 
+        /// <summary>
+        /// Показывает диалог с тремя кнопками: Да, Нет, Отмена.
+        /// </summary>
+        public async Task<DialogResult> ShowYesNoCancelAsync(string title, string message)
+        {
+            return await YesNoCancelDialog.ShowAsync(_owner, title, message);
+        }
+
         // --- Системные диалоги выбора файлов ---
 
         /// <summary>

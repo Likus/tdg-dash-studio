@@ -90,5 +90,36 @@ namespace tdg_dash_studio.Models
             // Уведомляем подписчиков (MainViewModel), что коллекция изменилась
             ElementsCollectionChanged?.Invoke(this, e);
         }
+
+        /// <summary>
+        /// Очищает все элементы и сбрасывает текущую страницу.
+        /// </summary>
+        public void Clear()
+        {
+            _elements.Clear();
+            CurrentPage = 1;
+        }
+    
+        /// <summary>
+        /// Перемещает элемент выше в списке (уменьшает индекс, визуально вверх).
+        /// </summary>
+        public void MoveElementUp(Element element)
+        {
+            var index = _elements.IndexOf(element);
+            if (index <= 0) return;
+            
+            _elements.Move(index, index - 1);
+        }
+
+        /// <summary>
+        /// Перемещает элемент ниже в списке (увеличивает индекс, визуально вниз).
+        /// </summary>
+        public void MoveElementDown(Element element)
+        {
+            var index = _elements.IndexOf(element);
+            if (index < 0 || index >= _elements.Count - 1) return;
+            
+            _elements.Move(index, index + 1);
+        }
     }
 }

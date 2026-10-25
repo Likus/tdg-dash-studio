@@ -116,7 +116,7 @@ namespace tdg_dash_studio.Services
         /// <param name="document">Документ проекта для сохранения.</param>
         public void SaveProjectJson(ProjectDocument document)
         {
-            var jsonPath = Path.Combine(_workDir, "project.json");
+            var jsonPath = Path.Combine(_workDir, ProjectFileName);
             
             var options = new JsonSerializerOptions
             {
@@ -133,7 +133,7 @@ namespace tdg_dash_studio.Services
         /// <returns>Документ проекта или null, если файл не существует.</returns>
         public ProjectDocument? LoadProjectJson()
         {
-            var jsonPath = Path.Combine(_workDir, "project.json");
+            var jsonPath = Path.Combine(_workDir, ProjectFileName);
             
             if (!File.Exists(jsonPath))
             {

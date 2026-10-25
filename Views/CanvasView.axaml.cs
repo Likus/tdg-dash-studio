@@ -160,8 +160,8 @@ namespace tdg_dash_studio.Views
             Canvas.SetTop(visual, element.Y);
 
             // Применяем поворот вокруг центра элемента
-            visual.RenderTransform = new Avalonia.Media.RotateTransform(element.Rotation);
-            visual.RenderTransformOrigin = new Avalonia.RelativePoint(0.5, 0.5, Avalonia.RelativeUnit.Relative);
+            visual.RenderTransform = new RotateTransform(element.Rotation);
+            visual.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
 
             if (visual.Child is TextBlock text)
                 text.Text = element.Name;
@@ -339,49 +339,86 @@ namespace tdg_dash_studio.Views
             var deltaY = currentMouse.Y - _resizeStartMouse.Y;
 
             var element = _viewModel.SelectedElement;
+
+            // Проецируем delta на локальную систему координат элемента (повёрнутую на -Rotation)
+            double rotationRadians = -element.Rotation * Math.PI / 180.0;
+            double cos = Math.Cos(rotationRadians);
+            double sin = Math.Sin(rotationRadians);
+            
+            double localDeltaX = deltaX * cos - deltaY * sin;
+            double localDeltaY = deltaX * sin + deltaY * cos;
+
+            double newX = _resizeStartX;
+            double newY = _resizeStartY;
+            double newWidth = _resizeStartWidth;
+            double newHeight = _resizeStartHeight;
             
             // Применяем изменения в зависимости от индекса маркера
             switch (_resizeHandleIndex)
             {
                 case 0: // Верхний левый
-                    element.X = _resizeStartX + deltaX;
-                    element.Y = _resizeStartY + deltaY;
-                    element.Width = _resizeStartWidth - deltaX;
-                    element.Height = _resizeStartHeight - deltaY;
+                    newX = _resizeStartX + localDeltaX;
+                    newY = _resizeStartY + localDeltaY;
+                    newWidth = _resizeStartWidth - localDeltaX;
+                    newHeight = _resizeStartHeight - localDeltaY;
                     break;
                 case 1: // Верхний центр
-                    element.Y = _resizeStartY + deltaY;
-                    element.Height = _resizeStartHeight - deltaY;
+                    newY = _resizeStartY + localDeltaY;
+                    newHeight = _resizeStartHeight - localDeltaY;
                     break;
                 case 2: // Верхний правый
-                    element.Y = _resizeStartY + deltaY;
-                    element.Width = _resizeStartWidth + deltaX;
-                    element.Height = _resizeStartHeight - deltaY;
+                    newY = _resizeStartY + localDeltaY;
+                    newWidth = _resizeStartWidth + localDeltaX;
+                    newHeight = _resizeStartHeight - localDeltaY;
                     break;
                 case 3: // Правый центр
-                    element.Width = _resizeStartWidth + deltaX;
+                    newWidth = _resizeStartWidth +localDeltaX;
                     break;
                 case 4: // Нижний правый
-                    element.Width = _resizeStartWidth + deltaX;
-                    element.Height = _resizeStartHeight + deltaY;
+                    newWidth = _resizeStartWidth + localDeltaX;
+                    newHeight = _resizeStartHeight + localDeltaY;
                     break;
                 case 5: // Нижний центр
-                    element.Height = _resizeStartHeight + deltaY;
+                    newHeight = _resizeStartHeight + localDeltaY;
                     break;
                 case 6: // Нижний левый
-                    element.X = _resizeStartX + deltaX;
-                    element.Width = _resizeStartWidth - deltaX;
-                    element.Height = _resizeStartHeight + deltaY;
+                    newX = _resizeStartX + localDeltaX;
+                    newWidth = _resizeStartWidth - localDeltaX;
+                    newHeight = _resizeStartHeight + localDeltaY;
                     break;
                 case 7: // Левый центр
-                    element.X = _resizeStartX + deltaX;
-                    element.Width = _resizeStartWidth - deltaX;
+                    newX = _resizeStartX + localDeltaX;
+                    newWidth = _resizeStartWidth - localDeltaX;
                     break;
             }
 
-            // Минимальные размеры
-            if (element.Width < 10) element.Width = 10;
-            if (element.Height < 10) element.Height = 10;
+            // Применяем минимальные ограничения ДО присваивания
+            const double minSize = 10.0;
+
+            if (newWidth < minSize)
+            {
+                newWidth = minSize;
+                // Если маркер слева, корректируем X, чтобы ширина не "перепрыгнула"
+                if (_resizeHandleIndex is 0 or 6 or 7)
+                {
+                    newX = _resizeStartX + _resizeStartWidth - minSize;
+                }
+            }
+            
+            if (newHeight < minSize)
+            {
+                newHeight = minSize;
+                // Если маркер сверху, корректируем Y, чтобы высота не "перепрыгнула"
+                if (_resizeHandleIndex is 0 or 1 or 2)
+                {
+                    newY = _resizeStartY + _resizeStartHeight - minSize;
+                }
+            }
+
+            element.X = newX;
+            element.Y = newY;
+            element.Width = newWidth;
+            element.Height = newHeight;
 
             //System.Diagnostics.Debug.WriteLine($"Resize moved: handle={_resizeHandleIndex}, size=({element.Width}, {element.Height})");
         }

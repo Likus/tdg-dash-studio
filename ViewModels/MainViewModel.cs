@@ -9,11 +9,15 @@
 // 21.10.2026
 // ============================================================================
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Threading.Tasks;
 using tdg_dash_studio.Models;
+using tdg_dash_studio.Views.Components;
+using Avalonia.Platform.Storage;
 
 namespace tdg_dash_studio.ViewModels
 {
@@ -92,6 +96,19 @@ namespace tdg_dash_studio.ViewModels
 
         private readonly DateTimeOffset _createdAt;
 
+        private string? _currentProjectPath;
+
+        /// <summary>
+        /// Диапазон доступных страниц (1-10) для привязки в UI.
+        /// </summary>
+        public IEnumerable<int> PageNumbers => Enumerable.Range(1, 10);
+
+        /// <summary>
+        /// Элементы текущей страницы для отображения в списке.
+        /// </summary>
+        public IEnumerable<Element> ElementsOnCurrentPage 
+            => Editor.GetElementsForPage(Editor.CurrentPage);
+
         /// <summary>
         /// Создаёт MainViewModel с зависимостями.
         /// </summary>
@@ -129,6 +146,15 @@ namespace tdg_dash_studio.ViewModels
 
             // Подписываемся на CollectionChanged для сброса выделения при удалении
             Editor.ElementsCollectionChanged += OnElementsCollectionChanged;
+
+            // В конструкторе MainViewModel, после существующих подписок:
+            Editor.PropertyChanged += (s, e) =>
+            {
+                if (e.PropertyName == nameof(EditorState.CurrentPage))
+                {
+                    OnPropertyChanged(nameof(ElementsOnCurrentPage));
+                }
+            };
         }
 
         private void OnEditorPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -168,6 +194,8 @@ namespace tdg_dash_studio.ViewModels
                     SelectedElement = null;
                 }
             }
+
+            OnPropertyChanged(nameof(ElementsOnCurrentPage));
 
             MarkAsDirty();
             _autosave.Trigger();
@@ -282,9 +310,246 @@ namespace tdg_dash_studio.ViewModels
                     }
                     NotificationService.ShowError("Высота должна быть числом больше 0");
                     return false;
-
+                case nameof(Element.Rotation):
+                    if (double.TryParse(rawValue, System.Globalization.NumberStyles.Any, culture, out double r))
+                    {
+                        // Нормализуем угол в диапазон [0, 360)
+                        r = r % 360;
+                        if (r < 0) r += 360;
+                        SelectedElement.Rotation = r;
+                        return true;
+                    }
+                    NotificationService.ShowError("Угол поворота должен быть числом");
+                    return false;
                 default:
                     return false;
+            }
+        }
+
+        /// <summary>
+        /// Создаёт новый пустой проект.
+        /// </summary>
+        public async Task CreateNewProjectAsync()
+        {
+            if (IsDirty)
+            {
+                var confirmed = await DialogService.ShowConfirmAsync(
+                    "Создать новый проект",
+                    "Все несохранённые изменения будут потеряны. Продолжить?");
+                
+                if (!confirmed) return;
+            }
+
+            var storage = new Services.ProjectStorage();
+            
+            // Очищаем рабочую папку и состояние
+            storage.ClearWorkDirectory();
+            Editor.Clear();
+            Assets.Clear();
+            
+            _currentProjectPath = null;
+            MarkAsClean();
+            NotificationService.ShowSuccess("Создан новый проект");
+        }
+
+        /// <summary>
+        /// Открывает существующий проект из файла .tdgds.
+        /// </summary>
+        public async Task OpenProjectAsync()
+        {
+            if (IsDirty)
+            {
+                var confirmed = await DialogService.ShowConfirmAsync(
+                    "Открыть проект",
+                    "Все несохранённые изменения будут потеряны. Продолжить?");
+                
+                if (!confirmed) return;
+            }
+
+            var fileTypes = new FilePickerFileType[]
+            {
+                new FilePickerFileType("Проект TDG Dash Studio")
+                {
+                    Patterns = new[] { "*.tdgds" }
+                }
+            };
+
+            var filePath = await DialogService.ShowOpenFileDialogAsync("Открыть проект", fileTypes);
+            if (string.IsNullOrEmpty(filePath)) return;
+
+            try
+            {
+                NotificationService.ShowInfo("Загрузка проекта...");
+                
+                var storage = new Services.ProjectStorage();
+                
+                // Распаковка может занять время, делаем в фоновом потоке
+                await Task.Run(() => storage.LoadFromFile(filePath));
+                
+                // Читаем JSON из уже распакованной рабочей папки
+                var document = storage.LoadProjectJson();
+                
+                if (document != null)
+                {
+                    Editor.Clear();
+                    Assets.Clear();
+                    
+                    // Восстанавливаем элементы
+                    if (document.Elements != null)
+                    {
+                        foreach (var element in document.Elements)
+                            Editor.AddElement(element);
+                    }
+                    
+                    // Восстанавливаем ассеты (зависит от твоей структуры AssetLibrary)
+                    if (document.Assets != null)
+                    {
+                        if (document.Assets.Images != null)
+                            foreach (var img in document.Assets.Images) Assets.AddImage(img);
+                        
+                        if (document.Assets.Colors != null)
+                            foreach (var col in document.Assets.Colors) Assets.AddColor(col);
+                        
+                        if (document.Assets.Fonts != null)
+                            foreach (var font in document.Assets.Fonts) Assets.AddFont(font);
+                    }
+                    
+                    _currentProjectPath = filePath;
+                    MarkAsClean();
+                    NotificationService.ShowSuccess($"Проект открыт: {System.IO.Path.GetFileName(filePath)}");
+                }
+                else
+                {
+                    NotificationService.ShowError("Не удалось прочитать данные проекта.");
+                }
+            }
+            catch (Exception ex)
+            {
+                NotificationService.ShowError($"Ошибка открытия: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Сохраняет текущий проект (или вызывает "Сохранить как", если путь не задан).
+        /// </summary>
+        public async Task SaveProjectAsync()
+        {
+            if (string.IsNullOrEmpty(_currentProjectPath))
+            {
+                await SaveProjectAsAsync();
+                return;
+            }
+
+            await ExecuteSaveAsync(_currentProjectPath);
+        }
+
+        /// <summary>
+        /// Сохраняет проект в новый файл .tdgds.
+        /// </summary>
+        public async Task SaveProjectAsAsync()
+        {
+            var fileTypes = new FilePickerFileType[]
+            {
+                new FilePickerFileType("Проект TDG Dash Studio")
+                {
+                    Patterns = new[] { "*.tdgds" }
+                }
+            };
+
+            var filePath = await DialogService.ShowSaveFileDialogAsync("Сохранить проект как", "project",fileTypes);
+            if (string.IsNullOrEmpty(filePath)) return;
+
+            _currentProjectPath = filePath;
+            await ExecuteSaveAsync(_currentProjectPath);
+        }
+
+        /// <summary>
+        /// Внутренний метод выполнения сохранения.
+        /// </summary>
+        private async Task ExecuteSaveAsync(string filePath)
+        {
+            try
+            {
+                NotificationService.ShowInfo("Сохранение проекта...");
+                
+                var storage = new Services.ProjectStorage();
+                var document = GetSnapshot(); // См. Шаг 3 ниже
+                
+                // 1. Сохраняем JSON в рабочую папку
+                storage.SaveProjectJson(document);
+                
+                // 2. Упаковываем в .tdgds (в фоне, чтобы не морозить UI)
+                await Task.Run(() => storage.SaveToFile(filePath));
+                
+                MarkAsClean();
+                NotificationService.ShowSuccess($"Проект сохранён: {System.IO.Path.GetFileName(filePath)}");
+            }
+            catch (Exception ex)
+            {
+                NotificationService.ShowError($"Ошибка сохранения: {ex.Message}");
+            }
+        }
+    
+        /// <summary>
+        /// Перемещает выделенный элемент выше в списке (увеличивает z-order).
+        /// </summary>
+        public void MoveElementUp()
+        {
+            if (SelectedElement == null) return;
+            Editor.MoveElementUp(SelectedElement);
+        }
+
+        /// <summary>
+        /// Перемещает выделенный элемент ниже в списке (уменьшает z-order).
+        /// </summary>
+        public void MoveElementDown()
+        {
+            if (SelectedElement == null) return;
+            Editor.MoveElementDown(SelectedElement);
+        }
+
+        /// <summary>
+        /// Удаляет выделенный элемент с подтверждением.
+        /// </summary>
+        public async Task RemoveElementAsync()
+        {
+            if (SelectedElement == null) return;
+            
+            var confirmed = await DialogService.ShowConfirmAsync(
+                "Удалить элемент",
+                $"Вы уверены, что хотите удалить \"{SelectedElement.Name}\"?");
+            
+            if (confirmed)
+            {
+                Editor.RemoveElement(SelectedElement);
+                SelectedElement = null;
+            }
+        }
+    
+        /// <summary>
+        /// Запрашивает сохранение перед закрытием.
+        /// Возвращает true, если можно закрывать; false, если пользователь отменил.
+        /// </summary>
+        public async Task<bool> SaveBeforeCloseAsync()
+        {
+            if (!IsDirty) return true; // Нечего сохранять
+            
+            var result = await DialogService.ShowYesNoCancelAsync(
+                "Сохранить изменения?",
+                "Проект содержит несохранённые изменения. Сохранить перед закрытием?");
+            
+            if (result == DialogResult.Yes)
+            {
+                await SaveProjectAsync();
+                return !IsDirty; // Если сохранение прошло успешно, можно закрывать
+            }
+            else if (result == DialogResult.No)
+            {
+                return true; // Не сохранять, можно закрывать
+            }
+            else // Cancel
+            {
+                return false; // Отменить закрытие
             }
         }
     }

@@ -29,7 +29,7 @@ namespace tdg_dash_studio.Views.Components
             InitializeComponent();
 
             // Подписываем все TextBox на обработку клавиш и потерю фокуса
-            foreach (var textBox in new[] { NameBox, XBox, YBox, WidthBox, HeightBox })
+            foreach (var textBox in new[] { NameBox, XBox, YBox, WidthBox, HeightBox, RotationBox })
             {
                 if (textBox != null)
                 {
@@ -114,6 +114,10 @@ namespace tdg_dash_studio.Views.Components
                     if (HeightBox.Text != el.Height.ToString("0.##"))
                         HeightBox.Text = el.Height.ToString("0.##");
                     break;
+                case nameof(Element.Rotation):
+                    if (RotationBox.Text != el.Rotation.ToString("0.#"))
+                        RotationBox.Text = el.Rotation.ToString("0.#");
+                    break;
             }
         }
 
@@ -140,6 +144,7 @@ namespace tdg_dash_studio.Views.Components
             YBox.Text = el.Y.ToString("0.##");
             WidthBox.Text = el.Width.ToString("0.##");
             HeightBox.Text = el.Height.ToString("0.##");
+            RotationBox.Text = el.Rotation.ToString("0.#");
         }
 
         private void TextBox_KeyDown(object? sender, KeyEventArgs e)
@@ -179,6 +184,7 @@ namespace tdg_dash_studio.Views.Components
                 "YBox" => "Y",
                 "WidthBox" => "Width",
                 "HeightBox" => "Height",
+                "RotationBox" => "Rotation",
                 _ => throw new InvalidOperationException()
             };
 

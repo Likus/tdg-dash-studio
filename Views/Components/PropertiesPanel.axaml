@@ -67,6 +67,17 @@
                                 TextAlignment="Right"/>
                     </StackPanel>
                 </Grid>
+
+                <!-- Поворот -->
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Поворот (°)" Foreground="#AAAAAA" FontSize="12"/>
+                    <TextBox x:Name="RotationBox" 
+                            Background="#1E1E1E" 
+                            Foreground="White" 
+                            BorderBrush="#3F3F46"
+                            TextAlignment="Right"/>
+                </StackPanel>
+
             </StackPanel>
         </Grid>
     </ScrollViewer>

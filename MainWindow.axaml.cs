@@ -7,6 +7,9 @@ namespace tdg_dash_studio
 {
     public partial class MainWindow : Window
     {
+
+        private bool _isClosingConfirmed = false;
+
         public MainWindow()
         {
             InitializeComponent();
@@ -57,11 +60,11 @@ namespace tdg_dash_studio
         /// <summary>
         /// Обработка глобальных горячих клавиш окна.
         /// </summary>
-        protected override void OnKeyDown(Avalonia.Input.KeyEventArgs e)
+        protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e); // Всегда вызываем базовую реализацию
 
-            if (e.Key == Avalonia.Input.Key.Escape)
+            if (e.Key == Key.Escape)
             {
                 var vm = DataContext as ViewModels.MainViewModel;
                 if (vm != null)
@@ -72,6 +75,58 @@ namespace tdg_dash_studio
             }
             
             // Здесь позже добавим обработку Key.Delete для удаления выделенного элемента
+        }
+
+        protected override async void OnClosing(Avalonia.Controls.WindowClosingEventArgs e)
+        {
+            base.OnClosing(e);
+
+            // Если закрытие уже подтверждено, просто закрываемся
+            if (_isClosingConfirmed) return;
+
+            var vm = DataContext as ViewModels.MainViewModel;
+            
+            // Если есть несохранённые изменения, останавливаем закрытие и спрашиваем пользователя
+            if (vm != null && vm.IsDirty)
+            {
+                e.Cancel = true; // Останавливаем закрытие окна
+                
+                bool canClose = await vm.SaveBeforeCloseAsync();
+                
+                if (canClose)
+                {
+                    _isClosingConfirmed = true;
+                    this.Close(); // Вызываем закрытие снова, но теперь оно пройдёт без проверок
+                }
+            }
+        }
+
+        private async void OnCreateProjectClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            var vm = DataContext as ViewModels.MainViewModel;
+            if (vm != null)
+                await vm.CreateNewProjectAsync();
+        }
+
+        private async void OnOpenProjectClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            var vm = DataContext as ViewModels.MainViewModel;
+            if (vm != null)
+                await vm.OpenProjectAsync();
+        }
+
+        private async void OnSaveProjectClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            var vm = DataContext as ViewModels.MainViewModel;
+            if (vm != null)
+                await vm.SaveProjectAsync();
+        }
+
+        private async void OnSaveProjectAsClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            var vm = DataContext as ViewModels.MainViewModel;
+            if (vm != null)
+                await vm.SaveProjectAsAsync();
         }
     }
 }
