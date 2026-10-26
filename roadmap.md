@@ -162,6 +162,7 @@ project.tdgds  (ZIP-архив)
 - [ ] При загрузке не рисуется заливка прямоугольника, только после изменения свойств в панели
 
 - [ ] Рефакторинг MainViewModel:
+  - [ ] Убрать дублирование кода в OpenProjectAsync и TryLoadLastProject
   - [ ] Вынести логику работы с проектом (Save/Open/Create) в отдельный сервис или ViewModel
   - [ ] Вынести логику управления ассетами (AddImage/AddColor/AddFont) в AssetLibraryViewModel
   - [ ] Вынести логику выделения и управления элементами в EditorViewModel

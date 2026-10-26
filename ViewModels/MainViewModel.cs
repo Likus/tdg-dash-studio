@@ -423,10 +423,7 @@ namespace tdg_dash_studio.ViewModels
                 {
                     Editor.Clear();
                     Assets.Clear();
-                    
-                    if (document.Elements != null)
-                        foreach (var element in document.Elements) Editor.AddElement(element);
-                    
+
                     if (document.Assets != null)
                     {
                         if (document.Assets.Images != null)
@@ -436,6 +433,9 @@ namespace tdg_dash_studio.ViewModels
                         if (document.Assets.Fonts != null)
                             foreach (var font in document.Assets.Fonts) Assets.AddFont(font);
                     }
+                    
+                    if (document.Elements != null)
+                        foreach (var element in document.Elements) Editor.AddElement(element);
                     
                     _currentProjectPath = filePath;
                     MarkAsClean();
@@ -801,12 +801,6 @@ namespace tdg_dash_studio.ViewModels
                     Editor.Clear();
                     Assets.Clear();
 
-                    if (document.Elements != null) // Теперь компилятор ЗНАЕТ, что document не null
-                    {
-                        foreach (var element in document.Elements)
-                            Editor.AddElement(element);
-                    }
-
                     // Загружаем ассеты
                     if (document.Assets != null)
                     {
@@ -816,6 +810,12 @@ namespace tdg_dash_studio.ViewModels
                             foreach (var col in document.Assets.Colors) Assets.AddColor(col);
                         if (document.Assets.Fonts != null)
                             foreach (var font in document.Assets.Fonts) Assets.AddFont(font);
+                    }
+
+                    if (document.Elements != null) // Теперь компилятор ЗНАЕТ, что document не null
+                    {
+                        foreach (var element in document.Elements)
+                            Editor.AddElement(element);
                     }
 
                     _currentProjectPath = null;
