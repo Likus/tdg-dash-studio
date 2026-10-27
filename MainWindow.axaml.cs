@@ -33,7 +33,7 @@ namespace tdg_dash_studio
             var vm = (ViewModels.MainViewModel)DataContext!;
             
             // Пытаемся восстановить последний сеанс
-            vm.TryLoadLastProject();
+            vm.Project.TryLoadLastProject();
         }
 
         /// <summary>
@@ -66,11 +66,11 @@ namespace tdg_dash_studio
             var vm = DataContext as ViewModels.MainViewModel;
             
             // Если есть несохранённые изменения, останавливаем закрытие и спрашиваем пользователя
-            if (vm != null && vm.IsDirty)
+            if (vm != null && vm.Project.IsDirty)
             {
                 e.Cancel = true; // Останавливаем закрытие окна
                 
-                bool canClose = await vm.SaveBeforeCloseAsync();
+                bool canClose = await vm.Project.SaveBeforeCloseAsync();
                 
                 if (canClose)
                 {
@@ -84,35 +84,35 @@ namespace tdg_dash_studio
         {
             var vm = DataContext as ViewModels.MainViewModel;
             if (vm != null)
-                await vm.CreateNewProjectAsync();
+                await vm.Project.CreateNewProjectAsync();
         }
 
         private async void OnOpenProjectClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
             var vm = DataContext as ViewModels.MainViewModel;
             if (vm != null)
-                await vm.OpenProjectAsync();
+                await vm.Project.OpenProjectAsync();
         }
 
         private async void OnSaveProjectClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
             var vm = DataContext as ViewModels.MainViewModel;
             if (vm != null)
-                await vm.SaveProjectAsync();
+                await vm.Project.SaveProjectAsync();
         }
 
         private async void OnSaveProjectAsClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
             var vm = DataContext as ViewModels.MainViewModel;
             if (vm != null)
-                await vm.SaveProjectAsAsync();
+                await vm.Project.SaveProjectAsAsync();
         }
 
         private void OnAddRectangleClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
             if (DataContext is ViewModels.MainViewModel vm)
             {
-                vm.AddRectangle();
+                vm.EditorVM.AddRectangle();
             }
         }
     }

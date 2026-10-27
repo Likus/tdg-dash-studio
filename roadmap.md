@@ -161,16 +161,16 @@ project.tdgds  (ZIP-архив)
 
 - [X] При загрузке не рисуется заливка прямоугольника, только после изменения свойств в панели
 
-- [ ] Рефакторинг MainViewModel:
-  - [ ] Убрать дублирование кода в OpenProjectAsync и TryLoadLastProject
-  - [ ] Вынести логику работы с проектом (Save/Open/Create) в отдельный сервис или ViewModel
-  - [ ] Вынести логику управления ассетами (AddImage/AddColor/AddFont) в AssetLibraryViewModel
-  - [ ] Вынести логику выделения и управления элементами в EditorViewModel
-  - [ ] Оставить в MainViewModel только координацию между подустройствами
+- [X] Рефакторинг MainViewModel:
+  - [X] Убрать дублирование кода в OpenProjectAsync и TryLoadLastProject
+  - [X] Вынести логику работы с проектом (Save/Open/Create) в отдельный сервис или ViewModel
+  - [X] Вынести логику управления ассетами (AddImage/AddColor/AddFont) в AssetLibraryViewModel
+  - [X] Вынести логику выделения и управления элементами в EditorViewModel
+  - [X] Оставить в MainViewModel только координацию между подустройствами
 
 ### Валидация ввода
-- [ ] Создать кастомный контрол `Controls/NumericBox` (min, max, step, запрет букв, clamp, сохранение предыдущего значения при очистке).
-- [ ] Заменить обычные `TextBox` на `NumericBox` в панели свойств для координат и размеров.
+- [X] Создать кастомный контрол `Controls/NumericBox` (min, max, step, запрет букв, clamp, сохранение предыдущего значения при очистке).
+- [X] Заменить обычные `TextBox` на `NumericBox` в панели свойств для координат и размеров.
 
 ### Отмена действий (Undo/Redo)
 - [ ] Создать инфраструктуру `Services/CommandHistory` и интерфейс `IEditorCommand` (Execute, Undo).
@@ -307,6 +307,10 @@ project.tdgds  (ZIP-архив)
   - [ ] Скрывать служебные границы элементов (тонкие обводки в CanvasView)
   - [ ] Скрывать сетку и направляющие (когда появятся)
   - [ ] Режим "Предпросмотр" — максимально чистый холст, как на целевом дисплее
+- [ ] Финальная чистота MVVM-архитектуры:
+  - [ ] Перенести CreateSnapshotInternal() из MainViewModel в ProjectViewModel (сделать приватным)
+  - [ ] Вынести логику отрисовки элементов из CanvasView.axaml.cs в отдельный IElementRenderer сервис или методы EditorViewModel
+  - [ ] Убрать делегирующие свойства из MainViewModel, перейти на прямую привязку к подустройствам в XAML ({Binding EditorVM.SelectedElement}, {Binding AssetsVM.Colors} и т.д.)
 
 ### Производительность и оптимизации (при росте числа элементов)
 - [ ] Инкрементальное обновление холста (использовать `e.Action` вместо полной перерисовки)

@@ -1,0 +1,272 @@
+// ============================================================================
+// ProjectViewModel.cs
+// ============================================================================
+// Управляет жизненным циклом проекта: создание, открытие, сохранение, 
+// отслеживание изменений и загрузка последнего сеанса.
+// 
+// Автор: Likus
+// 10.2026
+// ============================================================================
+
+using System;
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Avalonia.Platform.Storage;
+using tdg_dash_studio.Models;
+using tdg_dash_studio.Services;
+using tdg_dash_studio.Views.Components;
+
+namespace tdg_dash_studio.ViewModels
+{
+    /// <summary>
+    /// Управляет жизненным циклом проекта и его состоянием сохранения.
+    /// </summary>
+    public class ProjectViewModel : ObservableObject
+    {
+        private readonly EditorState _editor;
+        private readonly AssetLibrary _assets;
+        private readonly DialogService _dialogService;
+        private readonly NotificationService _notificationService;
+        private readonly AutosaveService _autosave;
+        private readonly Func<ProjectDocument> _getSnapshot;
+
+        private string? _currentProjectPath;
+        private bool _isDirty;
+        private readonly DateTimeOffset _createdAt;
+
+        /// <summary>
+        /// Создаёт экземпляр ProjectViewModel.
+        /// </summary>
+        public ProjectViewModel(
+            EditorState editor,
+            AssetLibrary assets,
+            DialogService dialogService,
+            NotificationService notificationService,
+            Func<ProjectDocument> getSnapshot)
+        {
+            _editor = editor ?? throw new ArgumentNullException(nameof(editor));
+            _assets = assets ?? throw new ArgumentNullException(nameof(assets));
+            _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
+            _notificationService = notificationService ?? throw new ArgumentNullException(nameof(notificationService));
+            _getSnapshot = getSnapshot ?? throw new ArgumentNullException(nameof(getSnapshot));
+
+            _createdAt = DateTimeOffset.UtcNow;
+
+            var storage = new ProjectStorage();
+            storage.InitializeWorkDirectory();
+            _autosave  = new AutosaveService(storage, getSnapshot, TimeSpan.FromSeconds(0.6));
+
+            _editor.PropertyChanged += (_, _) => MarkAsDirty();
+            _editor.ElementsCollectionChanged += (_, _) => MarkAsDirty();
+            _assets.AssetsChanged += (_, _) => MarkAsDirty();
+        }
+
+        /// <summary>
+        /// Флаг наличия несохранённых изменений в проекте.
+        /// </summary>
+        public bool IsDirty
+        {
+            get => _isDirty;
+            private set
+            {
+                if (SetProperty(ref _isDirty, value))
+                {
+                    OnPropertyChanged(nameof(WindowTitle));
+                }
+            }
+        }
+
+        /// <summary>
+        /// Заголовок главного окна с индикатором несохранённых изменений.
+        /// </summary>
+        public string WindowTitle => IsDirty ? $"{AppInfo.Name} *" : AppInfo.Name;
+
+        /// <summary>
+        /// Помечает проект как изменённый и запускает таймер автосейва.
+        /// </summary>
+        public void MarkAsDirty()
+        {
+            if (!_isDirty) IsDirty = true;
+            _autosave.Trigger();
+        }
+
+        /// <summary>
+        /// Помечает проект как сохранённый.
+        /// </summary>
+        public void MarkAsClean() => IsDirty = false;
+
+        /// <summary>
+        /// Собирает текущее состояние в ProjectDocument для сохранения.
+        /// </summary>
+        public ProjectDocument GetSnapshot() => _getSnapshot();
+
+        /// <summary>
+        /// Создаёт новый пустой проект.
+        /// </summary>
+        public async Task CreateNewProjectAsync()
+        {
+            if (IsDirty && !await _dialogService.ShowConfirmAsync("Создать новый проект", "Все несохранённые изменения будут потеряны. Продолжить?"))
+                return;
+
+            var storage = new ProjectStorage();
+            storage.ClearWorkDirectory();
+            _editor.Clear();
+            _assets.Clear();
+            
+            _currentProjectPath = null;
+            MarkAsClean();
+            _notificationService.ShowSuccess("Создан новый проект");
+        }
+
+        /// <summary>
+        /// Открывает существующий проект из файла.
+        /// </summary>
+        public async Task OpenProjectAsync()
+        {
+            if (IsDirty && !await _dialogService.ShowConfirmAsync("Открыть проект", "Все несохранённые изменения будут потеряны. Продолжить?"))
+                return;
+
+            var filters = new FilePickerFileType[] { new(AppInfo.Name) { Patterns = new[] { AppInfo.ProjectFilePattern } } };
+            var filePath = await _dialogService.ShowOpenFileDialogAsync("Открыть проект", filters);
+            if (string.IsNullOrEmpty(filePath)) return;
+
+            try
+            {
+                _notificationService.ShowInfo("Загрузка проекта...");
+                var storage = new ProjectStorage();
+                bool isChecksumValid = await Task.Run(() => storage.LoadFromFile(filePath));
+                var document = storage.LoadProjectJson();
+                
+                if (document != null)
+                {
+                    LoadFromDocument(document, filePath);
+                    _notificationService.ShowSuccess(isChecksumValid 
+                        ? $"Проект открыт: {Path.GetFileName(filePath)}" 
+                        : "⚠️ Проект открыт, но контрольная сумма не совпадает.");
+                }
+                else
+                {
+                    _notificationService.ShowError("Не удалось прочитать данные проекта.");
+                }
+            }
+            catch (Exception ex)
+            {
+                _notificationService.ShowError($"Ошибка открытия: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Сохраняет текущий проект (или вызывает SaveProjectAsAsync, если путь не задан).
+        /// </summary>
+        public async Task SaveProjectAsync()
+        {
+            if (string.IsNullOrEmpty(_currentProjectPath))
+            {
+                await SaveProjectAsAsync();
+                return;
+            }
+            await ExecuteSaveAsync(_currentProjectPath);
+        }
+
+        /// <summary>
+        /// Сохраняет проект в новый файл.
+        /// </summary>
+        public async Task SaveProjectAsAsync()
+        {
+            var filters = new FilePickerFileType[] { new(AppInfo.Name) { Patterns = new[] { AppInfo.ProjectFilePattern } } };
+            var filePath = await _dialogService.ShowSaveFileDialogAsync("Сохранить проект как", AppInfo.ProjectFileExtension, filters);
+            if (string.IsNullOrEmpty(filePath)) return;
+
+            _currentProjectPath = filePath;
+            await ExecuteSaveAsync(_currentProjectPath);
+        }
+
+        /// <summary>
+        /// Запрашивает сохранение перед закрытием приложения.
+        /// </summary>
+        public async Task<bool> SaveBeforeCloseAsync()
+        {
+            if (!IsDirty) return true;
+            
+            var result = await _dialogService.ShowYesNoCancelAsync("Сохранить изменения?", "Проект содержит несохранённые изменения. Сохранить перед закрытием?");
+            if (result == DialogResult.Yes)
+            {
+                await SaveProjectAsync();
+                return !IsDirty;
+            }
+            return result == DialogResult.No;
+        }
+
+        /// <summary>
+        /// Пытается загрузить последний проект из _work/ при запуске.
+        /// </summary>
+        public void TryLoadLastProject()
+        {
+            var storage = new ProjectStorage();
+            storage.InitializeWorkDirectory();
+            var document = storage.LoadProjectJson();
+
+            if (document != null)
+            {
+                bool hasElements = document.Elements != null && document.Elements.Any();
+                bool hasAssets = document.Assets != null && (document.Assets.Images.Any() || document.Assets.Colors.Any() || document.Assets.Fonts.Any());
+
+                if (hasElements || hasAssets)
+                {
+                    LoadFromDocument(document, null);
+                    _notificationService.ShowInfo("Загружен последний сеанс работы");
+                    return;
+                }
+            }
+
+            _editor.Clear();
+            _assets.Clear();
+            _currentProjectPath = null;
+            MarkAsClean();
+            _notificationService.ShowInfo("Создан новый пустой проект");
+        }
+
+        private void LoadFromDocument(ProjectDocument document, string? filePath)
+        {
+            _editor.Clear();
+            _assets.Clear();
+
+            if (document.Assets != null)
+            {
+                if (document.Assets.Images != null) foreach (var img in document.Assets.Images) _assets.AddImage(img);
+                if (document.Assets.Colors != null) foreach (var col in document.Assets.Colors) _assets.AddColor(col);
+                if (document.Assets.Fonts != null) foreach (var font in document.Assets.Fonts) _assets.AddFont(font);
+            }
+
+            if (document.Elements != null)
+            {
+                foreach (var element in document.Elements) _editor.AddElement(element);
+            }
+
+            _currentProjectPath = filePath;
+            MarkAsClean();
+        }
+
+        private async Task ExecuteSaveAsync(string filePath)
+        {
+            try
+            {
+                _notificationService.ShowInfo("Сохранение проекта...");
+                var storage = new ProjectStorage();
+                var snapshot = GetSnapshot();
+                
+                storage.SaveProjectJson(snapshot);
+                await Task.Run(() => storage.SaveToFile(filePath));
+                
+                MarkAsClean();
+                _notificationService.ShowSuccess($"Проект сохранён: {Path.GetFileName(filePath)}");
+            }
+            catch (Exception ex)
+            {
+                _notificationService.ShowError($"Ошибка сохранения: {ex.Message}");
+            }
+        }
+    }
+}

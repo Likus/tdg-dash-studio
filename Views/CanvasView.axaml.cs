@@ -47,6 +47,17 @@ namespace tdg_dash_studio.Views
             ElementsCanvas.PointerPressed += OnCanvasClicked;
             SubscribeToResizeHandles();
             SubscribeToRotateHandle();
+
+            if (_viewModel != null)
+            {
+                _viewModel.PropertyChanged += (s, e) =>
+                {
+                    if (e.PropertyName == nameof(MainViewModel.SelectedElement))
+                    {
+                        UpdateSelectionFrame(); // Или перерисовка рамки
+                    }
+                };
+            }
         }
 
         /// <summary>

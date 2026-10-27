@@ -18,22 +18,22 @@ namespace tdg_dash_studio.Views.Components
 
         private async void OnAddImageClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
-            if (DataContext is MainViewModel vm) await vm.AddImageAsync();
+            if (DataContext is MainViewModel vm) await vm.AssetsVM.AddImageAsync();
         }
 
         private async void OnAddColorClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
-            if (DataContext is MainViewModel vm) await vm.AddColorAsync();
+            if (DataContext is MainViewModel vm) await vm.AssetsVM.AddColorAsync();
         }
 
         private async void OnAddFontClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
-            if (DataContext is MainViewModel vm) await vm.AddFontAsync();
+            if (DataContext is MainViewModel vm) await vm.AssetsVM.AddFontAsync();
         }
 
         private async void OnRemoveClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
-            if (DataContext is MainViewModel vm) await vm.RemoveSelectedAssetAsync();
+            if (DataContext is MainViewModel vm) await vm.AssetsVM.RemoveSelectedAssetAsync();
         }
 
         private void OnTabSelectionChanged(object? sender, SelectionChangedEventArgs e)

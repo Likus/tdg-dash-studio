@@ -23,19 +23,19 @@ namespace tdg_dash_studio.Views.Components
         private async void OnMoveUpClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
             if (DataContext is MainViewModel vm)
-                vm.MoveElementUp();
+                vm.EditorVM.MoveElementUp();
         }
 
         private async void OnMoveDownClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
             if (DataContext is MainViewModel vm)
-                vm.MoveElementDown();
+                vm.EditorVM.MoveElementDown();
         }
 
         private async void OnRemoveClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
             if (DataContext is MainViewModel vm)
-                await vm.RemoveElementAsync();
+                await vm.EditorVM.RemoveElementAsync();
         }
     }
 }

@@ -190,7 +190,7 @@ namespace tdg_dash_studio.Views.Components
 
             // Пытаемся обновить. Если успех - отлично. Если нет - ViewModel уже показал ошибку,
             // а мы откатываем текст в поле к актуальному значению из модели.
-            if (!_vm.TryUpdateElementProperty(propName, tb.Text ?? ""))
+            if (!_vm.EditorVM.TryUpdateElementProperty(propName, tb.Text ?? ""))
             {
                 RevertValue(tb);
             }
