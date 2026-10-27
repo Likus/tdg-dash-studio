@@ -37,6 +37,11 @@ namespace tdg_dash_studio.ViewModels
         private readonly DateTimeOffset _createdAt;
 
         /// <summary>
+        /// История отменяемых действий редактора.
+        /// </summary>
+        public CommandHistory History { get; } = new();
+
+        /// <summary>
         /// Создаёт экземпляр ProjectViewModel.
         /// </summary>
         public ProjectViewModel(
@@ -117,6 +122,7 @@ namespace tdg_dash_studio.ViewModels
             
             _currentProjectPath = null;
             MarkAsClean();
+            History.Clear();
             _notificationService.ShowSuccess("Создан новый проект");
         }
 
