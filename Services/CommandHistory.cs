@@ -7,6 +7,7 @@
 // 26.10.2026
 // ============================================================================
 
+using System;
 using System.Collections.Generic;
 
 namespace tdg_dash_studio.Services
@@ -19,6 +20,13 @@ namespace tdg_dash_studio.Services
         private readonly Stack<IEditorCommand> _undoStack = new();
         private readonly Stack<IEditorCommand> _redoStack = new();
         private const int MaxHistorySize = 100;
+
+        /// <summary>
+        /// Возникает при изменении состояния стеков (появилась/исчезла возможность Undo/Redo).
+        /// </summary>
+        public event EventHandler? HistoryChanged;
+
+        private void OnHistoryChanged() => HistoryChanged?.Invoke(this, EventArgs.Empty);
 
         /// <summary>
         /// Возвращает true, если есть что отменять.
@@ -41,6 +49,8 @@ namespace tdg_dash_studio.Services
 
             if (_undoStack.Count > MaxHistorySize)
                 _undoStack.Pop(); // Ограничиваем потребление памяти
+
+            OnHistoryChanged();
         }
 
         /// <summary>
@@ -53,6 +63,8 @@ namespace tdg_dash_studio.Services
             var command = _undoStack.Pop();
             command.Undo();
             _redoStack.Push(command);
+
+            OnHistoryChanged();
         }
 
         /// <summary>
@@ -65,6 +77,8 @@ namespace tdg_dash_studio.Services
             var command = _redoStack.Pop();
             command.Execute();
             _undoStack.Push(command);
+
+            OnHistoryChanged();
         }
 
         /// <summary>
@@ -74,6 +88,8 @@ namespace tdg_dash_studio.Services
         {
             _undoStack.Clear();
             _redoStack.Clear();
+
+            OnHistoryChanged();
         }
     }
 }

@@ -41,19 +41,43 @@ namespace tdg_dash_studio
         /// </summary>
         protected override void OnKeyDown(KeyEventArgs e)
         {
-            base.OnKeyDown(e); // Всегда вызываем базовую реализацию
+            base.OnKeyDown(e);
 
-            if (e.Key == Key.Escape)
+            var vm = DataContext as ViewModels.MainViewModel;
+            if (vm == null) return;
+
+            // Escape: снять выделение
+            if (e.Key == Key.Escape && vm.SelectedElement != null)
             {
-                var vm = DataContext as ViewModels.MainViewModel;
-                if (vm != null)
-                {
-                    vm.SelectedElement = null;
-                    e.Handled = true; // Останавливаем всплытие события
-                }
+                vm.SelectedElement = null;
+                e.Handled = true;
+                return;
             }
-            
-            // Здесь позже добавим обработку Key.Delete для удаления выделенного элемента
+
+            // Delete: удалить выделенный элемент через историю
+            if (e.Key == Key.Delete && vm.SelectedElement != null)
+            {
+                _ = vm.EditorVM.RemoveElementAsync(); // Используем существующий метод с диалогом подтверждения
+                e.Handled = true;
+                return;
+            }
+
+            // Ctrl+Z: отмена
+            if (e.Key == Key.Z && e.KeyModifiers == KeyModifiers.Control)
+            {
+                vm.Project.History.Undo();
+                e.Handled = true;
+                return;
+            }
+
+            // Ctrl+Shift+Z или Ctrl+Y: повтор
+            if ((e.Key == Key.Z && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift)) ||
+                (e.Key == Key.Y && e.KeyModifiers == KeyModifiers.Control))
+            {
+                vm.Project.History.Redo();
+                e.Handled = true;
+                return;
+            }
         }
 
         protected override async void OnClosing(WindowClosingEventArgs e)
@@ -106,6 +130,18 @@ namespace tdg_dash_studio
             var vm = DataContext as ViewModels.MainViewModel;
             if (vm != null)
                 await vm.Project.SaveProjectAsAsync();
+        }
+
+        private void OnUndoClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            if (DataContext is ViewModels.MainViewModel vm)
+                vm.Project.History.Undo();
+        }
+
+        private void OnRedoClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            if (DataContext is ViewModels.MainViewModel vm)
+                vm.Project.History.Redo();
         }
 
         private void OnAddRectangleClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)

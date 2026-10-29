@@ -312,7 +312,25 @@ namespace tdg_dash_studio.Views
         /// </summary>
         private void OnElementDragEnded(PointerReleasedEventArgs e)
         {
-            if (_draggedElement == null) return;
+            if (_draggedElement == null || _viewModel == null) return;
+
+            // Вычисляем смещение с учётом погрешности float/double
+            double dx = Math.Abs(_draggedElement.X - _dragStartX);
+            double dy = Math.Abs(_draggedElement.Y - _dragStartY);
+    
+            // Создаём команду только если элемент реально сдвинулся (порог 0.5 пикселя)
+            if (dx > 0.5 || dy > 0.5)
+            {
+                var command = new Services.Commands.MoveElement(
+                    _draggedElement,
+                    _dragStartX,
+                    _dragStartY,
+                    _draggedElement.X, // Текущие координаты = конечные
+                    _draggedElement.Y
+                );
+                
+                _viewModel.Project.History.Execute(command);
+            }
 
             _draggedElement = null;
             e.Pointer.Capture(null);

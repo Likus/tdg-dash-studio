@@ -31,6 +31,21 @@
             <!-- Строка 1: Инструменты -->
             <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="8">
                 
+                <!-- Кнопки Undo / Redo -->
+                <Button Width="40" Height="40" 
+                        ToolTip.Tip="Отменить (Ctrl+Z)" 
+                        Click="OnUndoClick"
+                        IsEnabled="{Binding CanUndo}">
+                    <TextBlock Text="↩️️" FontSize="18" VerticalAlignment="Center"/>
+                </Button>
+
+                <Button Width="40" Height="40" 
+                        ToolTip.Tip="Повторить (Ctrl+Shift+Z)" 
+                        Click="OnRedoClick"
+                        IsEnabled="{Binding CanRedo}">
+                    <TextBlock Text="↪️" FontSize="18" VerticalAlignment="Center"/>
+                </Button>
+
                 <!-- Кнопка добавления прямоугольника -->
                 <Button Padding="12,8" Click="OnAddRectangleClick" ToolTip.Tip="Добавить прямоугольник">
                     <StackPanel Orientation="Horizontal" Spacing="8">

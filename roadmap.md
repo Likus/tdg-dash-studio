@@ -173,10 +173,17 @@ project.tdgds  (ZIP-архив)
 - [X] Заменить обычные `TextBox` на `NumericBox` в панели свойств для координат и размеров.
 
 ### Отмена действий (Undo/Redo)
-- [ ] Создать инфраструктуру `Services/CommandHistory` и интерфейс `IEditorCommand` (Execute, Undo).
-- [ ] Реализовать базовые команды: `MoveElement`, `ResizeElement`, `RotateElement`, `AddElement`, `DeleteElement`.
-- [ ] Реализовать группировку непрерывных действий (один drag = одна команда в истории).
-- [ ] Привязать Ctrl+Z / Ctrl+Shift+Z к `CommandHistory`.
+- [X] Создать инфраструктуру `Services/CommandHistory` и интерфейс `IEditorCommand` (Execute, Undo).
+- [ ] Реализовать базовые команды:
+  - [X] `MoveElement`
+  - [ ] `ResizeElement`
+  - [ ] `RotateElement`
+  - [X] `AddElement`
+  - [X] `DeleteElement`
+  - [ ] `ChangeProperty`
+  - [ ] `ReorderElement`
+- [X] Реализовать группировку непрерывных действий (один drag = одна команда в истории).
+- [X] Привязать Ctrl+Z / Ctrl+Shift+Z к `CommandHistory`.
 
 ### Спецификация (реверс-инжиниринг)
 - [ ] Зафиксировать для каждого типа: обязательные/опциональные поля, якорь координат (левый верх / центр), единицы измерения.

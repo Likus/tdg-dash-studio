@@ -15,6 +15,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using tdg_dash_studio.Models;
 using tdg_dash_studio.Services;
+using tdg_dash_studio.Services.Commands;
 using tdg_dash_studio.Views.Components;
 
 namespace tdg_dash_studio.ViewModels
@@ -29,19 +30,22 @@ namespace tdg_dash_studio.ViewModels
         private readonly DialogService _dialogService;
         private readonly NotificationService _notificationService;
         private readonly Action _onStateChanged;
+        private readonly CommandHistory _history;
 
         public EditorViewModel(
             EditorState editor,
             AssetLibrary assets,
             DialogService dialogService,
             NotificationService notificationService,
-            Action onStateChanged)
+            Action onStateChanged,
+            CommandHistory history)
         {
             _editor = editor ?? throw new ArgumentNullException(nameof(editor));
             _assets = assets ?? throw new ArgumentNullException(nameof(assets));
             _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
             _notificationService = notificationService ?? throw new ArgumentNullException(nameof(notificationService));
             _onStateChanged = onStateChanged ?? throw new ArgumentNullException(nameof(onStateChanged));
+            _history = history ?? throw new ArgumentNullException(nameof(history));
 
             _editor.PropertyChanged += OnEditorPropertyChanged;
             _editor.ElementsCollectionChanged += OnElementsCollectionChanged;
@@ -180,7 +184,8 @@ namespace tdg_dash_studio.ViewModels
             if (SelectedElement == null) return;
             if (await _dialogService.ShowConfirmAsync("Удалить элемент", $"Вы уверены, что хотите удалить \"{SelectedElement.Name}\"?"))
             {
-                _editor.RemoveElement(SelectedElement);
+                var command = new DeleteElement(_editor, SelectedElement);
+                _history.Execute(command);
                 SelectedElement = null;
             }
         }
@@ -201,7 +206,8 @@ namespace tdg_dash_studio.ViewModels
                 ColorAssetId = ""
             };
 
-            _editor.AddElement(newElement);
+            var command = new AddElement(_editor, newElement);
+            _history.Execute(command);
             SelectedElement = newElement;
         }
     }

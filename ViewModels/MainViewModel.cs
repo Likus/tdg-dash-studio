@@ -35,6 +35,11 @@ namespace tdg_dash_studio.ViewModels
 
         private readonly NotificationService _notificationService;
 
+        // Публичные свойства для биндинга IsEnabled кнопок
+        public bool CanUndo => Project.History.CanUndo;
+        public bool CanRedo => Project.History.CanRedo;
+
+
         public MainViewModel(DialogService dialogService, NotificationService notificationService)
         {
             _notificationService = notificationService ?? throw new ArgumentNullException(nameof(notificationService));
@@ -47,8 +52,19 @@ namespace tdg_dash_studio.ViewModels
             //storage.InitializeWorkDirectory();
 
             Project = new ProjectViewModel(Editor, Assets, dialogService, notificationService, CreateSnapshotInternal);
-            EditorVM = new EditorViewModel(Editor, Assets, dialogService, notificationService, Project.MarkAsDirty);
+            EditorVM = new EditorViewModel(Editor, Assets, dialogService, notificationService, Project.MarkAsDirty, Project.History);
             AssetsVM = new AssetLibraryViewModel(Assets, Editor, dialogService, notificationService, Project.MarkAsDirty);
+
+            Project.PropertyChanged += (s, e) =>
+            {
+                if (e.PropertyName == nameof(ProjectViewModel.WindowTitle))
+                    OnPropertyChanged(nameof(WindowTitle));
+            };
+            Project.History.HistoryChanged += (_, _) => 
+            {
+                OnPropertyChanged(nameof(CanUndo));
+                OnPropertyChanged(nameof(CanRedo));
+            };
 
             // В конструкторе MainViewModel, после создания EditorVM:
             Editor.ElementsCollectionChanged += (s, e) => OnPropertyChanged(nameof(ElementsOnCurrentPage));
