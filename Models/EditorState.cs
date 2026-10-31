@@ -121,5 +121,17 @@ namespace tdg_dash_studio.Models
             
             _elements.Move(index, index + 1);
         }
+
+        /// <summary>
+        /// Перемещает элемент на конкретный индекс.
+        /// </summary>
+        public void MoveElementToIndex(Element element, int targetIndex)
+        {
+            var currentIndex = _elements.IndexOf(element);
+            if (currentIndex >= 0 && targetIndex >= 0 && targetIndex < _elements.Count)
+            {
+                _elements.Move(currentIndex, targetIndex);
+            }
+        }
     }
 }

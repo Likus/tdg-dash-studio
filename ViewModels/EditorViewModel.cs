@@ -49,6 +49,8 @@ namespace tdg_dash_studio.ViewModels
 
             _editor.PropertyChanged += OnEditorPropertyChanged;
             _editor.ElementsCollectionChanged += OnElementsCollectionChanged;
+
+            _history.HistoryChanged += (_, _) => _onStateChanged();
         }
 
         private Element? _selectedElement;
@@ -102,9 +104,14 @@ namespace tdg_dash_studio.ViewModels
                 if (SetProperty(ref _selectedFillModeIndex, value))
                 {
                     if (SelectedElement != null && value >= 0 && value < FillModeOptions.Length)
-                        SelectedElement.FillMode = (RectangleFillMode)value;
+                    {
+                        var oldMode = SelectedElement.FillMode;
+                        var newMode = (RectangleFillMode)value;
+                        var command = new ChangeProperty<RectangleFillMode>(
+                            SelectedElement, (el, v) => el.FillMode = v, oldMode, newMode, "FillMode");
+                        _history.Execute(command);
+                    }
                     OnPropertyChanged(nameof(IsGradientMode));
-                    _onStateChanged();
                 }
             }
         }
@@ -117,8 +124,14 @@ namespace tdg_dash_studio.ViewModels
             {
                 if (SetProperty(ref _selectedFillColor, value))
                 {
-                    if (SelectedElement != null) SelectedElement.ColorAssetId = value?.Id ?? "";
-                    _onStateChanged();
+                    if (SelectedElement != null)
+                    {
+                        var oldId = SelectedElement.ColorAssetId;
+                        var newId = value?.Id ?? "";
+                        var command = new ChangeProperty<string>(
+                            SelectedElement, (el, v) => el.ColorAssetId = v, oldId, newId, "ColorAssetId");
+                        _history.Execute(command);
+                    }
                 }
             }
         }
@@ -131,12 +144,17 @@ namespace tdg_dash_studio.ViewModels
             {
                 if (SetProperty(ref _selectedSecondaryColor, value))
                 {
-                    if (SelectedElement != null) SelectedElement.SecondaryColorAssetId = value?.Id ?? "";
-                    _onStateChanged();
+                    if (SelectedElement != null)
+                    {
+                        var oldId = SelectedElement.SecondaryColorAssetId;
+                        var newId = value?.Id ?? "";
+                        var command = new ChangeProperty<string>(
+                            SelectedElement, (el, v) => el.SecondaryColorAssetId = v, oldId, newId, "SecondaryColorAssetId");
+                        _history.Execute(command);
+                    }
                 }
             }
         }
-
         private void OnEditorPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
             if (e.PropertyName == nameof(EditorState.CurrentPage))
@@ -145,11 +163,11 @@ namespace tdg_dash_studio.ViewModels
 
         private void OnElementsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
         {
-            if (e.OldItems is not null)
-                foreach (Element element in e.OldItems) element.PropertyChanged -= OnElementPropertyChanged;
+            //if (e.OldItems is not null)
+            //    foreach (Element element in e.OldItems) element.PropertyChanged -= OnElementPropertyChanged;
 
-            if (e.NewItems is not null)
-                foreach (Element element in e.NewItems) element.PropertyChanged += OnElementPropertyChanged;
+            //if (e.NewItems is not null)
+            //    foreach (Element element in e.NewItems) element.PropertyChanged += OnElementPropertyChanged;
 
             if (e.Action == NotifyCollectionChangedAction.Remove && SelectedElement is not null && e.OldItems != null && e.OldItems.Contains(SelectedElement))
                 SelectedElement = null;
@@ -157,7 +175,7 @@ namespace tdg_dash_studio.ViewModels
             _onStateChanged();
         }
 
-        private void OnElementPropertyChanged(object? sender, PropertyChangedEventArgs e) => _onStateChanged();
+        //private void OnElementPropertyChanged(object? sender, PropertyChangedEventArgs e) => _onStateChanged();
 
         public bool TryUpdateElementProperty(string propertyName, string rawValue)
         {
@@ -166,18 +184,115 @@ namespace tdg_dash_studio.ViewModels
 
             switch (propertyName)
             {
-                case nameof(Element.Name): SelectedElement.Name = rawValue; return true;
-                case nameof(Element.X): if (double.TryParse(rawValue, System.Globalization.NumberStyles.Any, culture, out double x)) { SelectedElement.X = x; return true; } _notificationService.ShowError("Координата X должна быть числом"); return false;
-                case nameof(Element.Y): if (double.TryParse(rawValue, System.Globalization.NumberStyles.Any, culture, out double y)) { SelectedElement.Y = y; return true; } _notificationService.ShowError("Координата Y должна быть числом"); return false;
-                case nameof(Element.Width): if (double.TryParse(rawValue, System.Globalization.NumberStyles.Any, culture, out double w) && w > 0) { SelectedElement.Width = w; return true; } _notificationService.ShowError("Ширина должна быть числом > 0"); return false;
-                case nameof(Element.Height): if (double.TryParse(rawValue, System.Globalization.NumberStyles.Any, culture, out double h) && h > 0) { SelectedElement.Height = h; return true; } _notificationService.ShowError("Высота должна быть числом > 0"); return false;
-                case nameof(Element.Rotation): if (double.TryParse(rawValue, System.Globalization.NumberStyles.Any, culture, out double r)) { r = r % 360; if (r < 0) r += 360; SelectedElement.Rotation = r; return true; } _notificationService.ShowError("Угол поворота должен быть числом"); return false;
-                default: return false;
+                case nameof(Element.Name):
+                {
+                    var old = SelectedElement.Name;
+                    var command = new ChangeProperty<string>(
+                        SelectedElement, (el, v) => el.Name = v, old, rawValue, "Name");
+                    _history.Execute(command);
+                    return true;
+                }
+
+                case nameof(Element.X):
+                    if (double.TryParse(rawValue, System.Globalization.NumberStyles.Any, culture, out double x))
+                    {
+                        var old = SelectedElement.X;
+                        var command = new ChangeProperty<double>(
+                            SelectedElement, (el, v) => el.X = v, old, x, "X");
+                        _history.Execute(command);
+                        return true;
+                    }
+                    _notificationService.ShowError("Координата X должна быть числом");
+                    return false;
+
+                case nameof(Element.Y):
+                    if (double.TryParse(rawValue, System.Globalization.NumberStyles.Any, culture, out double y))
+                    {
+                        var old = SelectedElement.Y;
+                        var command = new ChangeProperty<double>(
+                            SelectedElement, (el, v) => el.Y = v, old, y, "Y");
+                        _history.Execute(command);
+                        return true;
+                    }
+                    _notificationService.ShowError("Координата Y должна быть числом");
+                    return false;
+
+                case nameof(Element.Width):
+                    if (double.TryParse(rawValue, System.Globalization.NumberStyles.Any, culture, out double w) && w > 0)
+                    {
+                        var old = SelectedElement.Width;
+                        var command = new ChangeProperty<double>(
+                            SelectedElement, (el, v) => el.Width = v, old, w, "Width");
+                        _history.Execute(command);
+                        return true;
+                    }
+                    _notificationService.ShowError("Ширина должна быть числом > 0");
+                    return false;
+
+                case nameof(Element.Height):
+                    if (double.TryParse(rawValue, System.Globalization.NumberStyles.Any, culture, out double h) && h > 0)
+                    {
+                        var old = SelectedElement.Height;
+                        var command = new ChangeProperty<double>(
+                            SelectedElement, (el, v) => el.Height = v, old, h, "Height");
+                        _history.Execute(command);
+                        return true;
+                    }
+                    _notificationService.ShowError("Высота должна быть числом > 0");
+                    return false;
+
+                case nameof(Element.Rotation):
+                    if (double.TryParse(rawValue, System.Globalization.NumberStyles.Any, culture, out double r))
+                    {
+                        r = r % 360;
+                        if (r < 0) r += 360;
+                        var old = SelectedElement.Rotation;
+                        var command = new ChangeProperty<double>(
+                            SelectedElement, (el, v) => el.Rotation = v, old, r, "Rotation");
+                        _history.Execute(command);
+                        return true;
+                    }
+                    _notificationService.ShowError("Угол поворота должен быть числом");
+                    return false;
+
+                default:
+                    return false;
             }
         }
 
-        public void MoveElementUp() { if (SelectedElement != null) { _editor.MoveElementUp(SelectedElement); _onStateChanged(); } }
-        public void MoveElementDown() { if (SelectedElement != null) { _editor.MoveElementDown(SelectedElement); _onStateChanged(); } }
+        public void MoveElementUp()
+        {
+            if (SelectedElement == null) return;
+            
+            int currentIndex = _editor.Elements.IndexOf(SelectedElement);
+            if (currentIndex <= 0) return; // Уже наверху
+
+            var command = new ReorderElement(
+                _editor, 
+                SelectedElement, 
+                currentIndex, 
+                moveUp: true
+            );
+            
+            _history.Execute(command);
+        }
+
+        public void MoveElementDown()
+        {
+            if (SelectedElement == null) return;
+            
+            int currentIndex = _editor.Elements.IndexOf(SelectedElement);
+            if (currentIndex >= _editor.Elements.Count - 1) return; // Уже внизу
+
+            var command = new ReorderElement(
+                _editor, 
+                SelectedElement, 
+                currentIndex, 
+                moveUp: false
+            );
+            
+            _history.Execute(command);
+        }
 
         public async Task RemoveElementAsync()
         {

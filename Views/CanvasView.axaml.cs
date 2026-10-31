@@ -39,6 +39,7 @@ namespace tdg_dash_studio.Views
         private double _resizeStartWidth;
         private double _resizeStartHeight;
         private bool _isRotating = false;
+        private double _rotateStartAngle;
 
         public CanvasView()
         {
@@ -481,7 +482,27 @@ namespace tdg_dash_studio.Views
         /// </summary>
         private void OnResizeHandleReleased(object? sender, PointerReleasedEventArgs e)
         {
-            if (_resizeHandleIndex < 0) return;
+            if (_resizeHandleIndex < 0 || _viewModel?.SelectedElement == null) return;
+
+            var element = _viewModel.SelectedElement;
+
+            // Вычисляем дельты для фильтрации нулевых изменений
+            double dx = Math.Abs(element.X - _resizeStartX);
+            double dy = Math.Abs(element.Y - _resizeStartY);
+            double dw = Math.Abs(element.Width - _resizeStartWidth);
+            double dh = Math.Abs(element.Height - _resizeStartHeight);
+
+            // Создаём команду только если произошло реальное изменение (>0.5px)
+            if (dx > 0.5 || dy > 0.5 || dw > 0.5 || dh > 0.5)
+            {
+                var command = new Services.Commands.ResizeElement(
+                    element,
+                    _resizeStartX, _resizeStartY, _resizeStartWidth, _resizeStartHeight,
+                    element.X, element.Y, element.Width, element.Height
+                );
+
+                _viewModel.Project.History.Execute(command);
+            }
 
             _resizeHandleIndex = -1;
             e.Pointer.Capture(null);
@@ -507,6 +528,7 @@ namespace tdg_dash_studio.Views
             if (!e.GetCurrentPoint(ElementsCanvas).Properties.IsLeftButtonPressed) return;
 
             _isRotating = true;
+            _rotateStartAngle = _viewModel.SelectedElement.Rotation;
 
             // Захватываем мышь на маркере поворота
             if (sender is Border handle)
@@ -551,7 +573,24 @@ namespace tdg_dash_studio.Views
         /// </summary>
         private void OnRotateHandleReleased(object? sender, PointerReleasedEventArgs e)
         {
-            if (!_isRotating) return;
+            if (!_isRotating || _viewModel?.SelectedElement == null) return;
+
+            var element = _viewModel.SelectedElement;
+            
+            double delta = Math.Abs(element.Rotation - _rotateStartAngle);
+            if (delta > 180) delta = 360 - delta; // Учитываем переход через 0/360
+
+            // Создаём команду только если реальный поворот > 0.5 градуса
+            if (delta > 0.5)
+            {
+                var command = new Services.Commands.RotateElement(
+                    element,
+                    _rotateStartAngle,
+                    element.Rotation
+                );
+
+                _viewModel.Project.History.Execute(command);
+            }
 
             _isRotating = false;
             if (sender is Border handle)
