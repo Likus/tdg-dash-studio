@@ -35,10 +35,8 @@ namespace tdg_dash_studio.ViewModels
 
         private readonly NotificationService _notificationService;
 
-        // Публичные свойства для биндинга IsEnabled кнопок
         public bool CanUndo => Project.History.CanUndo;
         public bool CanRedo => Project.History.CanRedo;
-
 
         public MainViewModel(DialogService dialogService, NotificationService notificationService)
         {
@@ -47,9 +45,6 @@ namespace tdg_dash_studio.ViewModels
             Editor = new EditorState();
             Assets = new AssetLibrary();
             TypeRegistry = new ElementTypeRegistry();
-
-            //var storage = new ProjectStorage();
-            //storage.InitializeWorkDirectory();
 
             Project = new ProjectViewModel(Editor, Assets, dialogService, notificationService, CreateSnapshotInternal);
             EditorVM = new EditorViewModel(Editor, Assets, dialogService, notificationService, Project.MarkAsDirty, Project.History);
@@ -61,10 +56,6 @@ namespace tdg_dash_studio.ViewModels
                     OnPropertyChanged(nameof(WindowTitle));
             };
 
-            // Пробрасываем уведомления EditorVM в MainViewModel.
-            // XAML (панель свойств, список элементов) биндится на MainViewModel,
-            // поэтому без этого UI не узнаёт об изменениях, сделанных внутри EditorVM:
-            // например, после смены страницы или при переключении режима заливки.
             EditorVM.PropertyChanged += (_, e) =>
             {
                 switch (e.PropertyName)
@@ -90,7 +81,6 @@ namespace tdg_dash_studio.ViewModels
                 OnPropertyChanged(nameof(CanRedo));
             };
 
-            // В конструкторе MainViewModel, после создания EditorVM:
             Editor.ElementsCollectionChanged += (s, e) => OnPropertyChanged(nameof(ElementsOnCurrentPage));
 
             Editor.PropertyChanged += (s, e) =>
@@ -112,7 +102,6 @@ namespace tdg_dash_studio.ViewModels
                 TotalPages = AppInfo.TotalPages
             },
             Canvas = new CanvasSettings { Width = 1920, Height = 1080 },
-            Pages = new List<int> { Editor.CurrentPage },
             Assets = new ProjectAssets
             {
                 Images = new ObservableCollection<ImageAsset>(Assets.Images),
@@ -122,22 +111,15 @@ namespace tdg_dash_studio.ViewModels
             Elements = Editor.Elements.ToList()
         };
 
-        // === ДЕЛЕГИРУЮЩИЕ СВОЙСТВА ДЛЯ XAML-БИНДИНГОВ ===
         
-        // Заголовок окна
         public string WindowTitle => Project.WindowTitle;
 
-        // Элементы на текущей странице
         public IEnumerable<Element> ElementsOnCurrentPage => EditorVM.ElementsOnCurrentPage;
 
-        // Коллекции ассетов (для ListBox в AssetLibraryPanel и ComboBox в PropertiesPanel)
         public ReadOnlyObservableCollection<ImageAsset> Images => AssetsVM.Images;
         public ReadOnlyObservableCollection<ColorAsset> Colors => AssetsVM.Colors;
         public ReadOnlyObservableCollection<FontAsset> Fonts => AssetsVM.Fonts;
 
-        // Выделение и состояние редактора.
-        // Единственный источник истины — EditorVM.SelectedElement:
-        // так смена страницы, удаление элемента и клик по холсту не рассинхронизируют панель свойств.
         public Element? SelectedElement
         {
             get => EditorVM.SelectedElement;
@@ -151,14 +133,11 @@ namespace tdg_dash_studio.ViewModels
         public bool IsGradientMode => EditorVM.IsGradientMode;
         public bool HasSelectedAsset => AssetsVM.HasSelectedAsset;
         
-        // Свойства заливки прямоугольника
         public string[] FillModeOptions => EditorVM.FillModeOptions;
         public int SelectedFillModeIndex { get => EditorVM.SelectedFillModeIndex; set => EditorVM.SelectedFillModeIndex = value; }
         public ColorAsset? SelectedFillColor { get => EditorVM.SelectedFillColor; set => EditorVM.SelectedFillColor = value; }
         public ColorAsset? SelectedSecondaryColor { get => EditorVM.SelectedSecondaryColor; set => EditorVM.SelectedSecondaryColor = value; }
         
-        // Выделенные ассеты
-        // В MainViewModel.cs, замени старые свойства на эти:
         private ImageAsset? _selectedImage;
         public ImageAsset? SelectedImage 
         { 

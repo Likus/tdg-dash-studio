@@ -14,15 +14,15 @@ namespace tdg_dash_studio.Models
     /// </summary>
     public enum ElementType
     {
-        Rectangle,  // Прямоугольник
-        Image,      // Чистое изображение
-        Pictogram,  // Изображение с тонировкой
-        Text,       // Текст
-        Arrow,      // Стрелка (динамический)
-        BarT,       // Вертикальный/горизонтальный бар (динамический)
-        BarL,       // Линейный бар (динамический)
-        BarS,       // Секторный бар (динамический)
-        Digit,      // Цифровое значение (динамический)
-        Ticks       // Шкала (динамический)
+        Rectangle,
+        Image,
+        Pictogram,
+        Text,
+        Arrow,
+        BarT,
+        BarL,
+        BarS,
+        Digit,
+        Ticks
     }
 }

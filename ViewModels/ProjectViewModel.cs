@@ -148,9 +148,19 @@ namespace tdg_dash_studio.ViewModels
                 if (document != null)
                 {
                     LoadFromDocument(document, filePath);
-                    _notificationService.ShowSuccess(isChecksumValid 
-                        ? $"Проект открыт: {Path.GetFileName(filePath)}" 
-                        : "⚠️ Проект открыт, но контрольная сумма не совпадает.");
+
+                    if (isChecksumValid)
+                    {
+                        _notificationService.ShowSuccess($"Проект открыт: {Path.GetFileName(filePath)}");
+                    }
+                    else
+                    {
+                        _notificationService.ShowWarning(
+                            "Проект открыт, но контрольная сумма не совпадает: файлы могли быть изменены.");
+                    }
+
+                    foreach (var warning in storage.LoadWarnings)
+                        _notificationService.ShowWarning(warning);
                 }
                 else
                 {
@@ -207,24 +217,43 @@ namespace tdg_dash_studio.ViewModels
 
         /// <summary>
         /// Пытается загрузить последний проект из _work/ при запуске.
+        /// Повреждённый project.json не должен ронять приложение: файл убирается в .corrupt,
+        /// после чего создаётся пустой проект.
         /// </summary>
         public void TryLoadLastProject()
         {
             var storage = new ProjectStorage();
-            storage.InitializeWorkDirectory();
-            var document = storage.LoadProjectJson();
 
-            if (document != null)
+            try
             {
-                bool hasElements = document.Elements != null && document.Elements.Any();
-                bool hasAssets = document.Assets != null && (document.Assets.Images.Any() || document.Assets.Colors.Any() || document.Assets.Fonts.Any());
+                storage.InitializeWorkDirectory();
+                var document = storage.LoadProjectJson();
 
-                if (hasElements || hasAssets)
+                if (document != null)
                 {
-                    LoadFromDocument(document, null);
-                    _notificationService.ShowInfo("Загружен последний сеанс работы");
-                    return;
+                    bool hasElements = document.Elements != null && document.Elements.Any();
+                    bool hasAssets = document.Assets != null && (document.Assets.Images.Any() || document.Assets.Colors.Any() || document.Assets.Fonts.Any());
+
+                    if (hasElements || hasAssets)
+                    {
+                        LoadFromDocument(document, null);
+                        _notificationService.ShowInfo("Загружен последний сеанс работы");
+
+                        foreach (var warning in storage.LoadWarnings)
+                            _notificationService.ShowWarning(warning);
+
+                        return;
+                    }
                 }
+            }
+            catch (Exception ex)
+            {
+                var quarantinePath = storage.QuarantineProjectJson();
+                var suffix = quarantinePath != null
+                    ? $" Файл сохранён как \"{Path.GetFileName(quarantinePath)}\"."
+                    : "";
+
+                _notificationService.ShowError($"Не удалось восстановить последний сеанс: {ex.Message}{suffix}");
             }
 
             _editor.Clear();

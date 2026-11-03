@@ -28,7 +28,6 @@ namespace tdg_dash_studio.Views.Components
         {
             InitializeComponent();
 
-            // Подписываем все TextBox на обработку клавиш и потерю фокуса
             foreach (var textBox in new[] { NameBox, XBox, YBox, WidthBox, HeightBox, RotationBox })
             {
                 if (textBox != null)
@@ -43,13 +42,11 @@ namespace tdg_dash_studio.Views.Components
         {
             base.OnDataContextChanged(e);
     
-            // Отписываемся от старого ViewModel
             if (_vm != null)
                 _vm.PropertyChanged -= OnViewModelPropertyChanged;
             
             _vm = DataContext as MainViewModel;
             
-            // Подписываемся на новый ViewModel
             if (_vm != null)
             {
                 _vm.PropertyChanged += OnViewModelPropertyChanged;
@@ -64,14 +61,12 @@ namespace tdg_dash_studio.Views.Components
         {
             if (e.PropertyName == nameof(MainViewModel.SelectedElement))
             {
-                // Отписываемся от старого элемента
                 if (_trackedElement != null)
                 {
                     _trackedElement.PropertyChanged -= OnTrackedElementPropertyChanged;
                     _trackedElement = null;
                 }
 
-                // Подписываемся на новый элемент
                 if (_vm?.SelectedElement != null)
                 {
                     _trackedElement = _vm.SelectedElement;
@@ -128,13 +123,11 @@ namespace tdg_dash_studio.Views.Components
         {
             if (_vm?.SelectedElement == null)
             {
-                // Скрываем поля, показываем заглушку
                 FieldsPanel.IsVisible = false;
                 NoSelectionMessage.IsVisible = true;
                 return;
             }
 
-            // Показываем поля, скрываем заглушку
             FieldsPanel.IsVisible = true;
             NoSelectionMessage.IsVisible = false;
 
@@ -155,13 +148,13 @@ namespace tdg_dash_studio.Views.Components
             {
                 CommitValue(tb);
                 Focus();
-                e.Handled = true; // Предотвращаем дальнейшую обработку
+                e.Handled = true;
             }
             else if (e.Key == Key.Escape)
             {
                 RevertValue(tb);
                 Focus();
-                e.Handled = true; // КРИТИЧНО: предотвращаем всплытие до MainWindow, чтобы не снялось выделение!
+                e.Handled = true;
             }
         }
 
@@ -188,8 +181,6 @@ namespace tdg_dash_studio.Views.Components
                 _ => throw new InvalidOperationException()
             };
 
-            // Пытаемся обновить. Если успех - отлично. Если нет - ViewModel уже показал ошибку,
-            // а мы откатываем текст в поле к актуальному значению из модели.
             if (!_vm.EditorVM.TryUpdateElementProperty(propName, tb.Text ?? ""))
             {
                 RevertValue(tb);
@@ -198,8 +189,6 @@ namespace tdg_dash_studio.Views.Components
 
         private void RevertValue(TextBox tb)
         {
-            // Снимаем фокус, чтобы триггернуть обновление текста из модели, 
-            // или просто вызываем UpdateTextBoxesFromModel()
             UpdateTextBoxesFromModel();
         }
     }

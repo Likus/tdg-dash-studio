@@ -40,30 +40,26 @@ namespace tdg_dash_studio.Views.Components
         /// </summary>
         public void UpdatePosition(double width, double height, double rotation)
         {
-            // Задаём размер самому UserControl
             this.Width = width;
             this.Height = height;
 
-            // Поворачиваем весь UserControl вместе с маркерами
             this.RenderTransform = new RotateTransform(rotation);
             this.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
 
-            // Размер внутренней рамки
             FrameBorder.Width = width;
             FrameBorder.Height = height;
 
-            // Позиции маркеров относительно (0,0) внутри этого UserControl
             double hw = 10, hh = 10;
             var positions = new[]
             {
-                new Point(-hw/2, -hh/2),                      // 0: верхний левый
-                new Point(width/2 - hw/2, -hh/2),             // 1: верхний центр
-                new Point(width - hw/2, -hh/2),               // 2: верхний правый
-                new Point(width - hw/2, height/2 - hh/2),     // 3: правый центр
-                new Point(width - hw/2, height - hh/2),       // 4: нижний правый
-                new Point(width/2 - hw/2, height - hh/2),     // 5: нижний центр
-                new Point(-hw/2, height - hh/2),              // 6: нижний левый
-                new Point(-hw/2, height/2 - hh/2)             // 7: левый центр
+                new Point(-hw/2, -hh/2),
+                new Point(width/2 - hw/2, -hh/2),
+                new Point(width - hw/2, -hh/2),
+                new Point(width - hw/2, height/2 - hh/2),
+                new Point(width - hw/2, height - hh/2),
+                new Point(width/2 - hw/2, height - hh/2),
+                new Point(-hw/2, height - hh/2),
+                new Point(-hw/2, height/2 - hh/2)
             };
 
             for (int i = 0; i < 8; i++)
@@ -72,14 +68,12 @@ namespace tdg_dash_studio.Views.Components
                 Canvas.SetTop(Handles[i], positions[i].Y);
             }
 
-            // Маркер поворота (сверху по центру, чуть выше рамки)
             Canvas.SetLeft(RotateHandle, width / 2 - 6);
             Canvas.SetTop(RotateHandle, -25);
         }
 
         private void CreateHandles()
         {
-            // 8 маркеров для изменения размера
             for (int i = 0; i < 8; i++)
             {
                 var handle = new Border
@@ -91,13 +85,12 @@ namespace tdg_dash_studio.Views.Components
                     BorderThickness = new Thickness(1),
                     Cursor = new Cursor(GetCursorForHandle(i)),
                     Tag = i,
-                    IsHitTestVisible = true // Маркеры должны реагировать на мышь!
+                    IsHitTestVisible = true
                 };
                 Handles.Add(handle);
                 RootCanvas.Children.Add(handle);
             }
 
-            // Маркер для поворота
             RotateHandle = new Border
             {
                 Width = 12,

@@ -87,7 +87,6 @@ namespace tdg_dash_studio.Models
 
         private void OnElementsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
         {
-            // Уведомляем подписчиков (MainViewModel), что коллекция изменилась
             ElementsCollectionChanged?.Invoke(this, e);
         }
 

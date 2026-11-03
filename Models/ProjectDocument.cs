@@ -28,12 +28,6 @@ namespace tdg_dash_studio.Models
         public CanvasSettings? Canvas { get; set; }
 
         /// <summary>
-        /// Список номеров страниц, которые содержат хотя бы один элемент.
-        /// Используется для быстрой навигации и оптимизации.
-        /// </summary>
-        public List<int>? Pages { get; set; }
-
-        /// <summary>
         /// Библиотека ресурсов проекта (изображения, цвета, шрифты).
         /// </summary>
         public ProjectAssets? Assets { get; set; }

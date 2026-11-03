@@ -55,7 +55,7 @@ namespace tdg_dash_studio.Views
                 {
                     if (e.PropertyName == nameof(MainViewModel.SelectedElement))
                     {
-                        UpdateSelectionFrame(); // Или перерисовка рамки
+                        UpdateSelectionFrame();
                     }
                 };
             }
@@ -69,7 +69,6 @@ namespace tdg_dash_studio.Views
         {
             if (_viewModel == null) return;
             
-            // Если клик по самому Canvas (а не по дочернему элементу)
             if (e.Source == ElementsCanvas)
             {
                 _viewModel.SelectedElement = null;
@@ -81,7 +80,6 @@ namespace tdg_dash_studio.Views
         {
             base.OnDataContextChanged(e);
             
-            // Отписываемся от старого ViewModel
             if (_viewModel != null)
             {
                 _viewModel.Editor.ElementsCollectionChanged -= OnElementsCollectionChanged;
@@ -89,7 +87,6 @@ namespace tdg_dash_studio.Views
                 _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             }
 
-            // Подписываемся на новый ViewModel
             _viewModel = DataContext as MainViewModel;
             if (_viewModel != null)
             {
@@ -97,7 +94,6 @@ namespace tdg_dash_studio.Views
                 _viewModel.Editor.PropertyChanged += OnEditorPropertyChanged;
                 _viewModel.PropertyChanged += OnViewModelPropertyChanged;
 
-                // Перерисовываем элементы при первой привязке
                 RedrawElements();
             }
         }
@@ -133,13 +129,11 @@ namespace tdg_dash_studio.Views
             foreach (var element in _elementVisuals.Keys)
             element.PropertyChanged -= OnElementPropertyChanged;
 
-            // Очищаем холст
             ElementsCanvas.Children.Clear();
             _elementVisuals.Clear();
 
             var currentPage = _viewModel.Editor.CurrentPage;
 
-            // Создаём визуальные представления для элементов текущей страницы
             foreach (var element in _viewModel.Editor.Elements)
             {
                 if (element.Page != currentPage) continue;
@@ -150,7 +144,6 @@ namespace tdg_dash_studio.Views
                 element.PropertyChanged += OnElementPropertyChanged;
             }
 
-            // Перемещаем рамку выделения в конец, чтобы она была поверх элементов
             ElementsCanvas.Children.Remove(SelectionFrameControl);
             ElementsCanvas.Children.Add(SelectionFrameControl);
 
@@ -171,14 +164,12 @@ namespace tdg_dash_studio.Views
             Canvas.SetLeft(visual, element.X);
             Canvas.SetTop(visual, element.Y);
 
-            // Применяем поворот вокруг центра элемента
             visual.RenderTransform = new RotateTransform(element.Rotation);
             visual.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
 
             if (visual.Child is TextBlock text)
                 text.Text = element.Name;
 
-            // === Обновление фона при изменении свойств заливки ===
             if (e.PropertyName == nameof(Element.ColorAssetId) ||
                 e.PropertyName == nameof(Element.SecondaryColorAssetId) ||
                 e.PropertyName == nameof(Element.FillMode) ||
@@ -189,9 +180,7 @@ namespace tdg_dash_studio.Views
                     visual.Background = CreateRectangleBackground(element);
                 }
             }
-            // ============================================================
 
-            // Рамка выделения живёт отдельно и должна следовать за элементом.
             if (_viewModel?.SelectedElement == element)
                 UpdateSelectionFrame();
         }
@@ -205,19 +194,16 @@ namespace tdg_dash_studio.Views
             {
                 Width = element.Width,
                 Height = element.Height,
-                // Тонкая рамка по умолчанию, чтобы элемент был виден даже без заливки
                 BorderBrush = new SolidColorBrush(Color.Parse("#2E5C8A")),
                 BorderThickness = new Thickness(1),
             };
 
-            // Применяем фон в зависимости от типа элемента
             if (element.Type == ElementType.Rectangle)
             {
                 border.Background = CreateRectangleBackground(element);
             }
             else
             {
-                // Временная заглушка для других типов (Text, Image и т.д.)
                 border.Background = new SolidColorBrush(Color.Parse("#4A90E2"));
                 border.Child = new TextBlock
                 {
@@ -229,17 +215,12 @@ namespace tdg_dash_studio.Views
                 };
             }
 
-            // Позиционирование на Canvas
             Canvas.SetLeft(border, element.X);
             Canvas.SetTop(border, element.Y);
 
-            // Поворот должен применяться сразу при создании визуала,
-            // иначе после RedrawElements() (reorder, добавление, смена страницы)
-            // элемент визуально теряет поворот до следующей правки свойств.
             border.RenderTransform = new RotateTransform(element.Rotation);
             border.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
 
-            // Обработчики drag для перемещения
             border.PointerPressed += (sender, e) => OnElementPointerPressed(element, border, e);
             border.PointerMoved += (sender, e) => OnElementDragMoved(e);
             border.PointerReleased += (sender, e) => OnElementDragEnded(e);
@@ -257,16 +238,14 @@ namespace tdg_dash_studio.Views
 
             _viewModel.SelectedElement = element;
 
-            // Начинаем drag
             _draggedElement = element;
             _dragStartMouse = e.GetPosition(ElementsCanvas);
             _dragStartX = element.X;
             _dragStartY = element.Y;
 
-            // Захватываем мышь
             e.Pointer.Capture(border);
 
-            e.Handled = true; // Предотвращаем всплытие события
+            e.Handled = true;
         }
 
         /// <summary>
@@ -282,20 +261,16 @@ namespace tdg_dash_studio.Views
 
             var selected = _viewModel.SelectedElement;
 
-            // Проверяем, что выделенный элемент на текущей странице
             if (selected.Page != _viewModel.Editor.CurrentPage)
             {
                 SelectionFrameControl.IsVisible = false;
                 return;
             }
 
-            // Позиционируем сам UserControl на главном Canvas
             SelectionFrameControl.IsVisible = true;
             Canvas.SetLeft(SelectionFrameControl, selected.X);
             Canvas.SetTop(SelectionFrameControl, selected.Y);
             
-            // Передаём размеры и поворот внутрь UserControl
-            // Если в твоей модели Element есть свойство Rotation, передай selected.Rotation вместо 0
             SelectionFrameControl.UpdatePosition(selected.Width, selected.Height, selected.Rotation);
         }
 
@@ -321,18 +296,16 @@ namespace tdg_dash_studio.Views
         {
             if (_draggedElement == null || _viewModel == null) return;
 
-            // Вычисляем смещение с учётом погрешности float/double
             double dx = Math.Abs(_draggedElement.X - _dragStartX);
             double dy = Math.Abs(_draggedElement.Y - _dragStartY);
     
-            // Создаём команду только если элемент реально сдвинулся (порог 0.5 пикселя)
             if (dx > 0.5 || dy > 0.5)
             {
                 var command = new Services.Commands.MoveElement(
                     _draggedElement,
                     _dragStartX,
                     _dragStartY,
-                    _draggedElement.X, // Текущие координаты = конечные
+                    _draggedElement.X,
                     _draggedElement.Y
                 );
                 
@@ -365,7 +338,6 @@ namespace tdg_dash_studio.Views
             if (_viewModel?.SelectedElement == null) return;
             if (!e.GetCurrentPoint(ElementsCanvas).Properties.IsLeftButtonPressed) return;
 
-            // Получаем индекс маркера из Tag
             if (handle.Tag is not int handleIndex) return;
 
             _resizeHandleIndex = handleIndex;
@@ -377,10 +349,8 @@ namespace tdg_dash_studio.Views
             _resizeStartWidth = element.Width;
             _resizeStartHeight = element.Height;
 
-            // Захватываем мышь на самом маркере
             e.Pointer.Capture(handle);
             
-            //System.Diagnostics.Debug.WriteLine($"Resize started: handle={handleIndex}, mouse=({_resizeStartMouse.X}, {_resizeStartMouse.Y})");
             
             e.Handled = true;
         }
@@ -400,88 +370,64 @@ namespace tdg_dash_studio.Views
 
             var element = _viewModel.SelectedElement;
 
-            // Проецируем delta на локальную систему координат элемента (повёрнутую на -Rotation)
-            double rotationRadians = -element.Rotation * Math.PI / 180.0;
-            double cos = Math.Cos(rotationRadians);
-            double sin = Math.Sin(rotationRadians);
-            
-            double localDeltaX = deltaX * cos - deltaY * sin;
-            double localDeltaY = deltaX * sin + deltaY * cos;
+            double theta = element.Rotation * Math.PI / 180.0;
+            double cos = Math.Cos(theta);
+            double sin = Math.Sin(theta);
 
-            double newX = _resizeStartX;
-            double newY = _resizeStartY;
-            double newWidth = _resizeStartWidth;
-            double newHeight = _resizeStartHeight;
-            
-            // Применяем изменения в зависимости от индекса маркера
-            switch (_resizeHandleIndex)
-            {
-                case 0: // Верхний левый
-                    newX = _resizeStartX + localDeltaX;
-                    newY = _resizeStartY + localDeltaY;
-                    newWidth = _resizeStartWidth - localDeltaX;
-                    newHeight = _resizeStartHeight - localDeltaY;
-                    break;
-                case 1: // Верхний центр
-                    newY = _resizeStartY + localDeltaY;
-                    newHeight = _resizeStartHeight - localDeltaY;
-                    break;
-                case 2: // Верхний правый
-                    newY = _resizeStartY + localDeltaY;
-                    newWidth = _resizeStartWidth + localDeltaX;
-                    newHeight = _resizeStartHeight - localDeltaY;
-                    break;
-                case 3: // Правый центр
-                    newWidth = _resizeStartWidth +localDeltaX;
-                    break;
-                case 4: // Нижний правый
-                    newWidth = _resizeStartWidth + localDeltaX;
-                    newHeight = _resizeStartHeight + localDeltaY;
-                    break;
-                case 5: // Нижний центр
-                    newHeight = _resizeStartHeight + localDeltaY;
-                    break;
-                case 6: // Нижний левый
-                    newX = _resizeStartX + localDeltaX;
-                    newWidth = _resizeStartWidth - localDeltaX;
-                    newHeight = _resizeStartHeight + localDeltaY;
-                    break;
-                case 7: // Левый центр
-                    newX = _resizeStartX + localDeltaX;
-                    newWidth = _resizeStartWidth - localDeltaX;
-                    break;
-            }
+            double localDeltaX = deltaX * cos + deltaY * sin;
+            double localDeltaY = -deltaX * sin + deltaY * cos;
 
-            // Применяем минимальные ограничения ДО присваивания
+            var (sx, sy) = GetResizeDirection(_resizeHandleIndex);
+
             const double minSize = 10.0;
+            double newWidth = Math.Max(minSize, _resizeStartWidth + sx * localDeltaX);
+            double newHeight = Math.Max(minSize, _resizeStartHeight + sy * localDeltaY);
 
-            if (newWidth < minSize)
-            {
-                newWidth = minSize;
-                // Если маркер слева, корректируем X, чтобы ширина не "перепрыгнула"
-                if (_resizeHandleIndex is 0 or 6 or 7)
-                {
-                    newX = _resizeStartX + _resizeStartWidth - minSize;
-                }
-            }
-            
-            if (newHeight < minSize)
-            {
-                newHeight = minSize;
-                // Если маркер сверху, корректируем Y, чтобы высота не "перепрыгнула"
-                if (_resizeHandleIndex is 0 or 1 or 2)
-                {
-                    newY = _resizeStartY + _resizeStartHeight - minSize;
-                }
-            }
+            double startCenterX = _resizeStartX + _resizeStartWidth / 2.0;
+            double startCenterY = _resizeStartY + _resizeStartHeight / 2.0;
 
-            element.X = newX;
-            element.Y = newY;
+            double anchorLocalX = sx > 0 ? 0 : (sx < 0 ? _resizeStartWidth : _resizeStartWidth / 2.0);
+            double anchorLocalY = sy > 0 ? 0 : (sy < 0 ? _resizeStartHeight : _resizeStartHeight / 2.0);
+
+            double anchorOffsetX = anchorLocalX - _resizeStartWidth / 2.0;
+            double anchorOffsetY = anchorLocalY - _resizeStartHeight / 2.0;
+
+            double anchorWorldX = startCenterX + anchorOffsetX * cos - anchorOffsetY * sin;
+            double anchorWorldY = startCenterY + anchorOffsetX * sin + anchorOffsetY * cos;
+
+            double newAnchorLocalX = sx > 0 ? 0 : (sx < 0 ? newWidth : newWidth / 2.0);
+            double newAnchorLocalY = sy > 0 ? 0 : (sy < 0 ? newHeight : newHeight / 2.0);
+
+            double newAnchorOffsetX = newAnchorLocalX - newWidth / 2.0;
+            double newAnchorOffsetY = newAnchorLocalY - newHeight / 2.0;
+
+            double newCenterX = anchorWorldX - (newAnchorOffsetX * cos - newAnchorOffsetY * sin);
+            double newCenterY = anchorWorldY - (newAnchorOffsetX * sin + newAnchorOffsetY * cos);
+
             element.Width = newWidth;
             element.Height = newHeight;
+            element.X = newCenterX - newWidth / 2.0;
+            element.Y = newCenterY - newHeight / 2.0;
 
-            //System.Diagnostics.Debug.WriteLine($"Resize moved: handle={_resizeHandleIndex}, size=({element.Width}, {element.Height})");
         }
+
+        /// <summary>
+        /// Направление изменения размера для маркера.
+        /// Sx: -1 — левая сторона, 0 — ширина не меняется, 1 — правая.
+        /// Sy: -1 — верхняя сторона, 0 — высота не меняется, 1 — нижняя.
+        /// </summary>
+        private static (int Sx, int Sy) GetResizeDirection(int handleIndex) => handleIndex switch
+        {
+            0 => (-1, -1),
+            1 => (0, -1),
+            2 => (1, -1),
+            3 => (1, 0),
+            4 => (1, 1),
+            5 => (0, 1),
+            6 => (-1, 1),
+            7 => (-1, 0),
+            _ => (0, 0)
+        };
 
         /// <summary>
         /// Завершение изменения размера через маркер.
@@ -492,13 +438,11 @@ namespace tdg_dash_studio.Views
 
             var element = _viewModel.SelectedElement;
 
-            // Вычисляем дельты для фильтрации нулевых изменений
             double dx = Math.Abs(element.X - _resizeStartX);
             double dy = Math.Abs(element.Y - _resizeStartY);
             double dw = Math.Abs(element.Width - _resizeStartWidth);
             double dh = Math.Abs(element.Height - _resizeStartHeight);
 
-            // Создаём команду только если произошло реальное изменение (>0.5px)
             if (dx > 0.5 || dy > 0.5 || dw > 0.5 || dh > 0.5)
             {
                 var command = new Services.Commands.ResizeElement(
@@ -536,7 +480,6 @@ namespace tdg_dash_studio.Views
             _isRotating = true;
             _rotateStartAngle = _viewModel.SelectedElement.Rotation;
 
-            // Захватываем мышь на маркере поворота
             if (sender is Border handle)
             {
                 e.Pointer.Capture(handle);
@@ -555,22 +498,16 @@ namespace tdg_dash_studio.Views
 
             var element = _viewModel.SelectedElement;
             
-            // Центр элемента (точка вращения)
             double centerX = element.X + element.Width / 2.0;
             double centerY = element.Y + element.Height / 2.0;
 
-            // Текущая позиция мыши
             var currentMouse = e.GetPosition(ElementsCanvas);
             double dx = currentMouse.X - centerX;
             double dy = currentMouse.Y - centerY;
 
-            // Вычисляем угол в радианах и переводим в градусы.
-            // Math.Atan2 возвращает угол от положительной оси X. 
-            // Добавляем 90 градусов, чтобы 0° соответствовал направлению "Вверх" (12 часов).
             double angleRadians = Math.Atan2(dy, dx);
             double angleDegrees = angleRadians * (180.0 / Math.PI) + 90.0;
 
-            // Округляем до 1 знака для плавности и чистоты данных
             element.Rotation = Math.Round(angleDegrees, 1);
         }
 
@@ -584,9 +521,8 @@ namespace tdg_dash_studio.Views
             var element = _viewModel.SelectedElement;
             
             double delta = Math.Abs(element.Rotation - _rotateStartAngle);
-            if (delta > 180) delta = 360 - delta; // Учитываем переход через 0/360
+            if (delta > 180) delta = 360 - delta;
 
-            // Создаём команду только если реальный поворот > 0.5 градуса
             if (delta > 0.5)
             {
                 var command = new Services.Commands.RotateElement(
@@ -612,17 +548,14 @@ namespace tdg_dash_studio.Views
         {
             var primaryBrush = GetBrushFromAssetId(element.ColorAssetId);
             
-            // Если режим сплошной заливки или нет вторичного цвета, возвращаем основной
             if (element.FillMode == RectangleFillMode.Solid)
                 return primaryBrush;
 
             var secondaryBrush = GetBrushFromAssetId(element.SecondaryColorAssetId);
             
-            // Если вторичный цвет не найден, деградируем до сплошного цвета
             if (secondaryBrush is not SolidColorBrush secondarySolid)
                 return primaryBrush;
 
-            // Создаём градиент
             var gradient = new LinearGradientBrush();
             
             var color1 = ((SolidColorBrush)primaryBrush).Color;

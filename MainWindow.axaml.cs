@@ -14,11 +14,9 @@ namespace tdg_dash_studio
         {
             InitializeComponent();
 
-            // Создаём сервисы
             var notificationService = new Services.NotificationService();
             var dialogService = new Services.DialogService(this);
 
-            // Подключаем ViewModel к окну
             DataContext = new ViewModels.MainViewModel(dialogService, notificationService);
         }
 
@@ -32,7 +30,6 @@ namespace tdg_dash_studio
 
             var vm = (ViewModels.MainViewModel)DataContext!;
             
-            // Пытаемся восстановить последний сеанс
             vm.Project.TryLoadLastProject();
         }
 
@@ -46,7 +43,6 @@ namespace tdg_dash_studio
             var vm = DataContext as ViewModels.MainViewModel;
             if (vm == null) return;
 
-            // Escape: снять выделение
             if (e.Key == Key.Escape && vm.SelectedElement != null)
             {
                 vm.SelectedElement = null;
@@ -54,15 +50,13 @@ namespace tdg_dash_studio
                 return;
             }
 
-            // Delete: удалить выделенный элемент через историю
             if (e.Key == Key.Delete && vm.SelectedElement != null)
             {
-                _ = vm.EditorVM.RemoveElementAsync(); // Используем существующий метод с диалогом подтверждения
+                _ = vm.EditorVM.RemoveElementAsync();
                 e.Handled = true;
                 return;
             }
 
-            // Ctrl+Z: отмена
             if (e.Key == Key.Z && e.KeyModifiers == KeyModifiers.Control)
             {
                 vm.Project.History.Undo();
@@ -70,7 +64,6 @@ namespace tdg_dash_studio
                 return;
             }
 
-            // Ctrl+Shift+Z или Ctrl+Y: повтор
             if ((e.Key == Key.Z && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift)) ||
                 (e.Key == Key.Y && e.KeyModifiers == KeyModifiers.Control))
             {
@@ -84,22 +77,20 @@ namespace tdg_dash_studio
         {
             base.OnClosing(e);
 
-            // Если закрытие уже подтверждено, просто закрываемся
             if (_isClosingConfirmed) return;
 
             var vm = DataContext as ViewModels.MainViewModel;
             
-            // Если есть несохранённые изменения, останавливаем закрытие и спрашиваем пользователя
             if (vm != null && vm.Project.IsDirty)
             {
-                e.Cancel = true; // Останавливаем закрытие окна
+                e.Cancel = true;
                 
                 bool canClose = await vm.Project.SaveBeforeCloseAsync();
                 
                 if (canClose)
                 {
                     _isClosingConfirmed = true;
-                    this.Close(); // Вызываем закрытие снова, но теперь оно пройдёт без проверок
+                    this.Close();
                 }
             }
         }

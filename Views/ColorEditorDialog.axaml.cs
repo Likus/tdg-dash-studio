@@ -37,14 +37,12 @@ namespace tdg_dash_studio.Views
         {
             InitializeComponent();
             
-            // При изменении HEX обновляем превью и очищаем ошибки
             HexTextBox.TextChanged += (_, _) => 
             {
                 ClearError();
                 UpdatePreview();
             };
             
-            // Очистка ошибки при изменении имени
             NameTextBox.TextChanged += (_, _) => ClearError();
         }
 
@@ -72,7 +70,6 @@ namespace tdg_dash_studio.Views
             }
             catch 
             {
-                // Игнорируем ошибки парсинга при инициализации, превью будет прозрачным
             }
 
             UpdatePreview();
@@ -102,10 +99,10 @@ namespace tdg_dash_studio.Views
             
             return hex.Length switch
             {
-                8 => Color.Parse("#" + hex),                              // AARRGGBB
-                6 => Color.Parse("#FF" + hex),                            // RRGGBB → добавляем FF
-                4 => Color.Parse("#" + hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2] + hex[3] + hex[3]), // ARGB → AARRGGBB
-                3 => Color.Parse("#FF" + hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2]), // RGB → FFRRGGBB
+                8 => Color.Parse("#" + hex),
+                6 => Color.Parse("#FF" + hex),
+                4 => Color.Parse("#" + hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2] + hex[3] + hex[3]),
+                3 => Color.Parse("#FF" + hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2]),
                 _ => throw new FormatException("Неверный формат HEX")
             };
         }
@@ -131,7 +128,6 @@ namespace tdg_dash_studio.Views
             
             try
             {
-                // Валидируем и нормализуем HEX к формату #AARRGGBB
                 var color = ParseColor(hex);
                 ResultHex = $"#{color.A:X2}{color.R:X2}{color.G:X2}{color.B:X2}";
                 ResultName = name;
@@ -152,7 +148,6 @@ namespace tdg_dash_studio.Views
 
         private void ShowError(string message)
         {
-            // Чистый способ показать ошибку: используем TextBlock в XAML
             var errorTextBlock = this.FindControl<TextBlock>("ErrorTextBlock");
             if (errorTextBlock != null)
             {
@@ -182,7 +177,6 @@ namespace tdg_dash_studio.Views
             BlueValue.Text = b.ToString();
             AlphaValue.Text = a.ToString();
             
-            // Обновляем HEX (это автоматически вызовет TextChanged и обновит превью)
             HexTextBox.Text = $"#{a:X2}{r:X2}{g:X2}{b:X2}";
         }
     }

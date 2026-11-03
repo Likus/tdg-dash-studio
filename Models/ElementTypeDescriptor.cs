@@ -19,7 +19,6 @@ namespace tdg_dash_studio.Models
         public double DefaultWidth { get; init; } = 100;
         public double DefaultHeight { get; init; } = 100;
         
-        // Флаги требований к ассетам
         public bool RequiresImage { get; init; }
         public bool RequiresColor { get; init; }
         public bool RequiresFont { get; init; }

@@ -19,9 +19,9 @@ namespace tdg_dash_studio.Models
     /// </summary>
     public enum RectangleFillMode
     {
-        Solid,              // Сплошной цвет
-        VerticalGradient,   // Вертикальный градиент
-        HorizontalGradient  // Горизонтальный градиент
+        Solid,
+        VerticalGradient,
+        HorizontalGradient
     }
 
     /// <summary>
@@ -38,7 +38,6 @@ namespace tdg_dash_studio.Models
         private bool _visible = true;
         private ElementType _type = ElementType.Rectangle;
         
-        // Поля для заливки (добавлены)
         private RectangleFillMode _fillMode = RectangleFillMode.Solid;
         private string _colorAssetId = "";
         private string _secondaryColorAssetId = "";

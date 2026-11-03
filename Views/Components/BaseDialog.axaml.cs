@@ -20,7 +20,6 @@ namespace tdg_dash_studio.Views.Components
     {
         protected BaseDialog()
         {
-            // Применяем общую тему
             Background = Avalonia.Media.Brush.Parse("#2D2D30");
             CanResize = false;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;

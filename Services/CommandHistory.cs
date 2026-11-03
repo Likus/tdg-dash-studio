@@ -45,10 +45,10 @@ namespace tdg_dash_studio.Services
         {
             command.Execute();
             _undoStack.Push(command);
-            _redoStack.Clear(); // Новая операция делает redo невозможным
+            _redoStack.Clear();
 
             if (_undoStack.Count > MaxHistorySize)
-                _undoStack.Pop(); // Ограничиваем потребление памяти
+                _undoStack.Pop();
 
             OnHistoryChanged();
         }

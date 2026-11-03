@@ -21,8 +21,8 @@ namespace tdg_dash_studio.Services.Commands
     /// </summary>
     public class ChangeProperty<T> : IEditorCommand
     {
-        private readonly Element _targetElement; // Прямая ссылка, не зависит от SelectedElement
-        private readonly Action<Element, T> _setter; // Делегат принимает элемент как параметр
+        private readonly Element _targetElement;
+        private readonly Action<Element, T> _setter;
         private readonly T _oldValue;
         private readonly T _newValue;
         private readonly string _propertyName;

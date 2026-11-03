@@ -7,19 +7,16 @@
     
     <ScrollViewer Padding="8">
         <Grid>
-            <!-- Заглушка: элемент не выбран -->
             <TextBlock x:Name="NoSelectionMessage"
                     Text="Элемент не выбран"
                     Foreground="#888888"
                     VerticalAlignment="Center"
                     HorizontalAlignment="Center"/>
             
-            <!-- Поля свойств (видимы только при выделении) -->
             <StackPanel x:Name="FieldsPanel" Spacing="12">
                 
                 <TextBlock Text="Свойства элемента" FontWeight="Bold" Foreground="White" FontSize="14"/>
                 
-                <!-- Имя -->
                 <StackPanel Spacing="4">
                     <TextBlock Text="Имя" Foreground="#AAAAAA" FontSize="12"/>
                     <TextBox x:Name="NameBox" 
@@ -28,7 +25,6 @@
                             BorderBrush="#3F3F46"/>
                 </StackPanel>
 
-                <!-- Координаты (в одной строке) -->
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                     <StackPanel Grid.Column="0" Spacing="4">
                         <TextBlock Text="X" Foreground="#AAAAAA" FontSize="12"/>
@@ -48,7 +44,6 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- Размеры (в одной строке) -->
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                     <StackPanel Grid.Column="0" Spacing="4">
                         <TextBlock Text="Ширина" Foreground="#AAAAAA" FontSize="12"/>
@@ -68,7 +63,6 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- Поворот -->
                 <StackPanel Spacing="4">
                     <TextBlock Text="Поворот (°)" Foreground="#AAAAAA" FontSize="12"/>
                     <TextBox x:Name="RotationBox" 
@@ -78,13 +72,9 @@
                             TextAlignment="Right"/>
                 </StackPanel>
 
-                <!-- === ДИНАМИЧЕСКИЕ СВОЙСТВА В ЗАВИСИМОСТИ ОТ ТИПА === -->
-
-                <!-- === СВОЙСТВА ПРЯМОУГОЛЬНИКА === -->
                 <StackPanel Spacing="12" IsVisible="{Binding IsRectangleSelected}" Margin="0,16,0,0">
                     <TextBlock Text="Заливка" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
                     
-                    <!-- Режим заливки -->
                     <StackPanel Spacing="4">
                         <TextBlock Text="Режим" Foreground="#AAAAAA" FontSize="11"/>
                         <ComboBox ItemsSource="{Binding FillModeOptions}" 
@@ -94,7 +84,6 @@
                                 BorderBrush="#3F3F46"/>
                     </StackPanel>
                     
-                    <!-- Основной цвет -->
                     <StackPanel Spacing="4">
                         <TextBlock Text="Основной цвет" Foreground="#AAAAAA" FontSize="11"/>
                         <ComboBox ItemsSource="{Binding Colors}" 
@@ -117,7 +106,6 @@
                         </ComboBox>
                     </StackPanel>
                     
-                    <!-- Вторичный цвет (для градиента) -->
                     <StackPanel Spacing="4" IsVisible="{Binding IsGradientMode}">
                         <TextBlock Text="Вторичный цвет" Foreground="#AAAAAA" FontSize="11"/>
                         <ComboBox ItemsSource="{Binding Colors}" 
@@ -141,11 +129,9 @@
                     </StackPanel>
                 </StackPanel>
 
-                <!-- Свойства для TEXT и PICTOGRAM (пример) -->
                 <StackPanel Spacing="12" IsVisible="{Binding IsTextSelected}">
                     <TextBlock Text="Свойства текста" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
                     <TextBlock Text="Здесь будут поля: Шрифт, Цвет, Выравнивание, Текст" Foreground="#AAAAAA" FontSize="12"/>
-                    <!-- Сюда позже добавим реальные ComboBox и TextBox -->
                 </StackPanel>
 
                 <StackPanel Spacing="12" IsVisible="{Binding IsImageSelected}">

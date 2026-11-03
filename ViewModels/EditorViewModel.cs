@@ -59,11 +59,16 @@ namespace tdg_dash_studio.ViewModels
             get => _selectedElement; 
             set 
             { 
+                var previous = _selectedElement;
+
                 if (SetProperty(ref _selectedElement, value))
                 {
-                    // Синхронизируем зависимые поля БЕЗ создания команд в истории.
-                    // Выделение — не действие пользователя над проектом, оно не должно
-                    // попадать в Undo/Redo и помечать проект изменённым.
+                    if (previous != null)
+                        previous.PropertyChanged -= OnSelectedElementPropertyChanged;
+
+                    if (value != null)
+                        value.PropertyChanged += OnSelectedElementPropertyChanged;
+
                     if (value != null)
                     {
                         _selectedFillModeIndex = (int)value.FillMode;
@@ -90,6 +95,52 @@ namespace tdg_dash_studio.ViewModels
             } 
         }
 
+        /// <summary>
+        /// Поддерживает свойства заливки в EditorViewModel в актуальном состоянии.
+        /// Срабатывает при Undo/Redo и любых изменениях модели, не создавая новых команд.
+        /// </summary>
+        private void OnSelectedElementPropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (sender is not Element element) return;
+
+            switch (e.PropertyName)
+            {
+                case nameof(Element.FillMode):
+                {
+                    int mode = (int)element.FillMode;
+                    if (_selectedFillModeIndex != mode)
+                    {
+                        _selectedFillModeIndex = mode;
+                        OnPropertyChanged(nameof(SelectedFillModeIndex));
+                        OnPropertyChanged(nameof(IsGradientMode));
+                    }
+                    break;
+                }
+
+                case nameof(Element.ColorAssetId):
+                {
+                    var color = string.IsNullOrEmpty(element.ColorAssetId) ? null : _assets.FindColorById(element.ColorAssetId);
+                    if (!ReferenceEquals(_selectedFillColor, color))
+                    {
+                        _selectedFillColor = color;
+                        OnPropertyChanged(nameof(SelectedFillColor));
+                    }
+                    break;
+                }
+
+                case nameof(Element.SecondaryColorAssetId):
+                {
+                    var color = string.IsNullOrEmpty(element.SecondaryColorAssetId) ? null : _assets.FindColorById(element.SecondaryColorAssetId);
+                    if (!ReferenceEquals(_selectedSecondaryColor, color))
+                    {
+                        _selectedSecondaryColor = color;
+                        OnPropertyChanged(nameof(SelectedSecondaryColor));
+                    }
+                    break;
+                }
+            }
+        }
+
         public bool HasSelection => _selectedElement is not null;
         public bool IsRectangleSelected => SelectedElement?.Type == ElementType.Rectangle;
         public bool IsTextSelected => SelectedElement?.Type == ElementType.Text;
@@ -114,8 +165,6 @@ namespace tdg_dash_studio.ViewModels
                         var oldMode = SelectedElement.FillMode;
                         var newMode = (RectangleFillMode)value;
 
-                        // Выделение синхронизирует это поле напрямую (без команды),
-                        // поэтому команду создаём только при реальном изменении.
                         if (oldMode != newMode)
                         {
                             var command = new ChangeProperty<RectangleFillMode>(
@@ -183,19 +232,12 @@ namespace tdg_dash_studio.ViewModels
 
         private void OnElementsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
         {
-            //if (e.OldItems is not null)
-            //    foreach (Element element in e.OldItems) element.PropertyChanged -= OnElementPropertyChanged;
-
-            //if (e.NewItems is not null)
-            //    foreach (Element element in e.NewItems) element.PropertyChanged += OnElementPropertyChanged;
 
             if (e.Action == NotifyCollectionChangedAction.Remove && SelectedElement is not null && e.OldItems != null && e.OldItems.Contains(SelectedElement))
                 SelectedElement = null;
 
             _onStateChanged();
         }
-
-        //private void OnElementPropertyChanged(object? sender, PropertyChangedEventArgs e) => _onStateChanged();
 
         public bool TryUpdateElementProperty(string propertyName, string rawValue)
         {
@@ -285,7 +327,7 @@ namespace tdg_dash_studio.ViewModels
             if (SelectedElement == null) return;
             
             int currentIndex = _editor.Elements.IndexOf(SelectedElement);
-            if (currentIndex <= 0) return; // Уже наверху
+            if (currentIndex <= 0) return;
 
             var command = new ReorderElement(
                 _editor, 
@@ -302,7 +344,7 @@ namespace tdg_dash_studio.ViewModels
             if (SelectedElement == null) return;
             
             int currentIndex = _editor.Elements.IndexOf(SelectedElement);
-            if (currentIndex >= _editor.Elements.Count - 1) return; // Уже внизу
+            if (currentIndex >= _editor.Elements.Count - 1) return;
 
             var command = new ReorderElement(
                 _editor, 

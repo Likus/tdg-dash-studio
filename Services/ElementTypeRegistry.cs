@@ -22,7 +22,6 @@ namespace tdg_dash_studio.Services
 
         public ElementTypeRegistry()
         {
-            // Регистрация статических типов (Этап 4)
             Register(new ElementTypeDescriptor
             {
                 Type = ElementType.Rectangle,
@@ -61,7 +60,6 @@ namespace tdg_dash_studio.Services
                 RequiresColor = true
             });
 
-            // Динамические типы пока регистрируем с базовыми значениями
             Register(new ElementTypeDescriptor { Type = ElementType.Arrow, DisplayName = "Стрелка", RequiresImage = true });
             Register(new ElementTypeDescriptor { Type = ElementType.BarT, DisplayName = "Бар (T)", RequiresImage = true });
             Register(new ElementTypeDescriptor { Type = ElementType.BarL, DisplayName = "Бар (L)", RequiresImage = true });
@@ -80,7 +78,6 @@ namespace tdg_dash_studio.Services
             if (_descriptors.TryGetValue(type, out var descriptor))
                 return descriptor;
             
-            // Fallback на случай неизвестного типа
             return new ElementTypeDescriptor 
             { 
                 Type = type, 

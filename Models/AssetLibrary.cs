@@ -180,7 +180,6 @@ namespace tdg_dash_studio.Models
         /// <returns>Количество удалённых ассетов по каждому типу.</returns>
         public (int ImagesRemoved, int ColorsRemoved, int FontsRemoved) RemoveUnusedAssets(IEnumerable<Element> elements)
         {
-            // Материализуем в список, чтобы избежать проблем с модификацией коллекции во время итерации
             var elementsList = elements.ToList();
 
             var unusedImages = _images.Where(img => !IsAssetUsed(img.Id, elementsList)).ToList();

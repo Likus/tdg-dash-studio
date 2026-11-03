@@ -4,9 +4,7 @@
              x:Class="tdg_dash_studio.Views.CanvasView">
     
     <Grid>
-        <!-- Холст для элементов -->
         <Canvas x:Name="ElementsCanvas" Background="#1E1E1E">
-            <!-- Рамка выделения (поверх элементов) -->
             <components:SelectionFrame x:Name="SelectionFrameControl" IsVisible="False"/>
         </Canvas>
     </Grid>
