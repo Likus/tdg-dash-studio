@@ -61,25 +61,31 @@ namespace tdg_dash_studio.ViewModels
             { 
                 if (SetProperty(ref _selectedElement, value))
                 {
-                    // Вся остальная логика синхронизации FillMode, Colors и т.д. остаётся здесь
+                    // Синхронизируем зависимые поля БЕЗ создания команд в истории.
+                    // Выделение — не действие пользователя над проектом, оно не должно
+                    // попадать в Undo/Redo и помечать проект изменённым.
                     if (value != null)
                     {
-                        SelectedFillModeIndex = (int)value.FillMode;
-                        SelectedFillColor = string.IsNullOrEmpty(value.ColorAssetId) ? null : _assets.FindColorById(value.ColorAssetId);
-                        SelectedSecondaryColor = string.IsNullOrEmpty(value.SecondaryColorAssetId) ? null : _assets.FindColorById(value.SecondaryColorAssetId);
+                        _selectedFillModeIndex = (int)value.FillMode;
+                        _selectedFillColor = string.IsNullOrEmpty(value.ColorAssetId) ? null : _assets.FindColorById(value.ColorAssetId);
+                        _selectedSecondaryColor = string.IsNullOrEmpty(value.SecondaryColorAssetId) ? null : _assets.FindColorById(value.SecondaryColorAssetId);
                     }
                     else
                     {
-                        SelectedFillModeIndex = 0;
-                        SelectedFillColor = null;
-                        SelectedSecondaryColor = null;
+                        _selectedFillModeIndex = 0;
+                        _selectedFillColor = null;
+                        _selectedSecondaryColor = null;
                     }
 
+                    OnPropertyChanged(nameof(SelectedFillModeIndex));
+                    OnPropertyChanged(nameof(SelectedFillColor));
+                    OnPropertyChanged(nameof(SelectedSecondaryColor));
                     OnPropertyChanged(nameof(HasSelection));
                     OnPropertyChanged(nameof(IsRectangleSelected));
                     OnPropertyChanged(nameof(IsTextSelected));
                     OnPropertyChanged(nameof(IsImageSelected));
                     OnPropertyChanged(nameof(IsPictogramSelected));
+                    OnPropertyChanged(nameof(IsGradientMode));
                 }
             } 
         }
@@ -107,9 +113,15 @@ namespace tdg_dash_studio.ViewModels
                     {
                         var oldMode = SelectedElement.FillMode;
                         var newMode = (RectangleFillMode)value;
-                        var command = new ChangeProperty<RectangleFillMode>(
-                            SelectedElement, (el, v) => el.FillMode = v, oldMode, newMode, "FillMode");
-                        _history.Execute(command);
+
+                        // Выделение синхронизирует это поле напрямую (без команды),
+                        // поэтому команду создаём только при реальном изменении.
+                        if (oldMode != newMode)
+                        {
+                            var command = new ChangeProperty<RectangleFillMode>(
+                                SelectedElement, (el, v) => el.FillMode = v, oldMode, newMode, "FillMode");
+                            _history.Execute(command);
+                        }
                     }
                     OnPropertyChanged(nameof(IsGradientMode));
                 }
@@ -128,9 +140,13 @@ namespace tdg_dash_studio.ViewModels
                     {
                         var oldId = SelectedElement.ColorAssetId;
                         var newId = value?.Id ?? "";
-                        var command = new ChangeProperty<string>(
-                            SelectedElement, (el, v) => el.ColorAssetId = v, oldId, newId, "ColorAssetId");
-                        _history.Execute(command);
+
+                        if (oldId != newId)
+                        {
+                            var command = new ChangeProperty<string>(
+                                SelectedElement, (el, v) => el.ColorAssetId = v, oldId, newId, "ColorAssetId");
+                            _history.Execute(command);
+                        }
                     }
                 }
             }
@@ -148,9 +164,13 @@ namespace tdg_dash_studio.ViewModels
                     {
                         var oldId = SelectedElement.SecondaryColorAssetId;
                         var newId = value?.Id ?? "";
-                        var command = new ChangeProperty<string>(
-                            SelectedElement, (el, v) => el.SecondaryColorAssetId = v, oldId, newId, "SecondaryColorAssetId");
-                        _history.Execute(command);
+
+                        if (oldId != newId)
+                        {
+                            var command = new ChangeProperty<string>(
+                                SelectedElement, (el, v) => el.SecondaryColorAssetId = v, oldId, newId, "SecondaryColorAssetId");
+                            _history.Execute(command);
+                        }
                     }
                 }
             }

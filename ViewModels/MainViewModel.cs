@@ -60,6 +60,30 @@ namespace tdg_dash_studio.ViewModels
                 if (e.PropertyName == nameof(ProjectViewModel.WindowTitle))
                     OnPropertyChanged(nameof(WindowTitle));
             };
+
+            // Пробрасываем уведомления EditorVM в MainViewModel.
+            // XAML (панель свойств, список элементов) биндится на MainViewModel,
+            // поэтому без этого UI не узнаёт об изменениях, сделанных внутри EditorVM:
+            // например, после смены страницы или при переключении режима заливки.
+            EditorVM.PropertyChanged += (_, e) =>
+            {
+                switch (e.PropertyName)
+                {
+                    case nameof(EditorViewModel.SelectedElement):
+                    case nameof(EditorViewModel.HasSelection):
+                    case nameof(EditorViewModel.IsRectangleSelected):
+                    case nameof(EditorViewModel.IsTextSelected):
+                    case nameof(EditorViewModel.IsImageSelected):
+                    case nameof(EditorViewModel.IsPictogramSelected):
+                    case nameof(EditorViewModel.IsGradientMode):
+                    case nameof(EditorViewModel.SelectedFillModeIndex):
+                    case nameof(EditorViewModel.SelectedFillColor):
+                    case nameof(EditorViewModel.SelectedSecondaryColor):
+                        OnPropertyChanged(e.PropertyName);
+                        break;
+                }
+            };
+
             Project.History.HistoryChanged += (_, _) => 
             {
                 OnPropertyChanged(nameof(CanUndo));
@@ -111,30 +135,13 @@ namespace tdg_dash_studio.ViewModels
         public ReadOnlyObservableCollection<ColorAsset> Colors => AssetsVM.Colors;
         public ReadOnlyObservableCollection<FontAsset> Fonts => AssetsVM.Fonts;
 
-        // Выделение и состояние редактора
-        private Element? _selectedElement;
-        public Element? SelectedElement 
-        { 
-            get => _selectedElement; 
-            set 
-            { 
-                if (SetProperty(ref _selectedElement, value))
-                {
-                    // Синхронизируем с EditorVM
-                    EditorVM.SelectedElement = value;
-                    
-                    // Уведомляем обо всех зависимых свойствах
-                    OnPropertyChanged(nameof(HasSelection));
-                    OnPropertyChanged(nameof(IsRectangleSelected));
-                    OnPropertyChanged(nameof(IsTextSelected));
-                    OnPropertyChanged(nameof(IsImageSelected));
-                    OnPropertyChanged(nameof(IsPictogramSelected));
-                    OnPropertyChanged(nameof(IsGradientMode));
-                    OnPropertyChanged(nameof(SelectedFillModeIndex));
-                    OnPropertyChanged(nameof(SelectedFillColor));
-                    OnPropertyChanged(nameof(SelectedSecondaryColor));
-                }
-            } 
+        // Выделение и состояние редактора.
+        // Единственный источник истины — EditorVM.SelectedElement:
+        // так смена страницы, удаление элемента и клик по холсту не рассинхронизируют панель свойств.
+        public Element? SelectedElement
+        {
+            get => EditorVM.SelectedElement;
+            set => EditorVM.SelectedElement = value;
         }
         public bool HasSelection => EditorVM.HasSelection;
         public bool IsRectangleSelected => EditorVM.IsRectangleSelected;

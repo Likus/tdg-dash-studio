@@ -233,6 +233,12 @@ namespace tdg_dash_studio.Views
             Canvas.SetLeft(border, element.X);
             Canvas.SetTop(border, element.Y);
 
+            // Поворот должен применяться сразу при создании визуала,
+            // иначе после RedrawElements() (reorder, добавление, смена страницы)
+            // элемент визуально теряет поворот до следующей правки свойств.
+            border.RenderTransform = new RotateTransform(element.Rotation);
+            border.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
+
             // Обработчики drag для перемещения
             border.PointerPressed += (sender, e) => OnElementPointerPressed(element, border, e);
             border.PointerMoved += (sender, e) => OnElementDragMoved(e);
