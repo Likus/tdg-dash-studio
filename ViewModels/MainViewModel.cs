@@ -101,7 +101,7 @@ namespace tdg_dash_studio.ViewModels
                 ModifiedAt = DateTimeOffset.UtcNow.ToString("O"),
                 TotalPages = AppInfo.TotalPages
             },
-            Canvas = new CanvasSettings { Width = 1920, Height = 1080 },
+            Canvas = new CanvasSettings { Width = 1024, Height = 600 },
             Assets = new ProjectAssets
             {
                 Images = new ObservableCollection<ImageAsset>(Assets.Images),
