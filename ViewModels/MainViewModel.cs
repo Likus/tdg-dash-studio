@@ -5,7 +5,7 @@
 // Создаёт и связывает специализированные ViewModel.
 // 
 // Автор: Likus
-// 10.2026
+// 04.11.2026
 // ============================================================================
 
 using System;
@@ -28,6 +28,7 @@ namespace tdg_dash_studio.ViewModels
         public ElementTypeRegistry TypeRegistry { get; }
         public ObservableCollection<Notification> Notifications => _notificationService.Notifications;
         public IEnumerable<int> PageNumbers => Enumerable.Range(1, 10);
+        public IReadOnlyList<ElementTypeDescriptor> ToolbarItems { get; }
 
         public ProjectViewModel Project { get; }
         public EditorViewModel EditorVM { get; }
@@ -35,10 +36,8 @@ namespace tdg_dash_studio.ViewModels
 
         private readonly NotificationService _notificationService;
 
-        // Публичные свойства для биндинга IsEnabled кнопок
         public bool CanUndo => Project.History.CanUndo;
         public bool CanRedo => Project.History.CanRedo;
-
 
         public MainViewModel(DialogService dialogService, NotificationService notificationService)
         {
@@ -47,12 +46,10 @@ namespace tdg_dash_studio.ViewModels
             Editor = new EditorState();
             Assets = new AssetLibrary();
             TypeRegistry = new ElementTypeRegistry();
-
-            //var storage = new ProjectStorage();
-            //storage.InitializeWorkDirectory();
+            ToolbarItems = TypeRegistry.GetAllDescriptors().ToList();
 
             Project = new ProjectViewModel(Editor, Assets, dialogService, notificationService, CreateSnapshotInternal);
-            EditorVM = new EditorViewModel(Editor, Assets, dialogService, notificationService, Project.MarkAsDirty, Project.History);
+            EditorVM = new EditorViewModel(Editor, Assets, dialogService, notificationService, Project.MarkAsDirty, Project.History, TypeRegistry);
             AssetsVM = new AssetLibraryViewModel(Assets, Editor, dialogService, notificationService, Project.MarkAsDirty);
 
             Project.PropertyChanged += (s, e) =>
@@ -60,13 +57,32 @@ namespace tdg_dash_studio.ViewModels
                 if (e.PropertyName == nameof(ProjectViewModel.WindowTitle))
                     OnPropertyChanged(nameof(WindowTitle));
             };
+
+            EditorVM.PropertyChanged += (_, e) =>
+            {
+                switch (e.PropertyName)
+                {
+                    case nameof(EditorViewModel.SelectedElement):
+                    case nameof(EditorViewModel.HasSelection):
+                    case nameof(EditorViewModel.IsRectangleSelected):
+                    case nameof(EditorViewModel.IsTextSelected):
+                    case nameof(EditorViewModel.IsImageSelected):
+                    case nameof(EditorViewModel.IsPictogramSelected):
+                    case nameof(EditorViewModel.IsGradientMode):
+                    case nameof(EditorViewModel.SelectedFillModeIndex):
+                    case nameof(EditorViewModel.SelectedFillColor):
+                    case nameof(EditorViewModel.SelectedSecondaryColor):
+                        OnPropertyChanged(e.PropertyName);
+                        break;
+                }
+            };
+
             Project.History.HistoryChanged += (_, _) => 
             {
                 OnPropertyChanged(nameof(CanUndo));
                 OnPropertyChanged(nameof(CanRedo));
             };
 
-            // В конструкторе MainViewModel, после создания EditorVM:
             Editor.ElementsCollectionChanged += (s, e) => OnPropertyChanged(nameof(ElementsOnCurrentPage));
 
             Editor.PropertyChanged += (s, e) =>
@@ -83,12 +99,11 @@ namespace tdg_dash_studio.ViewModels
                 Format = AppInfo.FormatId,
                 Version = AppInfo.FormatVersion,
                 App = AppInfo.FullName,
-                CreatedAt = DateTimeOffset.UtcNow.ToString("O"),
+                CreatedAt = Project.CreatedAt.ToString("O"),
                 ModifiedAt = DateTimeOffset.UtcNow.ToString("O"),
                 TotalPages = AppInfo.TotalPages
             },
-            Canvas = new CanvasSettings { Width = 1920, Height = 1080 },
-            Pages = new List<int> { Editor.CurrentPage },
+            Canvas = new CanvasSettings { Width = 1024, Height = 600 },
             Assets = new ProjectAssets
             {
                 Images = new ObservableCollection<ImageAsset>(Assets.Images),
@@ -98,43 +113,19 @@ namespace tdg_dash_studio.ViewModels
             Elements = Editor.Elements.ToList()
         };
 
-        // === ДЕЛЕГИРУЮЩИЕ СВОЙСТВА ДЛЯ XAML-БИНДИНГОВ ===
         
-        // Заголовок окна
         public string WindowTitle => Project.WindowTitle;
 
-        // Элементы на текущей странице
         public IEnumerable<Element> ElementsOnCurrentPage => EditorVM.ElementsOnCurrentPage;
 
-        // Коллекции ассетов (для ListBox в AssetLibraryPanel и ComboBox в PropertiesPanel)
         public ReadOnlyObservableCollection<ImageAsset> Images => AssetsVM.Images;
         public ReadOnlyObservableCollection<ColorAsset> Colors => AssetsVM.Colors;
         public ReadOnlyObservableCollection<FontAsset> Fonts => AssetsVM.Fonts;
 
-        // Выделение и состояние редактора
-        private Element? _selectedElement;
-        public Element? SelectedElement 
-        { 
-            get => _selectedElement; 
-            set 
-            { 
-                if (SetProperty(ref _selectedElement, value))
-                {
-                    // Синхронизируем с EditorVM
-                    EditorVM.SelectedElement = value;
-                    
-                    // Уведомляем обо всех зависимых свойствах
-                    OnPropertyChanged(nameof(HasSelection));
-                    OnPropertyChanged(nameof(IsRectangleSelected));
-                    OnPropertyChanged(nameof(IsTextSelected));
-                    OnPropertyChanged(nameof(IsImageSelected));
-                    OnPropertyChanged(nameof(IsPictogramSelected));
-                    OnPropertyChanged(nameof(IsGradientMode));
-                    OnPropertyChanged(nameof(SelectedFillModeIndex));
-                    OnPropertyChanged(nameof(SelectedFillColor));
-                    OnPropertyChanged(nameof(SelectedSecondaryColor));
-                }
-            } 
+        public Element? SelectedElement
+        {
+            get => EditorVM.SelectedElement;
+            set => EditorVM.SelectedElement = value;
         }
         public bool HasSelection => EditorVM.HasSelection;
         public bool IsRectangleSelected => EditorVM.IsRectangleSelected;
@@ -144,14 +135,11 @@ namespace tdg_dash_studio.ViewModels
         public bool IsGradientMode => EditorVM.IsGradientMode;
         public bool HasSelectedAsset => AssetsVM.HasSelectedAsset;
         
-        // Свойства заливки прямоугольника
         public string[] FillModeOptions => EditorVM.FillModeOptions;
         public int SelectedFillModeIndex { get => EditorVM.SelectedFillModeIndex; set => EditorVM.SelectedFillModeIndex = value; }
         public ColorAsset? SelectedFillColor { get => EditorVM.SelectedFillColor; set => EditorVM.SelectedFillColor = value; }
         public ColorAsset? SelectedSecondaryColor { get => EditorVM.SelectedSecondaryColor; set => EditorVM.SelectedSecondaryColor = value; }
         
-        // Выделенные ассеты
-        // В MainViewModel.cs, замени старые свойства на эти:
         private ImageAsset? _selectedImage;
         public ImageAsset? SelectedImage 
         { 

@@ -46,7 +46,7 @@ namespace tdg_dash_studio
         {
             if (EqualityComparer<T>.Default.Equals(field, value))
             {
-                return false; // Значение не изменилось, уведомлять не нужно
+                return false;
             }
 
             field = value;

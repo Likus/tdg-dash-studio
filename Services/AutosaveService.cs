@@ -37,7 +37,6 @@ namespace tdg_dash_studio.Services
             _getSnapshot = getSnapshot ?? throw new ArgumentNullException(nameof(getSnapshot));
             _delay = delay;
             
-            // Timer с бесконечным периодом: мы будем перезапускать его вручную
             _timer = new Timer(OnTimerElapsed, null, Timeout.Infinite, Timeout.Infinite);
         }
 
@@ -48,7 +47,6 @@ namespace tdg_dash_studio.Services
         {
             if (_isDisposed) return;
 
-            // Перезапускаем таймер: если он уже тикал, он сбросится и начнёт отсчёт заново
             _timer.Change(_delay, Timeout.InfiniteTimeSpan);
         }
 
@@ -61,18 +59,13 @@ namespace tdg_dash_studio.Services
 
             try
             {
-                // 1. Получаем снимок состояния
                 var snapshot = _getSnapshot();
 
-                // 2. Сохраняем JSON в рабочую папку
                 _storage.SaveProjectJson(snapshot);
 
-                // (Опционально) Здесь можно вывести лог для отладки:
-                // Console.WriteLine($"[AUTOSAVE] Сохранено в {_delay.TotalSeconds}с после последнего изменения.");
             }
             catch (Exception ex)
             {
-                // В production здесь стоит использовать логгер, а не Console
                 Console.WriteLine($"[AUTOSAVE] Ошибка сохранения: {ex.Message}");
             }
         }
@@ -85,7 +78,6 @@ namespace tdg_dash_studio.Services
             if (_isDisposed) return;
             _isDisposed = true;
             
-            // Останавливаем таймер и ждём завершения текущей операции, если она есть
             using var waitHandle = new ManualResetEvent(false);
             _timer.Dispose(waitHandle);
             waitHandle.WaitOne();

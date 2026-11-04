@@ -1,0 +1,45 @@
+// ============================================================================
+// ElementInterfaces.cs
+// ============================================================================
+// Интерфейсы возможностей элементов.
+// 
+// Автор: Likus
+// 04.11.2026
+// ============================================================================
+
+namespace tdg_dash_studio.Models
+{
+    /// <summary>
+    /// Элемент с выравниванием текста.
+    /// </summary>
+    public interface IAlignedElement
+    {
+        TextAlignment Alignment { get; set; }
+    }
+
+    /// <summary>
+    /// Элемент, у которого X/Y — точка вращения внутри изображения.
+    /// </summary>
+    public interface IPivotElement
+    {
+        double Xc { get; set; }
+        double Yc { get; set; }
+    }
+
+    /// <summary>
+    /// Элемент, управляемый входным сигналом.
+    /// </summary>
+    public interface ISignalInput
+    {
+        string Input { get; set; }
+    }
+
+    /// <summary>
+    /// Элемент с диапазоном входного сигнала.
+    /// </summary>
+    public interface IRangeInput : ISignalInput
+    {
+        double FirstInput { get; set; }
+        double LastInput { get; set; }
+    }
+}

@@ -3,9 +3,7 @@
              x:Class="tdg_dash_studio.Views.Components.SelectionFrame"
              ClipToBounds="False">
     
-    <!-- Корневой Canvas, в который мы будем добавлять рамку и маркеры -->
     <Canvas x:Name="RootCanvas">
-        <!-- Сама рамка (не реагирует на клики, чтобы они проходили сквозь неё к элементу) -->
         <Border x:Name="FrameBorder" 
                 BorderBrush="CornflowerBlue" 
                 BorderThickness="2" 

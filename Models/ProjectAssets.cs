@@ -77,7 +77,6 @@ namespace tdg_dash_studio.Models
 
                 try 
                 {
-                    // Читаем в MemoryStream, чтобы не блокировать файл для других процессов
                     _previewImage = new Avalonia.Media.Imaging.Bitmap(new MemoryStream(File.ReadAllBytes(FullPath)));
                 }
                 catch 
@@ -140,7 +139,7 @@ namespace tdg_dash_studio.Models
                 }
                 catch 
                 { 
-                    return Avalonia.Media.Brushes.Gray; // Fallback при невалидном HEX
+                    return Avalonia.Media.Brushes.Gray;
                 }
             }
         }

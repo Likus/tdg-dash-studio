@@ -7,7 +7,6 @@
     
     <Grid RowDefinitions="*,Auto">
         
-        <!-- Сообщение -->
         <TextBlock Name="MessageTextBlock" 
                    Grid.Row="0"
                    Text="Вы уверены?"
@@ -17,7 +16,6 @@
                    HorizontalAlignment="Center"
                    Margin="0,0,0,20"/>
         
-        <!-- Кнопки -->
         <StackPanel Grid.Row="1" 
                     Orientation="Horizontal" 
                     HorizontalAlignment="Right"
