@@ -39,11 +39,12 @@ namespace tdg_dash_studio.Services
                 Type = ElementType.Text,
                 DisplayName = "Текст",
                 Icon = "🔤",
+                IsImplemented = true,
                 DefaultWidth = 150,
                 DefaultHeight = 30,
                 RequiresFont = true,
                 RequiresColor = true,
-                RotationPolicy = RotationPolicy.Baked
+                RotationPolicy = RotationPolicy.None
             });
 
             Register(new ElementTypeDescriptor
@@ -51,6 +52,7 @@ namespace tdg_dash_studio.Services
                 Type = ElementType.Image,
                 DisplayName = "Изображение",
                 Icon = "🖼️",
+                IsImplemented = true,
                 DefaultWidth = 100,
                 DefaultHeight = 100,
                 RequiresImage = true,
@@ -62,6 +64,7 @@ namespace tdg_dash_studio.Services
                 Type = ElementType.Pictogram,
                 DisplayName = "Пиктограмма",
                 Icon = "🎨",
+                IsImplemented = true,
                 DefaultWidth = 100,
                 DefaultHeight = 100,
                 RequiresImage = true,

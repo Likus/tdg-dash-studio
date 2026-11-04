@@ -94,6 +94,10 @@ namespace tdg_dash_studio.ViewModels
                     OnPropertyChanged(nameof(IsImageSelected));
                     OnPropertyChanged(nameof(IsPictogramSelected));
                     OnPropertyChanged(nameof(IsGradientMode));
+                    OnPropertyChanged(nameof(SelectedElementImage));
+                    OnPropertyChanged(nameof(SelectedElementColor));
+                    OnPropertyChanged(nameof(SelectedElementFont));
+                    OnPropertyChanged(nameof(SelectedElementTextAlignment));
                 }
             } 
         }
@@ -104,7 +108,21 @@ namespace tdg_dash_studio.ViewModels
         /// </summary>
         private void OnSelectedElementPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (sender is not RectangleElement rectangle) return;
+            if (sender is not Element element) return;
+
+            if (e.PropertyName == nameof(IImageAssetElement.ImageAssetId))
+                OnPropertyChanged(nameof(SelectedElementImage));
+
+            if (e.PropertyName == nameof(IColorAssetElement.ColorAssetId))
+                OnPropertyChanged(nameof(SelectedElementColor));
+
+            if (e.PropertyName == nameof(TextElement.FontAssetId))
+                OnPropertyChanged(nameof(SelectedElementFont));
+
+            if (e.PropertyName == nameof(TextElement.Alignment))
+                OnPropertyChanged(nameof(SelectedElementTextAlignment));
+
+            if (element is not RectangleElement rectangle) return;
 
             switch (e.PropertyName)
             {
@@ -149,6 +167,211 @@ namespace tdg_dash_studio.ViewModels
         public bool IsTextSelected => SelectedElement?.Type == ElementType.Text;
         public bool IsImageSelected => SelectedElement?.Type == ElementType.Image;
         public bool IsPictogramSelected => SelectedElement?.Type == ElementType.Pictogram;
+
+        /// <summary>
+        /// Выбранное изображение текущего элемента.
+        /// </summary>
+        public ImageAsset? SelectedElementImage
+        {
+            get => SelectedElement is IImageAssetElement imageElement &&
+                   !string.IsNullOrEmpty(imageElement.ImageAssetId)
+                ? _assets.FindImageById(imageElement.ImageAssetId)
+                : null;
+            set => AssignImageToSelectedElement(value);
+        }
+
+        /// <summary>
+        /// Назначает или заменяет изображение у выделенного элемента.
+        /// </summary>
+        private void AssignImageToSelectedElement(ImageAsset? asset)
+        {
+            if (SelectedElement is not IImageAssetElement imageElement)
+                return;
+
+            var oldId = imageElement.ImageAssetId;
+            var newId = asset?.Id ?? "";
+
+            if (oldId == newId)
+                return;
+
+            double? naturalWidth = null;
+            double? naturalHeight = null;
+
+            if (!string.IsNullOrEmpty(newId) && string.IsNullOrEmpty(oldId))
+            {
+                var size = asset?.PreviewImage?.Size;
+                if (size is { } bitmapSize)
+                {
+                    naturalWidth = bitmapSize.Width;
+                    naturalHeight = bitmapSize.Height;
+                }
+            }
+
+            var command = new ChangeImageAsset(
+                SelectedElement,
+                oldId,
+                newId,
+                naturalWidth,
+                naturalHeight);
+
+            _history.Execute(command);
+            OnPropertyChanged(nameof(SelectedElementImage));
+        }
+
+        /// <summary>
+        /// Выставляет размер выделенного элемента по натуральному размеру изображения.
+        /// </summary>
+        public void FitImageSizeToAsset()
+        {
+            if (SelectedElement is not IImageAssetElement imageElement)
+                return;
+
+            var asset = _assets.FindImageById(imageElement.ImageAssetId);
+            var size = asset?.PreviewImage?.Size;
+            if (size is not { } bitmapSize)
+                return;
+
+            var element = SelectedElement;
+            if (Math.Abs(element.Width - bitmapSize.Width) < 0.01 &&
+                Math.Abs(element.Height - bitmapSize.Height) < 0.01)
+            {
+                return;
+            }
+
+            var command = new ResizeElement(
+                element,
+                element.X, element.Y, element.Width, element.Height,
+                element.X, element.Y, bitmapSize.Width, bitmapSize.Height);
+
+            _history.Execute(command);
+        }
+
+        /// <summary>
+        /// Выбранный цвет текущего элемента.
+        /// </summary>
+        public ColorAsset? SelectedElementColor
+        {
+            get => SelectedElement is IColorAssetElement colorElement &&
+                   !string.IsNullOrEmpty(colorElement.ColorAssetId)
+                ? _assets.FindColorById(colorElement.ColorAssetId)
+                : null;
+            set => AssignColorToSelectedElement(value);
+        }
+
+        /// <summary>
+        /// Назначает или заменяет цвет у выделенного элемента.
+        /// </summary>
+        private void AssignColorToSelectedElement(ColorAsset? asset)
+        {
+            if (SelectedElement is not IColorAssetElement colorElement)
+                return;
+
+            var oldId = colorElement.ColorAssetId;
+            var newId = asset?.Id ?? "";
+
+            if (oldId == newId)
+                return;
+
+            var command = new ChangeProperty<string>(
+                SelectedElement,
+                (el, value) => ((IColorAssetElement)el).ColorAssetId = value,
+                oldId,
+                newId,
+                "ColorAssetId");
+
+            _history.Execute(command);
+            OnPropertyChanged(nameof(SelectedElementColor));
+        }
+
+        /// <summary>
+        /// Выбранный шрифт текущего текстового элемента.
+        /// </summary>
+        public FontAsset? SelectedElementFont
+        {
+            get => SelectedElement is TextElement textElement &&
+                   !string.IsNullOrEmpty(textElement.FontAssetId)
+                ? _assets.FindFontById(textElement.FontAssetId)
+                : null;
+            set => AssignFontToSelectedElement(value);
+        }
+
+        /// <summary>
+        /// Назначает или заменяет шрифт у выделенного текстового элемента.
+        /// </summary>
+        private void AssignFontToSelectedElement(FontAsset? asset)
+        {
+            if (SelectedElement is not TextElement textElement)
+                return;
+
+            var oldId = textElement.FontAssetId;
+            var newId = asset?.Id ?? "";
+
+            if (oldId == newId)
+                return;
+
+            var command = new ChangeProperty<string>(
+                textElement,
+                (el, value) =>
+                {
+                    var text = (TextElement)el;
+                    text.FontAssetId = value;
+                    FitTextElement(text);
+                },
+                oldId,
+                newId,
+                "FontAssetId");
+
+            _history.Execute(command);
+            OnPropertyChanged(nameof(SelectedElementFont));
+        }
+
+        /// <summary>
+        /// Выравнивание текущего текстового элемента.
+        /// </summary>
+        public TextAlignment SelectedElementTextAlignment
+        {
+            get => SelectedElement is TextElement textElement
+                ? textElement.Alignment
+                : TextAlignment.Left;
+            set => AssignTextAlignment(value);
+        }
+
+        /// <summary>
+        /// Варианты выравнивания для панели свойств.
+        /// </summary>
+        public TextAlignment[] TextAlignmentOptions { get; } =
+        {
+            TextAlignment.Left,
+            TextAlignment.Center,
+            TextAlignment.Right
+        };
+
+        private void AssignTextAlignment(TextAlignment alignment)
+        {
+            if (SelectedElement is not TextElement textElement ||
+                textElement.Alignment == alignment)
+            {
+                return;
+            }
+
+            var command = new ChangeProperty<TextAlignment>(
+                textElement,
+                (el, value) => ((TextElement)el).Alignment = value,
+                textElement.Alignment,
+                alignment,
+                "Alignment");
+
+            _history.Execute(command);
+            OnPropertyChanged(nameof(SelectedElementTextAlignment));
+        }
+
+        private void FitTextElement(TextElement textElement)
+        {
+            var font = _assets.FindFontById(textElement.FontAssetId);
+            var size = TextMeasureService.Measure(textElement.Text, font, textElement.FontSize);
+            textElement.Width = size.Width;
+            textElement.Height = size.Height;
+        }
 
         public IEnumerable<Element> ElementsOnCurrentPage => _editor.GetElementsForPage(_editor.CurrentPage);
 
@@ -306,6 +529,57 @@ namespace tdg_dash_studio.ViewModels
                     _notificationService.ShowError("Высота должна быть числом > 0");
                     return false;
 
+                case nameof(TextElement.Text):
+                {
+                    if (SelectedElement is not TextElement textElement)
+                        return false;
+
+                    var old = textElement.Text;
+                    var command = new ChangeProperty<string>(
+                        textElement,
+                        (el, value) =>
+                        {
+                            var text = (TextElement)el;
+                            text.Text = value;
+                            FitTextElement(text);
+                        },
+                        old,
+                        rawValue,
+                        "Text");
+
+                    _history.Execute(command);
+                    return true;
+                }
+
+                case nameof(TextElement.FontSize):
+                {
+                    if (SelectedElement is not TextElement textElement)
+                        return false;
+
+                    if (!double.TryParse(rawValue, System.Globalization.NumberStyles.Any, culture, out double fontSize) ||
+                        fontSize <= 0)
+                    {
+                        _notificationService.ShowError("Размер шрифта должен быть числом > 0");
+                        return false;
+                    }
+
+                    var old = textElement.FontSize;
+                    var command = new ChangeProperty<double>(
+                        textElement,
+                        (el, value) =>
+                        {
+                            var text = (TextElement)el;
+                            text.FontSize = value;
+                            FitTextElement(text);
+                        },
+                        old,
+                        fontSize,
+                        "FontSize");
+
+                    _history.Execute(command);
+                    return true;
+                }
+
                 case nameof(IRotatable.Rotation):
                     if (SelectedElement is not IRotatable rotatable)
                         return false;
@@ -386,6 +660,9 @@ namespace tdg_dash_studio.ViewModels
             Element newElement = type switch
             {
                 ElementType.Rectangle => new RectangleElement(),
+                ElementType.Image => new ImageElement(),
+                ElementType.Pictogram => new PictogramElement(),
+                ElementType.Text => new TextElement(),
                 _ => throw new InvalidOperationException($"Тип {type} ещё не реализован.")
             };
 

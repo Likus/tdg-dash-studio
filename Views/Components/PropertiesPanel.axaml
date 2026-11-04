@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:tdg_dash_studio.ViewModels"
+             xmlns:models="using:tdg_dash_studio.Models"
              x:Class="tdg_dash_studio.Views.Components.PropertiesPanel"
              x:DataType="vm:MainViewModel"
              Focusable="True">
@@ -44,7 +45,7 @@
                     </StackPanel>
                 </Grid>
 
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Grid x:Name="SizePanel" ColumnDefinitions="*,*" ColumnSpacing="8">
                     <StackPanel Grid.Column="0" Spacing="4">
                         <TextBlock Text="Ширина" Foreground="#AAAAAA" FontSize="12"/>
                         <TextBox x:Name="WidthBox" 
@@ -131,17 +132,172 @@
 
                 <StackPanel Spacing="12" IsVisible="{Binding IsTextSelected}">
                     <TextBlock Text="Свойства текста" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
-                    <TextBlock Text="Здесь будут поля: Шрифт, Цвет, Выравнивание, Текст" Foreground="#AAAAAA" FontSize="12"/>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Текст" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBox x:Name="TextContentBox"
+                                 Background="#1E1E1E"
+                                 Foreground="White"
+                                 BorderBrush="#3F3F46"
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"
+                                 MinHeight="48"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Шрифт" Foreground="#AAAAAA" FontSize="11"/>
+                        <ComboBox ItemsSource="{Binding Fonts}"
+                                  SelectedItem="{Binding SelectedElementFont, Mode=TwoWay}"
+                                  Background="#1E1E1E"
+                                  Foreground="White"
+                                  BorderBrush="#3F3F46">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:FontAsset">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Text="Aa"
+                                                   FontFamily="{Binding FontFamily}"
+                                                   FontSize="18"
+                                                   Foreground="White"
+                                                   Width="28"
+                                                   TextAlignment="Center"/>
+                                        <TextBlock Text="{Binding FileName}"
+                                                   Foreground="White"
+                                                   VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Размер шрифта" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBox x:Name="FontSizeBox"
+                                 Background="#1E1E1E"
+                                 Foreground="White"
+                                 BorderBrush="#3F3F46"
+                                 TextAlignment="Right"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Цвет" Foreground="#AAAAAA" FontSize="11"/>
+                        <ComboBox ItemsSource="{Binding Colors}"
+                                  SelectedItem="{Binding SelectedElementColor, Mode=TwoWay}"
+                                  Background="#1E1E1E"
+                                  Foreground="White"
+                                  BorderBrush="#3F3F46">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:ColorAsset">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Border Width="20"
+                                                Height="20"
+                                                Background="{Binding Brush}"
+                                                BorderBrush="#3F3F46"
+                                                BorderThickness="1"
+                                                CornerRadius="2"/>
+                                        <TextBlock Text="{Binding Name}"
+                                                   Foreground="White"
+                                                   VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Выравнивание" Foreground="#AAAAAA" FontSize="11"/>
+                        <ComboBox ItemsSource="{Binding TextAlignmentOptions}"
+                                  SelectedItem="{Binding SelectedElementTextAlignment, Mode=TwoWay}"
+                                  Background="#1E1E1E"
+                                  Foreground="White"
+                                  BorderBrush="#3F3F46"/>
+                    </StackPanel>
                 </StackPanel>
 
                 <StackPanel Spacing="12" IsVisible="{Binding IsImageSelected}">
                     <TextBlock Text="Свойства изображения" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
-                    <TextBlock Text="Здесь будет поле: Выбор изображения из библиотеки" Foreground="#AAAAAA" FontSize="12"/>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Изображение" Foreground="#AAAAAA" FontSize="11"/>
+                        <ComboBox ItemsSource="{Binding Images}"
+                                  SelectedItem="{Binding SelectedElementImage, Mode=TwoWay}"
+                                  Background="#1E1E1E"
+                                  Foreground="White"
+                                  BorderBrush="#3F3F46">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:ImageAsset">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Image Source="{Binding PreviewImage}"
+                                               Width="32"
+                                               Height="32"
+                                               Stretch="Uniform"/>
+                                        <TextBlock Text="{Binding FileName}"
+                                                   Foreground="White"
+                                                   VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+
+                    <Button Content="Размер по изображению"
+                            Click="OnFitImageSizeClick"
+                            HorizontalAlignment="Stretch"/>
                 </StackPanel>
 
                 <StackPanel Spacing="12" IsVisible="{Binding IsPictogramSelected}">
                     <TextBlock Text="Свойства пиктограммы" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
-                    <TextBlock Text="Здесь будут поля: Выбор изображения + Выбор цвета тонировки" Foreground="#AAAAAA" FontSize="12"/>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Изображение" Foreground="#AAAAAA" FontSize="11"/>
+                        <ComboBox ItemsSource="{Binding Images}"
+                                  SelectedItem="{Binding SelectedElementImage, Mode=TwoWay}"
+                                  Background="#1E1E1E"
+                                  Foreground="White"
+                                  BorderBrush="#3F3F46">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:ImageAsset">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Image Source="{Binding PreviewImage}"
+                                               Width="32"
+                                               Height="32"
+                                               Stretch="Uniform"/>
+                                        <TextBlock Text="{Binding FileName}"
+                                                   Foreground="White"
+                                                   VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Цвет" Foreground="#AAAAAA" FontSize="11"/>
+                        <ComboBox ItemsSource="{Binding Colors}"
+                                  SelectedItem="{Binding SelectedElementColor, Mode=TwoWay}"
+                                  Background="#1E1E1E"
+                                  Foreground="White"
+                                  BorderBrush="#3F3F46">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:ColorAsset">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Border Width="20"
+                                                Height="20"
+                                                Background="{Binding Brush}"
+                                                BorderBrush="#3F3F46"
+                                                BorderThickness="1"
+                                                CornerRadius="2"/>
+                                        <TextBlock Text="{Binding Name}"
+                                                   Foreground="White"
+                                                   VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+
+                    <Button Content="Размер по изображению"
+                            Click="OnFitImageSizeClick"
+                            HorizontalAlignment="Stretch"/>
                 </StackPanel>
 
             </StackPanel>

@@ -28,7 +28,7 @@ namespace tdg_dash_studio.Views.Components
         {
             InitializeComponent();
 
-            foreach (var textBox in new[] { NameBox, XBox, YBox, WidthBox, HeightBox, RotationBox })
+            foreach (var textBox in new[] { NameBox, XBox, YBox, WidthBox, HeightBox, RotationBox, TextContentBox, FontSizeBox })
             {
                 if (textBox != null)
                 {
@@ -109,6 +109,20 @@ namespace tdg_dash_studio.Views.Components
                     if (HeightBox.Text != el.Height.ToString("0.##"))
                         HeightBox.Text = el.Height.ToString("0.##");
                     break;
+                case nameof(TextElement.Text):
+                    if (el is TextElement textElement &&
+                        TextContentBox.Text != textElement.Text)
+                    {
+                        TextContentBox.Text = textElement.Text;
+                    }
+                    break;
+                case nameof(TextElement.FontSize):
+                    if (el is TextElement sizeElement &&
+                        FontSizeBox.Text != sizeElement.FontSize.ToString("0.#"))
+                    {
+                        FontSizeBox.Text = sizeElement.FontSize.ToString("0.#");
+                    }
+                    break;
                 case nameof(IRotatable.Rotation):
                     if (el is IRotatable rotatable &&
                         RotationBox.Text != rotatable.Rotation.ToString("0.#"))
@@ -140,6 +154,11 @@ namespace tdg_dash_studio.Views.Components
             YBox.Text = el.Y.ToString("0.##");
             WidthBox.Text = el.Width.ToString("0.##");
             HeightBox.Text = el.Height.ToString("0.##");
+            SizePanel.IsVisible = el is not IAutoSizedElement;
+            TextContentBox.Text = el is TextElement textElement ? textElement.Text : "";
+            FontSizeBox.Text = el is TextElement sizeElement ? sizeElement.FontSize.ToString("0.#") : "";
+            TextContentBox.IsEnabled = el is TextElement;
+            FontSizeBox.IsEnabled = el is TextElement;
             RotationBox.Text = el is IRotatable rotatable
                 ? rotatable.Rotation.ToString("0.#")
                 : "0";
@@ -185,6 +204,8 @@ namespace tdg_dash_studio.Views.Components
                 "WidthBox" => "Width",
                 "HeightBox" => "Height",
                 "RotationBox" => "Rotation",
+                "TextContentBox" => "Text",
+                "FontSizeBox" => "FontSize",
                 _ => throw new InvalidOperationException()
             };
 
@@ -197,6 +218,11 @@ namespace tdg_dash_studio.Views.Components
         private void RevertValue(TextBox tb)
         {
             UpdateTextBoxesFromModel();
+        }
+
+        private void OnFitImageSizeClick(object? sender, RoutedEventArgs e)
+        {
+            _vm?.EditorVM.FitImageSizeToAsset();
         }
     }
 }

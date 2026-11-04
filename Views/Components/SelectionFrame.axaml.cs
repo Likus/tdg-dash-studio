@@ -5,7 +5,7 @@
 // Отображает рамку с 8 маркерами ресайза и 1 маркером поворота.
 // 
 // Автор: Likus
-// 10.2026
+// 04.11.2026
 // ============================================================================
 
 using System;
@@ -32,6 +32,21 @@ namespace tdg_dash_studio.Views.Components
         {
             InitializeComponent();
             CreateHandles();
+        }
+
+        /// <summary>
+        /// Показывает или скрывает маркеры изменения размера и поворота.
+        /// </summary>
+        public void UpdateCapabilities(bool canResize, bool canRotate)
+        {
+            foreach (var handle in Handles)
+            {
+                handle.IsVisible = canResize;
+                handle.IsHitTestVisible = canResize;
+            }
+
+            RotateHandle.IsVisible = canRotate;
+            RotateHandle.IsHitTestVisible = canRotate;
         }
 
         /// <summary>

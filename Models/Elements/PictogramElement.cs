@@ -12,7 +12,7 @@ namespace tdg_dash_studio.Models
     /// <summary>
     /// Пиктограмма: изображение с цветом тонировки.
     /// </summary>
-    public sealed class PictogramElement : Element, IRotatable
+    public sealed class PictogramElement : Element, IRotatable, IImageAssetElement, IColorAssetElement
     {
         private string _imageAssetId = "";
         private string _colorAssetId = "";

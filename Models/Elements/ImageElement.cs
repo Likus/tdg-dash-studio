@@ -12,7 +12,7 @@ namespace tdg_dash_studio.Models
     /// <summary>
     /// Изображение в нативном размере.
     /// </summary>
-    public sealed class ImageElement : Element, IRotatable
+    public sealed class ImageElement : Element, IRotatable, IImageAssetElement
     {
         private string _imageAssetId = "";
         private double _rotation;

@@ -12,13 +12,13 @@ namespace tdg_dash_studio.Models
     /// <summary>
     /// Текстовый элемент.
     /// </summary>
-    public sealed class TextElement : Element, IRotatable, IAlignedElement
+    public sealed class TextElement : Element, IAlignedElement, IColorAssetElement, IAutoSizedElement
     {
         private string _text = "";
         private string _fontAssetId = "";
         private string _colorAssetId = "";
+        private double _fontSize = 30;
         private TextAlignment _alignment = TextAlignment.Left;
-        private double _rotation;
 
         /// <inheritdoc />
         public override ElementType Type => ElementType.Text;
@@ -54,21 +54,21 @@ namespace tdg_dash_studio.Models
         }
 
         /// <summary>
+        /// Размер шрифта в редакторе.
+        /// </summary>
+        public double FontSize
+        {
+            get => _fontSize;
+            set => SetProperty(ref _fontSize, value);
+        }
+
+        /// <summary>
         /// Выравнивание текста.
         /// </summary>
         public TextAlignment Alignment
         {
             get => _alignment;
             set => SetProperty(ref _alignment, value);
-        }
-
-        /// <summary>
-        /// Угол поворота в градусах (по часовой стрелке).
-        /// </summary>
-        public double Rotation
-        {
-            get => _rotation;
-            set => SetProperty(ref _rotation, value);
         }
     }
 }
