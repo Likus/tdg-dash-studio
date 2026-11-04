@@ -68,6 +68,10 @@ namespace tdg_dash_studio.ViewModels
                     case nameof(EditorViewModel.IsTextSelected):
                     case nameof(EditorViewModel.IsImageSelected):
                     case nameof(EditorViewModel.IsPictogramSelected):
+                    case nameof(EditorViewModel.SelectedElementImage):
+                    case nameof(EditorViewModel.SelectedElementColor):
+                    case nameof(EditorViewModel.SelectedElementFont):
+                    case nameof(EditorViewModel.SelectedElementTextAlignment):
                     case nameof(EditorViewModel.IsGradientMode):
                     case nameof(EditorViewModel.SelectedFillModeIndex):
                     case nameof(EditorViewModel.SelectedFillColor):
@@ -132,6 +136,27 @@ namespace tdg_dash_studio.ViewModels
         public bool IsTextSelected => EditorVM.IsTextSelected;
         public bool IsImageSelected => EditorVM.IsImageSelected;
         public bool IsPictogramSelected => EditorVM.IsPictogramSelected;
+        public ImageAsset? SelectedElementImage
+        {
+            get => EditorVM.SelectedElementImage;
+            set => EditorVM.SelectedElementImage = value;
+        }
+        public ColorAsset? SelectedElementColor
+        {
+            get => EditorVM.SelectedElementColor;
+            set => EditorVM.SelectedElementColor = value;
+        }
+        public FontAsset? SelectedElementFont
+        {
+            get => EditorVM.SelectedElementFont;
+            set => EditorVM.SelectedElementFont = value;
+        }
+        public TextAlignment SelectedElementTextAlignment
+        {
+            get => EditorVM.SelectedElementTextAlignment;
+            set => EditorVM.SelectedElementTextAlignment = value;
+        }
+        public TextAlignment[] TextAlignmentOptions => EditorVM.TextAlignmentOptions;
         public bool IsGradientMode => EditorVM.IsGradientMode;
         public bool HasSelectedAsset => AssetsVM.HasSelectedAsset;
         

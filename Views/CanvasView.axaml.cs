@@ -20,6 +20,8 @@ using Avalonia.Media;
 using tdg_dash_studio.Models;
 using tdg_dash_studio.ViewModels;
 using tdg_dash_studio.Views.Components;
+using AvaloniaTextAlignment = Avalonia.Media.TextAlignment;
+using ModelTextAlignment = tdg_dash_studio.Models.TextAlignment;
 
 namespace tdg_dash_studio.Views
 {
@@ -168,8 +170,36 @@ namespace tdg_dash_studio.Views
             visual.RenderTransform = new RotateTransform(GetRotation(element));
             visual.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
 
-            if (visual.Child is TextBlock text)
+            if (visual.Child is TextBlock text &&
+                element is not ImageElement &&
+                element is not PictogramElement &&
+                element is not TextElement)
+            {
                 text.Text = element.Name;
+            }
+
+            if (element is ImageElement imageElement &&
+                e.PropertyName == nameof(ImageElement.ImageAssetId))
+            {
+                visual.Child = CreateImageVisual(imageElement);
+            }
+
+            if (element is PictogramElement pictogram &&
+                (e.PropertyName == nameof(PictogramElement.ImageAssetId) ||
+                 e.PropertyName == nameof(PictogramElement.ColorAssetId)))
+            {
+                visual.Child = CreatePictogramVisual(pictogram);
+            }
+
+            if (element is TextElement textElement &&
+                (e.PropertyName == nameof(TextElement.Text) ||
+                 e.PropertyName == nameof(TextElement.FontAssetId) ||
+                 e.PropertyName == nameof(TextElement.ColorAssetId) ||
+                 e.PropertyName == nameof(TextElement.FontSize) ||
+                 e.PropertyName == nameof(TextElement.Alignment)))
+            {
+                visual.Child = CreateTextVisual(textElement);
+            }
 
             if (e.PropertyName == nameof(RectangleElement.ColorAssetId) ||
                 e.PropertyName == nameof(RectangleElement.SecondaryColorAssetId) ||
@@ -201,6 +231,21 @@ namespace tdg_dash_studio.Views
             if (element is RectangleElement rectangle)
             {
                 border.Background = CreateRectangleBackground(rectangle);
+            }
+            else if (element is ImageElement imageElement)
+            {
+                border.Background = Brushes.Transparent;
+                border.Child = CreateImageVisual(imageElement);
+            }
+            else if (element is PictogramElement pictogramElement)
+            {
+                border.Background = Brushes.Transparent;
+                border.Child = CreatePictogramVisual(pictogramElement);
+            }
+            else if (element is TextElement textElement)
+            {
+                border.Background = Brushes.Transparent;
+                border.Child = CreateTextVisual(textElement);
             }
             else
             {
@@ -272,7 +317,12 @@ namespace tdg_dash_studio.Views
             var bounds = ElementGeometry.GetBounds(selected);
             Canvas.SetLeft(SelectionFrameControl, bounds.X);
             Canvas.SetTop(SelectionFrameControl, bounds.Y);
-            
+
+            var canResize = selected.Anchor == ElementAnchor.TopLeft &&
+                            selected is not IAutoSizedElement;
+            var canRotate = selected is IRotatable;
+            SelectionFrameControl.UpdateCapabilities(canResize, canRotate);
+
             SelectionFrameControl.UpdatePosition(bounds.Width, bounds.Height, GetRotation(selected));
         }
 
@@ -542,6 +592,100 @@ namespace tdg_dash_studio.Views
             {
                 e.Pointer.Capture(null);
             }
+        }
+
+        /// <summary>
+        /// Создаёт визуальное представление изображения.
+        /// </summary>
+        private Control CreateImageVisual(ImageElement element)
+        {
+            var asset = _viewModel?.Assets.FindImageById(element.ImageAssetId);
+
+            if (asset?.PreviewImage is { } bitmap)
+            {
+                return new Image
+                {
+                    Source = bitmap,
+                    Stretch = Stretch.Fill,
+                    IsHitTestVisible = false
+                };
+            }
+
+            return new TextBlock
+            {
+                Text = "Нет изображения",
+                Foreground = Brushes.Gray,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+        }
+
+        /// <summary>
+        /// Создаёт визуальное представление пиктограммы с перекраской.
+        /// </summary>
+        private Control CreatePictogramVisual(PictogramElement element)
+        {
+            var imageAsset = _viewModel?.Assets.FindImageById(element.ImageAssetId);
+
+            if (imageAsset?.PreviewImage is not { } bitmap)
+            {
+                return new TextBlock
+                {
+                    Text = "Нет изображения",
+                    Foreground = Brushes.Gray,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+            }
+
+            var colorAsset = _viewModel?.Assets.FindColorById(element.ColorAssetId);
+            if (colorAsset?.Brush is not { } brush)
+            {
+                return new Image
+                {
+                    Source = bitmap,
+                    Stretch = Stretch.Fill,
+                    IsHitTestVisible = false
+                };
+            }
+
+            return new Border
+            {
+                Background = brush,
+                OpacityMask = new ImageBrush
+                {
+                    Source = bitmap,
+                    Stretch = Stretch.Fill
+                },
+                IsHitTestVisible = false
+            };
+        }
+
+        /// <summary>
+        /// Создаёт визуальное представление текстового элемента.
+        /// </summary>
+        private Control CreateTextVisual(TextElement element)
+        {
+            var fontAsset = _viewModel?.Assets.FindFontById(element.FontAssetId);
+            var colorAsset = _viewModel?.Assets.FindColorById(element.ColorAssetId);
+
+            return new TextBlock
+            {
+                Text = element.Text,
+                FontFamily = fontAsset?.FontFamily ?? FontFamily.Default,
+                FontSize = Math.Max(1, element.FontSize),
+                Foreground = colorAsset?.Brush ?? Brushes.White,
+                TextAlignment = element.Alignment switch
+                {
+                    ModelTextAlignment.Center => AvaloniaTextAlignment.Center,
+                    ModelTextAlignment.Right => AvaloniaTextAlignment.Right,
+                    _ => AvaloniaTextAlignment.Left
+                },
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Top,
+                TextWrapping = TextWrapping.NoWrap,
+                IsHitTestVisible = false
+            };
         }
 
         /// <summary>

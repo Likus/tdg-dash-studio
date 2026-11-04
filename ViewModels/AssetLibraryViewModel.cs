@@ -4,7 +4,7 @@
 // Управляет библиотекой ресурсов: добавление, удаление и выделение ассетов.
 // 
 // Автор: Likus
-// 10.2026
+// 04.11.2026
 // ============================================================================
 
 using System;
@@ -101,7 +101,7 @@ namespace tdg_dash_studio.ViewModels
 
         public async Task AddFontAsync()
         {
-            var filters = new FilePickerFileType[] { new("Шрифты") { Patterns = new[] { "*.ttf", "*.otf", "*.fon" } } };
+            var filters = new FilePickerFileType[] { new("Шрифты") { Patterns = new[] { "*.ttf", "*.otf" } } };
             var filePath = await _dialogService.ShowOpenFileDialogAsync("Добавить шрифт", filters);
             if (string.IsNullOrEmpty(filePath)) return;
 

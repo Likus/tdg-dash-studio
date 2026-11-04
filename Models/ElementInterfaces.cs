@@ -10,6 +10,13 @@
 namespace tdg_dash_studio.Models
 {
     /// <summary>
+    /// Элемент, размеры которого вычисляются автоматически.
+    /// </summary>
+    public interface IAutoSizedElement
+    {
+    }
+
+    /// <summary>
     /// Элемент с выравниванием текста.
     /// </summary>
     public interface IAlignedElement
@@ -24,6 +31,22 @@ namespace tdg_dash_studio.Models
     {
         double Xc { get; set; }
         double Yc { get; set; }
+    }
+
+    /// <summary>
+    /// Элемент, который ссылается на цвет из библиотеки.
+    /// </summary>
+    public interface IColorAssetElement
+    {
+        string ColorAssetId { get; set; }
+    }
+
+    /// <summary>
+    /// Элемент, который ссылается на изображение из библиотеки.
+    /// </summary>
+    public interface IImageAssetElement
+    {
+        string ImageAssetId { get; set; }
     }
 
     /// <summary>

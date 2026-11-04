@@ -5,15 +5,19 @@
 // Реализуют INotifyPropertyChanged там, где требуется реакция UI на изменения.
 // 
 // Автор: Likus
-// 20.10.2026
+// 04.11.2026
 // ============================================================================
 
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
+using Avalonia.Media;
+using Avalonia.Media.Fonts;
 
 namespace tdg_dash_studio.Models
 {
@@ -149,6 +153,10 @@ namespace tdg_dash_studio.Models
     /// </summary>
     public class FontAsset
     {
+        private static readonly HashSet<string> RegisteredCollections = new();
+        private FontFamily? _fontFamily;
+        private bool _fontFamilyLoaded;
+
         /// <summary>
         /// Короткий стабильный ID (8 символов).
         /// </summary>
@@ -172,5 +180,44 @@ namespace tdg_dash_studio.Models
             AppDomain.CurrentDomain.BaseDirectory, 
             "_work", 
             RelativePath);
+
+        /// <summary>
+        /// Шрифт Avalonia, загруженный из файла. Не сохраняется в JSON.
+        /// </summary>
+        [JsonIgnore]
+        public FontFamily? FontFamily
+        {
+            get
+            {
+                if (_fontFamilyLoaded) return _fontFamily;
+                _fontFamilyLoaded = true;
+
+                try
+                {
+                    if (string.IsNullOrEmpty(FullPath) || !File.Exists(FullPath))
+                        return null;
+
+                    var key = new Uri($"fonts:{Id}");
+                    var collection = new EmbeddedFontCollection(
+                        key,
+                        new Uri(Path.GetFullPath(FullPath)));
+
+                    var family = collection.FirstOrDefault();
+                    if (family is null)
+                        return null;
+
+                    if (RegisteredCollections.Add(key.ToString()))
+                        FontManager.Current.AddFontCollection(collection);
+
+                    _fontFamily = new FontFamily(key, family.Name);
+                }
+                catch
+                {
+                    _fontFamily = null;
+                }
+
+                return _fontFamily;
+            }
+        }
     }
 }
