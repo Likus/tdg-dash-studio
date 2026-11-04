@@ -6,7 +6,7 @@
 // Отменяет изменение по Escape (не снимая выделение).
 // 
 // Автор: Likus
-// 10.2026
+// 04.11.2026
 // ============================================================================
 
 using System;
@@ -109,9 +109,12 @@ namespace tdg_dash_studio.Views.Components
                     if (HeightBox.Text != el.Height.ToString("0.##"))
                         HeightBox.Text = el.Height.ToString("0.##");
                     break;
-                case nameof(Element.Rotation):
-                    if (RotationBox.Text != el.Rotation.ToString("0.#"))
-                        RotationBox.Text = el.Rotation.ToString("0.#");
+                case nameof(IRotatable.Rotation):
+                    if (el is IRotatable rotatable &&
+                        RotationBox.Text != rotatable.Rotation.ToString("0.#"))
+                    {
+                        RotationBox.Text = rotatable.Rotation.ToString("0.#");
+                    }
                     break;
             }
         }
@@ -137,7 +140,11 @@ namespace tdg_dash_studio.Views.Components
             YBox.Text = el.Y.ToString("0.##");
             WidthBox.Text = el.Width.ToString("0.##");
             HeightBox.Text = el.Height.ToString("0.##");
-            RotationBox.Text = el.Rotation.ToString("0.#");
+            RotationBox.Text = el is IRotatable rotatable
+                ? rotatable.Rotation.ToString("0.#")
+                : "0";
+            RotationPanel.IsVisible = el is IRotatable;
+            RotationBox.IsEnabled = el is IRotatable;
         }
 
         private void TextBox_KeyDown(object? sender, KeyEventArgs e)

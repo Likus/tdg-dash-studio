@@ -63,7 +63,7 @@
                     </StackPanel>
                 </Grid>
 
-                <StackPanel Spacing="4">
+                <StackPanel x:Name="RotationPanel" Spacing="4">
                     <TextBlock Text="Поворот (°)" Foreground="#AAAAAA" FontSize="12"/>
                     <TextBox x:Name="RotationBox" 
                             Background="#1E1E1E" 

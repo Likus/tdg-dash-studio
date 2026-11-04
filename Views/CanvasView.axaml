@@ -3,10 +3,18 @@
              xmlns:components="using:tdg_dash_studio.Views.Components"
              x:Class="tdg_dash_studio.Views.CanvasView">
     
-    <Grid>
-        <Canvas x:Name="ElementsCanvas" Background="#1E1E1E">
-            <components:SelectionFrame x:Name="SelectionFrameControl" IsVisible="False"/>
-        </Canvas>
+    <Grid Background="#2D2D30">
+        <Viewbox Stretch="Uniform"
+                 StretchDirection="DownOnly"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center">
+            <Canvas x:Name="ElementsCanvas"
+                    Width="1024"
+                    Height="600"
+                    Background="#000000">
+                <components:SelectionFrame x:Name="SelectionFrameControl" IsVisible="False"/>
+            </Canvas>
+        </Viewbox>
     </Grid>
     
 </UserControl>

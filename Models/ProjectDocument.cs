@@ -5,10 +5,12 @@
 // Не содержат бизнес-логики, используются исключительно для сохранения/загрузки.
 // 
 // Автор: Likus
-// 20.10.2026
+// 04.11.2026
 // ============================================================================
 
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
+using tdg_dash_studio.Models.Serialization;
 
 namespace tdg_dash_studio.Models
 {
@@ -36,6 +38,7 @@ namespace tdg_dash_studio.Models
         /// Плоский список всех элементов на всех страницах.
         /// Страница элемента определяется его свойством Page.
         /// </summary>
+        [JsonConverter(typeof(ElementListJsonConverter))]
         public List<Element>? Elements { get; set; }
     }
     /// <summary>

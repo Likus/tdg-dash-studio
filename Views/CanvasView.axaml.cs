@@ -5,7 +5,7 @@
 // Подписывается на изменения EditorState и обновляет визуальное представление.
 // 
 // Автор: Likus
-// 10.2026
+// 04.11.2026
 // ============================================================================
 
 using System;
@@ -159,25 +159,25 @@ namespace tdg_dash_studio.Views
             if (sender is not Element element) return;
             if (!_elementVisuals.TryGetValue(element, out var visual)) return;
 
-            visual.Width = element.Width;
-            visual.Height = element.Height;
-            Canvas.SetLeft(visual, element.X);
-            Canvas.SetTop(visual, element.Y);
+            var bounds = ElementGeometry.GetBounds(element);
+            visual.Width = bounds.Width;
+            visual.Height = bounds.Height;
+            Canvas.SetLeft(visual, bounds.X);
+            Canvas.SetTop(visual, bounds.Y);
 
-            visual.RenderTransform = new RotateTransform(element.Rotation);
+            visual.RenderTransform = new RotateTransform(GetRotation(element));
             visual.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
 
             if (visual.Child is TextBlock text)
                 text.Text = element.Name;
 
-            if (e.PropertyName == nameof(Element.ColorAssetId) ||
-                e.PropertyName == nameof(Element.SecondaryColorAssetId) ||
-                e.PropertyName == nameof(Element.FillMode) ||
-                e.PropertyName == nameof(Element.Type))
+            if (e.PropertyName == nameof(RectangleElement.ColorAssetId) ||
+                e.PropertyName == nameof(RectangleElement.SecondaryColorAssetId) ||
+                e.PropertyName == nameof(RectangleElement.FillMode))
             {
-                if (element.Type == ElementType.Rectangle)
+                if (element is RectangleElement rectangle)
                 {
-                    visual.Background = CreateRectangleBackground(element);
+                    visual.Background = CreateRectangleBackground(rectangle);
                 }
             }
 
@@ -198,9 +198,9 @@ namespace tdg_dash_studio.Views
                 BorderThickness = new Thickness(1),
             };
 
-            if (element.Type == ElementType.Rectangle)
+            if (element is RectangleElement rectangle)
             {
-                border.Background = CreateRectangleBackground(element);
+                border.Background = CreateRectangleBackground(rectangle);
             }
             else
             {
@@ -215,10 +215,11 @@ namespace tdg_dash_studio.Views
                 };
             }
 
-            Canvas.SetLeft(border, element.X);
-            Canvas.SetTop(border, element.Y);
+            var bounds = ElementGeometry.GetBounds(element);
+            Canvas.SetLeft(border, bounds.X);
+            Canvas.SetTop(border, bounds.Y);
 
-            border.RenderTransform = new RotateTransform(element.Rotation);
+            border.RenderTransform = new RotateTransform(GetRotation(element));
             border.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
 
             border.PointerPressed += (sender, e) => OnElementPointerPressed(element, border, e);
@@ -268,10 +269,11 @@ namespace tdg_dash_studio.Views
             }
 
             SelectionFrameControl.IsVisible = true;
-            Canvas.SetLeft(SelectionFrameControl, selected.X);
-            Canvas.SetTop(SelectionFrameControl, selected.Y);
+            var bounds = ElementGeometry.GetBounds(selected);
+            Canvas.SetLeft(SelectionFrameControl, bounds.X);
+            Canvas.SetTop(SelectionFrameControl, bounds.Y);
             
-            SelectionFrameControl.UpdatePosition(selected.Width, selected.Height, selected.Rotation);
+            SelectionFrameControl.UpdatePosition(bounds.Width, bounds.Height, GetRotation(selected));
         }
 
         /// <summary>
@@ -369,8 +371,9 @@ namespace tdg_dash_studio.Views
             var deltaY = currentMouse.Y - _resizeStartMouse.Y;
 
             var element = _viewModel.SelectedElement;
+            if (element.Anchor != ElementAnchor.TopLeft) return;
 
-            double theta = element.Rotation * Math.PI / 180.0;
+            double theta = GetRotation(element) * Math.PI / 180.0;
             double cos = Math.Cos(theta);
             double sin = Math.Sin(theta);
 
@@ -474,11 +477,11 @@ namespace tdg_dash_studio.Views
         /// </summary>
         private void OnRotateHandlePressed(object? sender, PointerPressedEventArgs e)
         {
-            if (_viewModel?.SelectedElement == null) return;
+            if (_viewModel?.SelectedElement is not IRotatable rotatable) return;
             if (!e.GetCurrentPoint(ElementsCanvas).Properties.IsLeftButtonPressed) return;
 
             _isRotating = true;
-            _rotateStartAngle = _viewModel.SelectedElement.Rotation;
+            _rotateStartAngle = rotatable.Rotation;
 
             if (sender is Border handle)
             {
@@ -493,7 +496,7 @@ namespace tdg_dash_studio.Views
         /// </summary>
         private void OnRotateHandleMoved(object? sender, PointerEventArgs e)
         {
-            if (!_isRotating || _viewModel?.SelectedElement == null) return;
+            if (!_isRotating || _viewModel?.SelectedElement is not IRotatable rotatable) return;
             if (!e.GetCurrentPoint(ElementsCanvas).Properties.IsLeftButtonPressed) return;
 
             var element = _viewModel.SelectedElement;
@@ -508,7 +511,7 @@ namespace tdg_dash_studio.Views
             double angleRadians = Math.Atan2(dy, dx);
             double angleDegrees = angleRadians * (180.0 / Math.PI) + 90.0;
 
-            element.Rotation = Math.Round(angleDegrees, 1);
+            rotatable.Rotation = Math.Round(angleDegrees, 1);
         }
 
         /// <summary>
@@ -516,11 +519,11 @@ namespace tdg_dash_studio.Views
         /// </summary>
         private void OnRotateHandleReleased(object? sender, PointerReleasedEventArgs e)
         {
-            if (!_isRotating || _viewModel?.SelectedElement == null) return;
+            if (!_isRotating || _viewModel?.SelectedElement is not IRotatable rotatable) return;
 
             var element = _viewModel.SelectedElement;
             
-            double delta = Math.Abs(element.Rotation - _rotateStartAngle);
+            double delta = Math.Abs(rotatable.Rotation - _rotateStartAngle);
             if (delta > 180) delta = 360 - delta;
 
             if (delta > 0.5)
@@ -528,7 +531,7 @@ namespace tdg_dash_studio.Views
                 var command = new Services.Commands.RotateElement(
                     element,
                     _rotateStartAngle,
-                    element.Rotation
+                    rotatable.Rotation
                 );
 
                 _viewModel.Project.History.Execute(command);
@@ -542,9 +545,15 @@ namespace tdg_dash_studio.Views
         }
 
         /// <summary>
+        /// Возвращает угол поворота элемента или 0, если тип не поддерживает поворот.
+        /// </summary>
+        private static double GetRotation(Element element) =>
+            element is IRotatable rotatable ? rotatable.Rotation : 0;
+
+        /// <summary>
         /// Получает кисть (Brush) для заливки прямоугольника на основе его свойств.
         /// </summary>
-        private IBrush CreateRectangleBackground(Element element)
+        private IBrush CreateRectangleBackground(RectangleElement element)
         {
             var primaryBrush = GetBrushFromAssetId(element.ColorAssetId);
             

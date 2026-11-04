@@ -4,7 +4,7 @@
 // Реестр типов элементов.
 // 
 // Автор: Likus
-// 10.2026
+// 04.11.2026
 // ============================================================================
 
 using System.Collections.Generic;
@@ -28,7 +28,8 @@ namespace tdg_dash_studio.Services
                 DisplayName = "Прямоугольник",
                 DefaultWidth = 100,
                 DefaultHeight = 100,
-                RequiresColor = true
+                RequiresColor = true,
+                RotationPolicy = RotationPolicy.Baked
             });
 
             Register(new ElementTypeDescriptor
@@ -38,7 +39,8 @@ namespace tdg_dash_studio.Services
                 DefaultWidth = 150,
                 DefaultHeight = 30,
                 RequiresFont = true,
-                RequiresColor = true
+                RequiresColor = true,
+                RotationPolicy = RotationPolicy.Baked
             });
 
             Register(new ElementTypeDescriptor
@@ -47,7 +49,8 @@ namespace tdg_dash_studio.Services
                 DisplayName = "Изображение",
                 DefaultWidth = 100,
                 DefaultHeight = 100,
-                RequiresImage = true
+                RequiresImage = true,
+                RotationPolicy = RotationPolicy.Baked
             });
 
             Register(new ElementTypeDescriptor
@@ -57,13 +60,14 @@ namespace tdg_dash_studio.Services
                 DefaultWidth = 100,
                 DefaultHeight = 100,
                 RequiresImage = true,
-                RequiresColor = true
+                RequiresColor = true,
+                RotationPolicy = RotationPolicy.Baked
             });
 
-            Register(new ElementTypeDescriptor { Type = ElementType.Arrow, DisplayName = "Стрелка", RequiresImage = true });
+            Register(new ElementTypeDescriptor { Type = ElementType.Arrow, DisplayName = "Стрелка", RequiresImage = true, RotationPolicy = RotationPolicy.BakedBasePlusSignal });
             Register(new ElementTypeDescriptor { Type = ElementType.BarT, DisplayName = "Бар (T)", RequiresImage = true });
             Register(new ElementTypeDescriptor { Type = ElementType.BarL, DisplayName = "Бар (L)", RequiresImage = true });
-            Register(new ElementTypeDescriptor { Type = ElementType.BarS, DisplayName = "Бар (S)", RequiresColor = true });
+            Register(new ElementTypeDescriptor { Type = ElementType.BarS, DisplayName = "Бар (S)", RequiresColor = true, RotationPolicy = RotationPolicy.AnglesOnly });
             Register(new ElementTypeDescriptor { Type = ElementType.Digit, DisplayName = "Цифры", RequiresFont = true, RequiresColor = true });
             Register(new ElementTypeDescriptor { Type = ElementType.Ticks, DisplayName = "Шкала", RequiresImage = true, RequiresColor = true });
         }

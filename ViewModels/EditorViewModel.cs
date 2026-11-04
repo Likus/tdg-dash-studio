@@ -4,7 +4,7 @@
 // Управляет выделением элементов, их свойствами и манипуляциями на холсте.
 // 
 // Автор: Likus
-// 10.2026
+// 04.11.2026
 // ============================================================================
 
 using System;
@@ -69,11 +69,11 @@ namespace tdg_dash_studio.ViewModels
                     if (value != null)
                         value.PropertyChanged += OnSelectedElementPropertyChanged;
 
-                    if (value != null)
+                    if (value is RectangleElement rectangle)
                     {
-                        _selectedFillModeIndex = (int)value.FillMode;
-                        _selectedFillColor = string.IsNullOrEmpty(value.ColorAssetId) ? null : _assets.FindColorById(value.ColorAssetId);
-                        _selectedSecondaryColor = string.IsNullOrEmpty(value.SecondaryColorAssetId) ? null : _assets.FindColorById(value.SecondaryColorAssetId);
+                        _selectedFillModeIndex = (int)rectangle.FillMode;
+                        _selectedFillColor = string.IsNullOrEmpty(rectangle.ColorAssetId) ? null : _assets.FindColorById(rectangle.ColorAssetId);
+                        _selectedSecondaryColor = string.IsNullOrEmpty(rectangle.SecondaryColorAssetId) ? null : _assets.FindColorById(rectangle.SecondaryColorAssetId);
                     }
                     else
                     {
@@ -101,13 +101,13 @@ namespace tdg_dash_studio.ViewModels
         /// </summary>
         private void OnSelectedElementPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (sender is not Element element) return;
+            if (sender is not RectangleElement rectangle) return;
 
             switch (e.PropertyName)
             {
-                case nameof(Element.FillMode):
+                case nameof(RectangleElement.FillMode):
                 {
-                    int mode = (int)element.FillMode;
+                    int mode = (int)rectangle.FillMode;
                     if (_selectedFillModeIndex != mode)
                     {
                         _selectedFillModeIndex = mode;
@@ -117,9 +117,9 @@ namespace tdg_dash_studio.ViewModels
                     break;
                 }
 
-                case nameof(Element.ColorAssetId):
+                case nameof(RectangleElement.ColorAssetId):
                 {
-                    var color = string.IsNullOrEmpty(element.ColorAssetId) ? null : _assets.FindColorById(element.ColorAssetId);
+                    var color = string.IsNullOrEmpty(rectangle.ColorAssetId) ? null : _assets.FindColorById(rectangle.ColorAssetId);
                     if (!ReferenceEquals(_selectedFillColor, color))
                     {
                         _selectedFillColor = color;
@@ -128,9 +128,9 @@ namespace tdg_dash_studio.ViewModels
                     break;
                 }
 
-                case nameof(Element.SecondaryColorAssetId):
+                case nameof(RectangleElement.SecondaryColorAssetId):
                 {
-                    var color = string.IsNullOrEmpty(element.SecondaryColorAssetId) ? null : _assets.FindColorById(element.SecondaryColorAssetId);
+                    var color = string.IsNullOrEmpty(rectangle.SecondaryColorAssetId) ? null : _assets.FindColorById(rectangle.SecondaryColorAssetId);
                     if (!ReferenceEquals(_selectedSecondaryColor, color))
                     {
                         _selectedSecondaryColor = color;
@@ -160,15 +160,15 @@ namespace tdg_dash_studio.ViewModels
             {
                 if (SetProperty(ref _selectedFillModeIndex, value))
                 {
-                    if (SelectedElement != null && value >= 0 && value < FillModeOptions.Length)
+                    if (SelectedElement is RectangleElement rectangle && value >= 0 && value < FillModeOptions.Length)
                     {
-                        var oldMode = SelectedElement.FillMode;
+                        var oldMode = rectangle.FillMode;
                         var newMode = (RectangleFillMode)value;
 
                         if (oldMode != newMode)
                         {
                             var command = new ChangeProperty<RectangleFillMode>(
-                                SelectedElement, (el, v) => el.FillMode = v, oldMode, newMode, "FillMode");
+                                rectangle, (el, v) => ((RectangleElement)el).FillMode = v, oldMode, newMode, "FillMode");
                             _history.Execute(command);
                         }
                     }
@@ -185,15 +185,15 @@ namespace tdg_dash_studio.ViewModels
             {
                 if (SetProperty(ref _selectedFillColor, value))
                 {
-                    if (SelectedElement != null)
+                    if (SelectedElement is RectangleElement rectangle)
                     {
-                        var oldId = SelectedElement.ColorAssetId;
+                        var oldId = rectangle.ColorAssetId;
                         var newId = value?.Id ?? "";
 
                         if (oldId != newId)
                         {
                             var command = new ChangeProperty<string>(
-                                SelectedElement, (el, v) => el.ColorAssetId = v, oldId, newId, "ColorAssetId");
+                                rectangle, (el, v) => ((RectangleElement)el).ColorAssetId = v, oldId, newId, "ColorAssetId");
                             _history.Execute(command);
                         }
                     }
@@ -209,15 +209,15 @@ namespace tdg_dash_studio.ViewModels
             {
                 if (SetProperty(ref _selectedSecondaryColor, value))
                 {
-                    if (SelectedElement != null)
+                    if (SelectedElement is RectangleElement rectangle)
                     {
-                        var oldId = SelectedElement.SecondaryColorAssetId;
+                        var oldId = rectangle.SecondaryColorAssetId;
                         var newId = value?.Id ?? "";
 
                         if (oldId != newId)
                         {
                             var command = new ChangeProperty<string>(
-                                SelectedElement, (el, v) => el.SecondaryColorAssetId = v, oldId, newId, "SecondaryColorAssetId");
+                                rectangle, (el, v) => ((RectangleElement)el).SecondaryColorAssetId = v, oldId, newId, "SecondaryColorAssetId");
                             _history.Execute(command);
                         }
                     }
@@ -303,14 +303,17 @@ namespace tdg_dash_studio.ViewModels
                     _notificationService.ShowError("Высота должна быть числом > 0");
                     return false;
 
-                case nameof(Element.Rotation):
+                case nameof(IRotatable.Rotation):
+                    if (SelectedElement is not IRotatable rotatable)
+                        return false;
+
                     if (double.TryParse(rawValue, System.Globalization.NumberStyles.Any, culture, out double r))
                     {
                         r = r % 360;
                         if (r < 0) r += 360;
-                        var old = SelectedElement.Rotation;
+                        var old = rotatable.Rotation;
                         var command = new ChangeProperty<double>(
-                            SelectedElement, (el, v) => el.Rotation = v, old, r, "Rotation");
+                            SelectedElement, (el, v) => ((IRotatable)el).Rotation = v, old, r, "Rotation");
                         _history.Execute(command);
                         return true;
                     }
@@ -372,9 +375,8 @@ namespace tdg_dash_studio.ViewModels
             var descriptor = new ElementTypeRegistry().GetDescriptor(ElementType.Rectangle);
             int offset = (_editor.Elements.Count % 10) * 20;
 
-            var newElement = new Element
+            var newElement = new RectangleElement
             {
-                Type = ElementType.Rectangle,
                 Name = $"Прямоугольник {_editor.Elements.Count + 1}",
                 X = 100 + offset, Y = 100 + offset,
                 Width = descriptor.DefaultWidth, Height = descriptor.DefaultHeight,

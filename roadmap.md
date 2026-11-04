@@ -194,13 +194,16 @@ project.tdgds  (ZIP-архив)
 - [X] Зафиксировать систему координат по типам (левый верх, край по выравниванию, центр, точка вращения).
 
 ### Рефакторинг модели Element
-- [ ] Разделить общие и частные свойства по матрице из спецификации.
-- [ ] Перенести `Rotation` из общих свойств в частные:
-  - [ ] RECTANGLE, IMAGE, PICTOGRAM, TEXT — поворот запекается.
-  - [ ] ARROW — базовый поворот + сигнальный диапазон.
-  - [ ] BAR_S — только `FIRST_ANGLE`/`LAST_ANGLE`.
-  - [ ] DIGT, BAR_T, BAR_L, TICKS — поворот запрещён.
-- [ ] Учесть якоря `X`/`Y` по типам: TEXT/DIGT — край по `ALIGNMENT`, ARROW — точка вращения, BAR_S/TICKS — центр.
+- [X] Вынести общие свойства в абстрактный `Element`.
+- [X] Разделить частные свойства по типам: `RectangleElement`, `ImageElement`, `PictogramElement`, `TextElement`, `ArrowElement`, `BarTElement`, `BarLElement`, `BarSElement`, `DigitElement`, `TicksElement`.
+- [X] Ввести `IRotatable` и `RotationPolicy`; убрать `Rotation` из общего `Element`.
+- [X] Полиморфная сериализация элементов по полю `Type`.
+- [X] Перенести `Rotation` в частные свойства:
+  - [X] RECTANGLE, IMAGE, PICTOGRAM, TEXT — поворот запекается.
+  - [X] ARROW — базовый поворот + сигнальный диапазон.
+  - [X] BAR_S — только `FIRST_ANGLE`/`LAST_ANGLE`.
+  - [X] DIGT, BAR_T, BAR_L, TICKS — поворот запрещён.
+- [X] Учесть якоря `X`/`Y` по типам: TEXT/DIGT — край по `ALIGNMENT`, ARROW — точка вращения, BAR_S/TICKS — центр.
 
 ### Тулбар из реестра типов
 - [ ] Иконки типов элементов (emoji) в `ElementTypeDescriptor`.
@@ -225,7 +228,7 @@ project.tdgds  (ZIP-архив)
 - [ ] Панели свойств для каждого типа
 - [ ] Учёт выравнивания при отрисовке и в рамке выделения
 - [ ] Градиенты в редакторе (`LinearGradientBrush` для H_SHADE / V_SHADE)
-- [ ] Сделать все свойства `Element` наблюдаемыми (`SetProperty`)
+- [X] Сделать все свойства `Element` наблюдаемыми (`SetProperty`)
 
 ---
 

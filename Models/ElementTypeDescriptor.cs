@@ -4,7 +4,7 @@
 // Дескриптор типа элемента: метаданные для создания и отображения.
 // 
 // Автор: Likus
-// 10.2026
+// 04.11.2026
 // ============================================================================
 
 namespace tdg_dash_studio.Models
@@ -22,5 +22,10 @@ namespace tdg_dash_studio.Models
         public bool RequiresImage { get; init; }
         public bool RequiresColor { get; init; }
         public bool RequiresFont { get; init; }
+
+        /// <summary>
+        /// Допустимая политика поворота для этого типа.
+        /// </summary>
+        public RotationPolicy RotationPolicy { get; init; } = RotationPolicy.None;
     }
 }
