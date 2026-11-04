@@ -2,170 +2,115 @@
 // Element.cs
 // ============================================================================
 // Базовая модель элемента на холсте.
-// Реализует INotifyPropertyChanged для двустороннего Binding в MVVM.
+// Хранит только общие свойства; всё специфичное — в наследниках.
 // 
 // Автор: Likus
-// 10.2026
+// 04.11.2026
 // ============================================================================
 
 using System;
-using System.ComponentModel;
-using System.Runtime.CompilerServices;
 
 namespace tdg_dash_studio.Models
 {
     /// <summary>
-    /// Режимы заливки для прямоугольников.
+    /// Базовая модель визуального элемента на холсте редактора.
     /// </summary>
-    public enum RectangleFillMode
-    {
-        Solid,              // Сплошной цвет
-        VerticalGradient,   // Вертикальный градиент
-        HorizontalGradient  // Горизонтальный градиент
-    }
-
-    /// <summary>
-    /// Представляет визуальный элемент на холсте редактора.
-    /// </summary>
-    public class Element : ObservableObject
+    public abstract class Element : ObservableObject
     {
         private string _name = "Element";
+        private int _page = 1;
         private double _x;
         private double _y;
         private double _width = 100;
         private double _height = 100;
-        private double _rotation;
-        private bool _visible = true;
-        private ElementType _type = ElementType.Rectangle;
-        
-        // Поля для заливки (добавлены)
-        private RectangleFillMode _fillMode = RectangleFillMode.Solid;
-        private string _colorAssetId = "";
-        private string _secondaryColorAssetId = "";
+        private string _enableExpression = "HI";
+        private string _group = "";
 
         /// <summary>
         /// Стабильный уникальный идентификатор элемента (без дефисов).
         /// </summary>
-        public string Id { get; set; } = Guid.NewGuid().ToString("N");
+        public string Id { get; init; } = Guid.NewGuid().ToString("N");
 
         /// <summary>
-        /// Тип элемента.
+        /// Тип элемента. Определяется наследником.
         /// </summary>
-        public ElementType Type
-        {
-            get => _type;
-            set => SetProperty(ref _type, value);
-        }
+        public abstract ElementType Type { get; }
+
+        /// <summary>
+        /// Смысл координат X/Y у элемента.
+        /// </summary>
+        public virtual ElementAnchor Anchor => ElementAnchor.TopLeft;
 
         /// <summary>
         /// Номер страницы, к которой привязан элемент (1-10).
         /// </summary>
-        public int Page { get; set; } = 1;
+        public int Page
+        {
+            get => _page;
+            set => SetProperty(ref _page, value);
+        }
 
         /// <summary>
         /// Отображаемое имя элемента в списке и на холсте.
         /// </summary>
-        public string Name 
-        { 
-            get => _name; 
-            set => SetProperty(ref _name, value); 
+        public string Name
+        {
+            get => _name;
+            set => SetProperty(ref _name, value);
         }
 
         /// <summary>
         /// Координата X левого верхнего угла элемента относительно холста.
         /// </summary>
         public double X
-        { 
-            get => _x; 
-            set => SetProperty(ref _x, value); 
+        {
+            get => _x;
+            set => SetProperty(ref _x, value);
         }
 
         /// <summary>
         /// Координата Y левого верхнего угла элемента относительно холста.
         /// </summary>
-        public double Y 
-        { 
-            get => _y; 
-            set => SetProperty(ref _y, value); 
+        public double Y
+        {
+            get => _y;
+            set => SetProperty(ref _y, value);
         }
 
         /// <summary>
         /// Ширина элемента в пикселях.
         /// </summary>
-        public double Width 
-        { 
-            get => _width; 
-            set => SetProperty(ref _width, value); 
+        public double Width
+        {
+            get => _width;
+            set => SetProperty(ref _width, value);
         }
 
         /// <summary>
         /// Высота элемента в пикселях.
         /// </summary>
-        public double Height 
-        { 
-            get => _height; 
-            set => SetProperty(ref _height, value); 
+        public double Height
+        {
+            get => _height;
+            set => SetProperty(ref _height, value);
         }
 
         /// <summary>
-        /// Угол поворота элемента в градусах (по часовой стрелке).
+        /// Условие видимости/активности (поле ENABLE в scr.txt).
         /// </summary>
-        public double Rotation 
-        { 
-            get => _rotation; 
-            set => SetProperty(ref _rotation, value); 
+        public string EnableExpression
+        {
+            get => _enableExpression;
+            set => SetProperty(ref _enableExpression, value);
         }
 
         /// <summary>
-        /// Флаг видимости элемента на холсте.
+        /// Логическая группа элемента (поле GROUP в scr.txt).
         /// </summary>
-        public bool Visible 
-        { 
-            get => _visible; 
-            set => SetProperty(ref _visible, value); 
-        }
-
-        /// <summary>
-        /// Текстовое содержимое (используется для типов TEXT, DIGIT).
-        /// </summary>
-        public string Text { get; set; } = ""; 
-
-        /// <summary>
-        /// Стабильный ID изображения из библиотеки (пустая строка = не используется).
-        /// </summary>
-        public string ImageAssetId { get; set; } = ""; 
-
-        /// <summary>
-        /// Стабильный ID шрифта из библиотеки (для TEXT, DIGIT).
-        /// </summary>
-        public string FontAssetId { get; set; } = "";    
-
-        /// <summary>
-        /// Стабильный ID основного цвета из библиотеки (для заливки прямоугольника или цвета текста).
-        /// Изменено на SetProperty для корректного уведомления UI и отслеживания IsDirty.
-        /// </summary>
-        public string ColorAssetId 
-        { 
-            get => _colorAssetId; 
-            set => SetProperty(ref _colorAssetId, value); 
-        }
-
-        /// <summary>
-        /// Режим заливки (актуально для типа Rectangle).
-        /// </summary>
-        public RectangleFillMode FillMode 
-        { 
-            get => _fillMode; 
-            set => SetProperty(ref _fillMode, value); 
-        }
-
-        /// <summary>
-        /// Стабильный ID вторичного цвета из библиотеки (для градиентной заливки прямоугольника).
-        /// </summary>
-        public string SecondaryColorAssetId 
-        { 
-            get => _secondaryColorAssetId; 
-            set => SetProperty(ref _secondaryColorAssetId, value); 
+        public string Group
+        {
+            get => _group;
+            set => SetProperty(ref _group, value);
         }
     }
 }

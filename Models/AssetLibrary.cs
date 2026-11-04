@@ -9,7 +9,7 @@
 // копирует только те файлы, что присутствуют в коллекциях.
 //
 // Автор: Likus
-// 21.10.2026
+// 04.11.2026
 // ============================================================================
 
 using System;
@@ -166,10 +166,38 @@ namespace tdg_dash_studio.Models
         /// <returns>True, если хотя бы один элемент ссылается на этот ассет.</returns>
         public bool IsAssetUsed(string assetId, IEnumerable<Element> elements)
         {
-            return elements.Any(e => 
-                e.ImageAssetId == assetId || 
-                e.ColorAssetId == assetId || 
-                e.FontAssetId == assetId);
+            return elements.Any(e => e switch
+            {
+                RectangleElement rectangle =>
+                    rectangle.ColorAssetId == assetId ||
+                    rectangle.SecondaryColorAssetId == assetId,
+                ImageElement image =>
+                    image.ImageAssetId == assetId,
+                PictogramElement pictogram =>
+                    pictogram.ImageAssetId == assetId ||
+                    pictogram.ColorAssetId == assetId,
+                TextElement text =>
+                    text.FontAssetId == assetId ||
+                    text.ColorAssetId == assetId,
+                ArrowElement arrow =>
+                    arrow.ImageAssetId == assetId,
+                BarTElement barT =>
+                    barT.ImageAssetId == assetId ||
+                    barT.ColorAssetId == assetId,
+                BarLElement barL =>
+                    barL.Image1AssetId == assetId ||
+                    barL.Image2AssetId == assetId,
+                BarSElement barS =>
+                    barS.Color1AssetId == assetId ||
+                    barS.Color2AssetId == assetId,
+                DigitElement digit =>
+                    digit.FontAssetId == assetId ||
+                    digit.ColorAssetId == assetId,
+                TicksElement ticks =>
+                    ticks.ImageAssetId == assetId ||
+                    ticks.ColorAssetId == assetId,
+                _ => false
+            });
         }
     
         /// <summary>
@@ -180,7 +208,6 @@ namespace tdg_dash_studio.Models
         /// <returns>Количество удалённых ассетов по каждому типу.</returns>
         public (int ImagesRemoved, int ColorsRemoved, int FontsRemoved) RemoveUnusedAssets(IEnumerable<Element> elements)
         {
-            // Материализуем в список, чтобы избежать проблем с модификацией коллекции во время итерации
             var elementsList = elements.ToList();
 
             var unusedImages = _images.Where(img => !IsAssetUsed(img.Id, elementsList)).ToList();

@@ -24,7 +24,6 @@ namespace tdg_dash_studio.Services
     /// </summary>
     public class NotificationService : IDisposable
     {
-        // Должно совпадать с Duration анимации Opacity в NotificationToast.axaml.
         private static readonly TimeSpan FadeOutDuration = TimeSpan.FromMilliseconds(300);
 
         private readonly ObservableCollection<Notification> _notifications = new();
@@ -58,13 +57,10 @@ namespace tdg_dash_studio.Services
             if (notification.IsClosing) return;
             if (!_timers.TryGetValue(notification.Id, out var timers)) return;
 
-            // Отменяем таймер автозакрытия: пользователь уже решил.
             timers.Lifetime?.Stop();
 
-            // Запускаем анимацию в View.
             notification.IsClosing = true;
 
-            // Удаляем из коллекции только после завершения анимации.
             var removal = new DispatcherTimer { Interval = FadeOutDuration };
             removal.Tick += (_, _) =>
             {
@@ -82,8 +78,6 @@ namespace tdg_dash_studio.Services
 
             var notification = new Notification(message, type);
 
-            // Кнопка "×" в View вызывает Notification.RequestClose(),
-            // который приходит сюда — в единую точку закрытия.
             notification.CloseRequested += (_, _) => Dismiss(notification);
 
             var lifetime = new DispatcherTimer { Interval = duration };

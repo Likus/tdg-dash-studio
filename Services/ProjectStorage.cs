@@ -27,6 +27,14 @@ namespace tdg_dash_studio.Services
         private const string ProjectFileName = "project.json";
         private const string ChecksumFileName = "checksum.sha256";
 
+        private readonly List<string> _loadWarnings = new();
+
+        /// <summary>
+        /// Некритичные замечания, возникшие при последней загрузке project.json
+        /// (например, более новая версия формата). Очищаются при каждом чтении.
+        /// </summary>
+        public IReadOnlyList<string> LoadWarnings => _loadWarnings;
+
         /// <summary>
         /// Создаёт экземпляр ProjectStorage.
         /// Рабочая папка _work/ будет создана рядом с исполняемым файлом приложения.
@@ -71,7 +79,6 @@ namespace tdg_dash_studio.Services
             var relativePath = Path.Combine("assets", "images", fileName);
             var destPath = Path.Combine(_workDir, relativePath);
             
-            // Если файл с таким именем уже есть, добавляем GUID
             if (File.Exists(destPath))
             {
                 var ext = Path.GetExtension(fileName);
@@ -96,7 +103,6 @@ namespace tdg_dash_studio.Services
             var relativePath = Path.Combine("assets", "fonts", fileName);
             var destPath = Path.Combine(_workDir, relativePath);
             
-            // Если файл с таким именем уже есть, добавляем GUID
             if (File.Exists(destPath))
             {
                 var ext = Path.GetExtension(fileName);
@@ -120,7 +126,7 @@ namespace tdg_dash_studio.Services
             
             var options = new JsonSerializerOptions
             {
-                WriteIndented = true  // Для читаемости (можно убрать в production)
+                WriteIndented = true
             };
             
             var json = JsonSerializer.Serialize(document, options);
@@ -129,19 +135,107 @@ namespace tdg_dash_studio.Services
 
         /// <summary>
         /// Загружает ProjectDocument из project.json внутри рабочей папки.
+        /// Проверяет формат и версию: несовместимый файл отклоняется с понятной ошибкой,
+        /// а некритичные расхождения (например, более новая версия) попадают в LoadWarnings.
         /// </summary>
         /// <returns>Документ проекта или null, если файл не существует.</returns>
+        /// <exception cref="InvalidDataException">Файл повреждён или создан другим приложением.</exception>
         public ProjectDocument? LoadProjectJson()
         {
+            _loadWarnings.Clear();
+
             var jsonPath = Path.Combine(_workDir, ProjectFileName);
             
             if (!File.Exists(jsonPath))
             {
                 return null;
             }
-            
-            var json = File.ReadAllText(jsonPath);
-            return JsonSerializer.Deserialize<ProjectDocument>(json);
+
+            ProjectDocument? document;
+            try
+            {
+                var json = File.ReadAllText(jsonPath);
+                document = JsonSerializer.Deserialize<ProjectDocument>(json);
+            }
+            catch (JsonException ex)
+            {
+                throw new InvalidDataException("Файл project.json повреждён и не может быть прочитан.", ex);
+            }
+
+            if (document == null)
+            {
+                throw new InvalidDataException("Файл project.json пуст или повреждён.");
+            }
+
+            ValidateMetadata(document);
+            return document;
+        }
+
+        /// <summary>
+        /// Проверяет метаданные документа. Ошибки формата считаются критичными,
+        /// расхождения версии — предупреждениями (пользователь должен иметь шанс открыть проект).
+        /// </summary>
+        private void ValidateMetadata(ProjectDocument document)
+        {
+            var metadata = document.Metadata;
+
+            if (metadata == null)
+            {
+                throw new InvalidDataException("В файле отсутствуют метаданные проекта.");
+            }
+
+            if (string.IsNullOrWhiteSpace(metadata.Format))
+            {
+                _loadWarnings.Add("В файле не указан формат проекта.");
+            }
+            else if (!string.Equals(metadata.Format, AppInfo.FormatId, StringComparison.Ordinal))
+            {
+                throw new InvalidDataException($"Неизвестный формат проекта: \"{metadata.Format}\".");
+            }
+
+            if (string.IsNullOrWhiteSpace(metadata.Version))
+            {
+                _loadWarnings.Add("В файле не указана версия формата.");
+                return;
+            }
+
+            if (!Version.TryParse(metadata.Version, out var fileVersion) ||
+                !Version.TryParse(AppInfo.FormatVersion, out var appVersion))
+            {
+                _loadWarnings.Add($"Версия формата \"{metadata.Version}\" не распознана.");
+                return;
+            }
+
+            if (fileVersion.Major > appVersion.Major)
+            {
+                _loadWarnings.Add(
+                    $"Проект создан в более новой версии формата ({metadata.Version}). Возможны ошибки отображения.");
+            }
+            else if (fileVersion < appVersion)
+            {
+                _loadWarnings.Add(
+                    $"Проект создан в старой версии формата ({metadata.Version}). Открыт без миграции.");
+            }
+        }
+
+        /// <summary>
+        /// Убирает повреждённый project.json из рабочей папки, чтобы автосейв не затёр его.
+        /// </summary>
+        /// <returns>Путь к сохранённой копии или null, если файла нет.</returns>
+        public string? QuarantineProjectJson()
+        {
+            var jsonPath = Path.Combine(_workDir, ProjectFileName);
+            if (!File.Exists(jsonPath))
+            {
+                return null;
+            }
+
+            var quarantinePath = Path.Combine(
+                _workDir,
+                $"project.corrupt-{DateTime.Now:yyyyMMdd-HHmmss}.json");
+
+            File.Move(jsonPath, quarantinePath, overwrite: true);
+            return quarantinePath;
         }
 
         /// <summary>
@@ -238,29 +332,23 @@ namespace tdg_dash_studio.Services
 
             try
             {
-                // Создаём контрольную сумму для актуального состояния
                 CalculateChecksum();
 
-                // Если файл уже существует, создаём резервную копию
                 if (File.Exists(filePath))
                 {
-                    // Удаляем старый бэкап, если он есть
                     if (File.Exists(backupPath))
                     {
                         File.Delete(backupPath);
                     }
                     
-                    // Переименовываем текущий файл в .bak
                     File.Move(filePath, backupPath);
                     backupCreated = true;
                 }
 
-                // Создаём новый файл
                 ZipFile.CreateFromDirectory(_workDir, filePath);
             }
             catch
             {
-                // Если создание нового файла упало, восстанавливаем бэкап
                 if (backupCreated && File.Exists(backupPath) && !File.Exists(filePath))
                 {
                     File.Move(backupPath, filePath);
@@ -269,7 +357,6 @@ namespace tdg_dash_studio.Services
             }
             finally
             {
-                // Убираем контрольную сумму из рабочей папки (в том числе при ошибке)
                 var checksumPath = Path.Combine(_workDir, ChecksumFileName);
                 if (File.Exists(checksumPath))
                 {
@@ -298,8 +385,6 @@ namespace tdg_dash_studio.Services
 
                 bool isValid = VerifyChecksum();
 
-                // Мы НЕ выбрасываем исключение, чтобы дать пользователю шанс открыть повреждённый файл.
-                // Возвращаем статус проверки, чтобы ViewModel мог показать предупреждение.
                 return isValid;
             }
             finally

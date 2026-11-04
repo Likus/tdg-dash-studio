@@ -7,7 +7,6 @@
     <Grid RowDefinitions="*,Auto">
         <TabControl Grid.Row="0" Background="Transparent" BorderThickness="0" SelectionChanged="OnTabSelectionChanged">
             
-            <!-- Вкладка Изображения -->
             <TabItem Header="Изображения">
                 <Grid RowDefinitions="*,Auto">
                     <ListBox Grid.Row="0" ItemsSource="{Binding Images}" SelectedItem="{Binding SelectedImage, Mode=TwoWay}" Background="Transparent">
@@ -26,7 +25,6 @@
                 </Grid>
             </TabItem>
 
-            <!-- Вкладка Цвета -->
             <TabItem Header="Цвета">
                 <Grid RowDefinitions="*,Auto">
                     <ListBox Grid.Row="0" ItemsSource="{Binding Colors}" SelectedItem="{Binding SelectedColor, Mode=TwoWay}" Background="Transparent">
@@ -46,7 +44,6 @@
                 </Grid>
             </TabItem>
 
-            <!-- Вкладка Шрифты -->
             <TabItem Header="Шрифты">
                 <Grid RowDefinitions="*,Auto">
                     <ListBox Grid.Row="0" ItemsSource="{Binding Fonts}" SelectedItem="{Binding SelectedFont, Mode=TwoWay}" Background="Transparent">

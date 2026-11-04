@@ -22,7 +22,7 @@ namespace tdg_dash_studio.Services.Commands
         private readonly EditorState _editor;
         private readonly Element _element;
         private readonly int _oldIndex;
-        private readonly bool _moveUp; // true = вверх, false = вниз
+        private readonly bool _moveUp;
 
         public string Description => $"Изменён порядок \"{_element.Name}\"";
 

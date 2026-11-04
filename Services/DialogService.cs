@@ -34,8 +34,6 @@ namespace tdg_dash_studio.Services
             _owner = owner ?? throw new ArgumentNullException(nameof(owner));
         }
 
-        // --- Кастомные диалоги ---
-
         /// <summary>
         /// Показывает диалог подтверждения "Да/Нет".
         /// </summary>
@@ -54,8 +52,6 @@ namespace tdg_dash_studio.Services
         {
             return await YesNoCancelDialog.ShowAsync(_owner, title, message);
         }
-
-        // --- Системные диалоги выбора файлов ---
 
         /// <summary>
         /// Показывает диалог открытия файла.
@@ -80,7 +76,6 @@ namespace tdg_dash_studio.Services
 
             if (result.Count > 0)
             {
-                // Получаем локальный путь из IStorageFile
                 return result[0].TryGetLocalPath();
             }
 
@@ -112,7 +107,6 @@ namespace tdg_dash_studio.Services
 
             if (result != null)
             {
-                // Получаем локальный путь из IStorageFile
                 return result.TryGetLocalPath();
             }
 

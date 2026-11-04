@@ -39,8 +39,6 @@ namespace tdg_dash_studio.Views.Components
             _attached = true;
             SyncModelSubscription();
 
-            // Откладываем на один проход диспетчера: стартовое состояние
-            // (Opacity=0, Y=24) должно успеть отрисоваться до смены значений.
             Dispatcher.UIThread.Post(AnimateIn);
         }
 
@@ -60,8 +58,6 @@ namespace tdg_dash_studio.Views.Components
 
         protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
         {
-            // Здесь анимацию запускать бесполезно: контрол уже не виден.
-            // FadeOut был сыгран раньше, по сигналу IsClosing.
             _attached = false;
             SyncModelSubscription();
             base.OnDetachedFromVisualTree(e);
@@ -127,9 +123,6 @@ namespace tdg_dash_studio.Views.Components
 
         private void CloseButton_Click(object? sender, RoutedEventArgs e)
         {
-            // Не удаляем ничего сами. Передаём запрос модели → сервису.
-            // Сервис выставит IsClosing, мы сыграем FadeOut,
-            // и только потом сервис уберёт элемент из коллекции.
             _notification?.RequestClose();
         }
     }

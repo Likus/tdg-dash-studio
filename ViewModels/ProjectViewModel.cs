@@ -5,7 +5,7 @@
 // отслеживание изменений и загрузка последнего сеанса.
 // 
 // Автор: Likus
-// 10.2026
+// 04.11.2026
 // ============================================================================
 
 using System;
@@ -34,7 +34,12 @@ namespace tdg_dash_studio.ViewModels
 
         private string? _currentProjectPath;
         private bool _isDirty;
-        private readonly DateTimeOffset _createdAt;
+        private DateTimeOffset _createdAt;
+
+        /// <summary>
+        /// Дата создания проекта. Сохраняется между сохранениями.
+        /// </summary>
+        public DateTimeOffset CreatedAt => _createdAt;
 
         /// <summary>
         /// История отменяемых действий редактора.
@@ -63,7 +68,11 @@ namespace tdg_dash_studio.ViewModels
             storage.InitializeWorkDirectory();
             _autosave  = new AutosaveService(storage, getSnapshot, TimeSpan.FromSeconds(0.6));
 
-            _editor.PropertyChanged += (_, _) => MarkAsDirty();
+            _editor.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName != nameof(EditorState.CurrentPage))
+                    MarkAsDirty();
+            };
             _editor.ElementsCollectionChanged += (_, _) => MarkAsDirty();
             _assets.AssetsChanged += (_, _) => MarkAsDirty();
         }
@@ -121,6 +130,7 @@ namespace tdg_dash_studio.ViewModels
             _assets.Clear();
             
             _currentProjectPath = null;
+            _createdAt = DateTimeOffset.UtcNow;
             MarkAsClean();
             History.Clear();
             _notificationService.ShowSuccess("Создан новый проект");
@@ -148,9 +158,19 @@ namespace tdg_dash_studio.ViewModels
                 if (document != null)
                 {
                     LoadFromDocument(document, filePath);
-                    _notificationService.ShowSuccess(isChecksumValid 
-                        ? $"Проект открыт: {Path.GetFileName(filePath)}" 
-                        : "⚠️ Проект открыт, но контрольная сумма не совпадает.");
+
+                    if (isChecksumValid)
+                    {
+                        _notificationService.ShowSuccess($"Проект открыт: {Path.GetFileName(filePath)}");
+                    }
+                    else
+                    {
+                        _notificationService.ShowWarning(
+                            "Проект открыт, но контрольная сумма не совпадает: файлы могли быть изменены.");
+                    }
+
+                    foreach (var warning in storage.LoadWarnings)
+                        _notificationService.ShowWarning(warning);
                 }
                 else
                 {
@@ -207,29 +227,49 @@ namespace tdg_dash_studio.ViewModels
 
         /// <summary>
         /// Пытается загрузить последний проект из _work/ при запуске.
+        /// Повреждённый project.json не должен ронять приложение: файл убирается в .corrupt,
+        /// после чего создаётся пустой проект.
         /// </summary>
         public void TryLoadLastProject()
         {
             var storage = new ProjectStorage();
-            storage.InitializeWorkDirectory();
-            var document = storage.LoadProjectJson();
 
-            if (document != null)
+            try
             {
-                bool hasElements = document.Elements != null && document.Elements.Any();
-                bool hasAssets = document.Assets != null && (document.Assets.Images.Any() || document.Assets.Colors.Any() || document.Assets.Fonts.Any());
+                storage.InitializeWorkDirectory();
+                var document = storage.LoadProjectJson();
 
-                if (hasElements || hasAssets)
+                if (document != null)
                 {
-                    LoadFromDocument(document, null);
-                    _notificationService.ShowInfo("Загружен последний сеанс работы");
-                    return;
+                    bool hasElements = document.Elements != null && document.Elements.Any();
+                    bool hasAssets = document.Assets != null && (document.Assets.Images.Any() || document.Assets.Colors.Any() || document.Assets.Fonts.Any());
+
+                    if (hasElements || hasAssets)
+                    {
+                        LoadFromDocument(document, null);
+                        _notificationService.ShowInfo("Загружен последний сеанс работы");
+
+                        foreach (var warning in storage.LoadWarnings)
+                            _notificationService.ShowWarning(warning);
+
+                        return;
+                    }
                 }
+            }
+            catch (Exception ex)
+            {
+                var quarantinePath = storage.QuarantineProjectJson();
+                var suffix = quarantinePath != null
+                    ? $" Файл сохранён как \"{Path.GetFileName(quarantinePath)}\"."
+                    : "";
+
+                _notificationService.ShowError($"Не удалось восстановить последний сеанс: {ex.Message}{suffix}");
             }
 
             _editor.Clear();
             _assets.Clear();
             _currentProjectPath = null;
+            _createdAt = DateTimeOffset.UtcNow;
             MarkAsClean();
             _notificationService.ShowInfo("Создан новый пустой проект");
         }
@@ -252,6 +292,12 @@ namespace tdg_dash_studio.ViewModels
             }
 
             _currentProjectPath = filePath;
+
+            if (DateTimeOffset.TryParse(document.Metadata?.CreatedAt, out var createdAt))
+                _createdAt = createdAt;
+            else
+                _createdAt = DateTimeOffset.UtcNow;
+
             MarkAsClean();
         }
 
