@@ -5,7 +5,7 @@
 // Создаёт и связывает специализированные ViewModel.
 // 
 // Автор: Likus
-// 10.2026
+// 04.11.2026
 // ============================================================================
 
 using System;
@@ -28,6 +28,7 @@ namespace tdg_dash_studio.ViewModels
         public ElementTypeRegistry TypeRegistry { get; }
         public ObservableCollection<Notification> Notifications => _notificationService.Notifications;
         public IEnumerable<int> PageNumbers => Enumerable.Range(1, 10);
+        public IReadOnlyList<ElementTypeDescriptor> ToolbarItems { get; }
 
         public ProjectViewModel Project { get; }
         public EditorViewModel EditorVM { get; }
@@ -45,9 +46,10 @@ namespace tdg_dash_studio.ViewModels
             Editor = new EditorState();
             Assets = new AssetLibrary();
             TypeRegistry = new ElementTypeRegistry();
+            ToolbarItems = TypeRegistry.GetAllDescriptors().ToList();
 
             Project = new ProjectViewModel(Editor, Assets, dialogService, notificationService, CreateSnapshotInternal);
-            EditorVM = new EditorViewModel(Editor, Assets, dialogService, notificationService, Project.MarkAsDirty, Project.History);
+            EditorVM = new EditorViewModel(Editor, Assets, dialogService, notificationService, Project.MarkAsDirty, Project.History, TypeRegistry);
             AssetsVM = new AssetLibraryViewModel(Assets, Editor, dialogService, notificationService, Project.MarkAsDirty);
 
             Project.PropertyChanged += (s, e) =>
@@ -97,7 +99,7 @@ namespace tdg_dash_studio.ViewModels
                 Format = AppInfo.FormatId,
                 Version = AppInfo.FormatVersion,
                 App = AppInfo.FullName,
-                CreatedAt = DateTimeOffset.UtcNow.ToString("O"),
+                CreatedAt = Project.CreatedAt.ToString("O"),
                 ModifiedAt = DateTimeOffset.UtcNow.ToString("O"),
                 TotalPages = AppInfo.TotalPages
             },

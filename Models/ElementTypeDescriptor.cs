@@ -16,6 +16,8 @@ namespace tdg_dash_studio.Models
     {
         public ElementType Type { get; init; }
         public string DisplayName { get; init; } = "Неизвестный";
+        public string Icon { get; init; } = "?";
+        public bool IsImplemented { get; init; }
         public double DefaultWidth { get; init; } = 100;
         public double DefaultHeight { get; init; } = 100;
         

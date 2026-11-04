@@ -5,7 +5,7 @@
 // отслеживание изменений и загрузка последнего сеанса.
 // 
 // Автор: Likus
-// 10.2026
+// 04.11.2026
 // ============================================================================
 
 using System;
@@ -34,7 +34,12 @@ namespace tdg_dash_studio.ViewModels
 
         private string? _currentProjectPath;
         private bool _isDirty;
-        private readonly DateTimeOffset _createdAt;
+        private DateTimeOffset _createdAt;
+
+        /// <summary>
+        /// Дата создания проекта. Сохраняется между сохранениями.
+        /// </summary>
+        public DateTimeOffset CreatedAt => _createdAt;
 
         /// <summary>
         /// История отменяемых действий редактора.
@@ -63,7 +68,11 @@ namespace tdg_dash_studio.ViewModels
             storage.InitializeWorkDirectory();
             _autosave  = new AutosaveService(storage, getSnapshot, TimeSpan.FromSeconds(0.6));
 
-            _editor.PropertyChanged += (_, _) => MarkAsDirty();
+            _editor.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName != nameof(EditorState.CurrentPage))
+                    MarkAsDirty();
+            };
             _editor.ElementsCollectionChanged += (_, _) => MarkAsDirty();
             _assets.AssetsChanged += (_, _) => MarkAsDirty();
         }
@@ -121,6 +130,7 @@ namespace tdg_dash_studio.ViewModels
             _assets.Clear();
             
             _currentProjectPath = null;
+            _createdAt = DateTimeOffset.UtcNow;
             MarkAsClean();
             History.Clear();
             _notificationService.ShowSuccess("Создан новый проект");
@@ -259,6 +269,7 @@ namespace tdg_dash_studio.ViewModels
             _editor.Clear();
             _assets.Clear();
             _currentProjectPath = null;
+            _createdAt = DateTimeOffset.UtcNow;
             MarkAsClean();
             _notificationService.ShowInfo("Создан новый пустой проект");
         }
@@ -281,6 +292,12 @@ namespace tdg_dash_studio.ViewModels
             }
 
             _currentProjectPath = filePath;
+
+            if (DateTimeOffset.TryParse(document.Metadata?.CreatedAt, out var createdAt))
+                _createdAt = createdAt;
+            else
+                _createdAt = DateTimeOffset.UtcNow;
+
             MarkAsClean();
         }
 

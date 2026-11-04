@@ -26,6 +26,8 @@ namespace tdg_dash_studio.Services
             {
                 Type = ElementType.Rectangle,
                 DisplayName = "Прямоугольник",
+                Icon = "🟧",
+                IsImplemented = true,
                 DefaultWidth = 100,
                 DefaultHeight = 100,
                 RequiresColor = true,
@@ -36,6 +38,7 @@ namespace tdg_dash_studio.Services
             {
                 Type = ElementType.Text,
                 DisplayName = "Текст",
+                Icon = "🔤",
                 DefaultWidth = 150,
                 DefaultHeight = 30,
                 RequiresFont = true,
@@ -47,6 +50,7 @@ namespace tdg_dash_studio.Services
             {
                 Type = ElementType.Image,
                 DisplayName = "Изображение",
+                Icon = "🖼️",
                 DefaultWidth = 100,
                 DefaultHeight = 100,
                 RequiresImage = true,
@@ -57,6 +61,7 @@ namespace tdg_dash_studio.Services
             {
                 Type = ElementType.Pictogram,
                 DisplayName = "Пиктограмма",
+                Icon = "🎨",
                 DefaultWidth = 100,
                 DefaultHeight = 100,
                 RequiresImage = true,
@@ -64,12 +69,12 @@ namespace tdg_dash_studio.Services
                 RotationPolicy = RotationPolicy.Baked
             });
 
-            Register(new ElementTypeDescriptor { Type = ElementType.Arrow, DisplayName = "Стрелка", RequiresImage = true, RotationPolicy = RotationPolicy.BakedBasePlusSignal });
-            Register(new ElementTypeDescriptor { Type = ElementType.BarT, DisplayName = "Бар (T)", RequiresImage = true });
-            Register(new ElementTypeDescriptor { Type = ElementType.BarL, DisplayName = "Бар (L)", RequiresImage = true });
-            Register(new ElementTypeDescriptor { Type = ElementType.BarS, DisplayName = "Бар (S)", RequiresColor = true, RotationPolicy = RotationPolicy.AnglesOnly });
-            Register(new ElementTypeDescriptor { Type = ElementType.Digit, DisplayName = "Цифры", RequiresFont = true, RequiresColor = true });
-            Register(new ElementTypeDescriptor { Type = ElementType.Ticks, DisplayName = "Шкала", RequiresImage = true, RequiresColor = true });
+            Register(new ElementTypeDescriptor { Type = ElementType.Arrow, DisplayName = "Стрелка", Icon = "➡️", RequiresImage = true, RotationPolicy = RotationPolicy.BakedBasePlusSignal });
+            Register(new ElementTypeDescriptor { Type = ElementType.BarT, DisplayName = "Бар (T)", Icon = "▬", RequiresImage = true });
+            Register(new ElementTypeDescriptor { Type = ElementType.BarL, DisplayName = "Бар (L)", Icon = "☰", RequiresImage = true });
+            Register(new ElementTypeDescriptor { Type = ElementType.BarS, DisplayName = "Бар (S)", Icon = "◔", RequiresColor = true, RotationPolicy = RotationPolicy.AnglesOnly });
+            Register(new ElementTypeDescriptor { Type = ElementType.Digit, DisplayName = "Цифры", Icon = "🔢", RequiresFont = true, RequiresColor = true });
+            Register(new ElementTypeDescriptor { Type = ElementType.Ticks, DisplayName = "Шкала", Icon = "📏", RequiresImage = true, RequiresColor = true });
         }
 
         public void Register(ElementTypeDescriptor descriptor)

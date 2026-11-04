@@ -31,6 +31,7 @@ namespace tdg_dash_studio.ViewModels
         private readonly NotificationService _notificationService;
         private readonly Action _onStateChanged;
         private readonly CommandHistory _history;
+        private readonly ElementTypeRegistry _typeRegistry;
 
         public EditorViewModel(
             EditorState editor,
@@ -38,7 +39,8 @@ namespace tdg_dash_studio.ViewModels
             DialogService dialogService,
             NotificationService notificationService,
             Action onStateChanged,
-            CommandHistory history)
+            CommandHistory history,
+            ElementTypeRegistry typeRegistry)
         {
             _editor = editor ?? throw new ArgumentNullException(nameof(editor));
             _assets = assets ?? throw new ArgumentNullException(nameof(assets));
@@ -46,6 +48,7 @@ namespace tdg_dash_studio.ViewModels
             _notificationService = notificationService ?? throw new ArgumentNullException(nameof(notificationService));
             _onStateChanged = onStateChanged ?? throw new ArgumentNullException(nameof(onStateChanged));
             _history = history ?? throw new ArgumentNullException(nameof(history));
+            _typeRegistry = typeRegistry ?? throw new ArgumentNullException(nameof(typeRegistry));
 
             _editor.PropertyChanged += OnEditorPropertyChanged;
             _editor.ElementsCollectionChanged += OnElementsCollectionChanged;
@@ -370,24 +373,42 @@ namespace tdg_dash_studio.ViewModels
             }
         }
 
-        public void AddRectangle()
+        public void AddElementOfType(ElementType type)
         {
-            var descriptor = new ElementTypeRegistry().GetDescriptor(ElementType.Rectangle);
+            var descriptor = _typeRegistry.GetDescriptor(type);
+
+            if (!descriptor.IsImplemented)
+            {
+                _notificationService.ShowInfo($"{descriptor.DisplayName}: в разработке");
+                return;
+            }
+
+            Element newElement = type switch
+            {
+                ElementType.Rectangle => new RectangleElement(),
+                _ => throw new InvalidOperationException($"Тип {type} ещё не реализован.")
+            };
+
             int offset = (_editor.Elements.Count % 10) * 20;
 
-            var newElement = new RectangleElement
+            newElement.Name = $"{descriptor.DisplayName} {_editor.Elements.Count + 1}";
+            newElement.X = 100 + offset;
+            newElement.Y = 100 + offset;
+            newElement.Width = descriptor.DefaultWidth;
+            newElement.Height = descriptor.DefaultHeight;
+            newElement.Page = _editor.CurrentPage;
+
+            if (newElement is RectangleElement rectangle)
             {
-                Name = $"Прямоугольник {_editor.Elements.Count + 1}",
-                X = 100 + offset, Y = 100 + offset,
-                Width = descriptor.DefaultWidth, Height = descriptor.DefaultHeight,
-                Page = _editor.CurrentPage,
-                FillMode = RectangleFillMode.Solid,
-                ColorAssetId = ""
-            };
+                rectangle.FillMode = RectangleFillMode.Solid;
+                rectangle.ColorAssetId = "";
+            }
 
             var command = new AddElement(_editor, newElement);
             _history.Execute(command);
             SelectedElement = newElement;
         }
+
+        public void AddRectangle() => AddElementOfType(ElementType.Rectangle);
     }
 }

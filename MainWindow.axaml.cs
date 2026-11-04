@@ -135,11 +135,12 @@ namespace tdg_dash_studio
                 vm.Project.History.Redo();
         }
 
-        private void OnAddRectangleClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        private void OnAddElementClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
-            if (DataContext is ViewModels.MainViewModel vm)
+            if (DataContext is ViewModels.MainViewModel vm &&
+                sender is Button { DataContext: Models.ElementTypeDescriptor descriptor })
             {
-                vm.EditorVM.AddRectangle();
+                vm.EditorVM.AddElementOfType(descriptor.Type);
             }
         }
     }
