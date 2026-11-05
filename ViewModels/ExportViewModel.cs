@@ -106,6 +106,7 @@ namespace tdg_dash_studio.ViewModels
             builder.AppendLine($"Элементов: {result.ElementsExported}");
             builder.AppendLine($"Изображений в System/: {result.ImagesExported}");
             builder.AppendLine($"Цветов в палитре: {result.ColorsExported}");
+            builder.AppendLine($"Шрифтов .fon в System/: {result.FontsExported}");
 
             if (result.Errors.Count > 0)
             {

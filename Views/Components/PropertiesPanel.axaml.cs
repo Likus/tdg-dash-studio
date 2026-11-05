@@ -6,7 +6,7 @@
 // Отменяет изменение по Escape (не снимая выделение).
 // 
 // Автор: Likus
-// 04.11.2026
+// 05.11.2026
 // ============================================================================
 
 using System;
@@ -75,6 +75,10 @@ namespace tdg_dash_studio.Views.Components
 
                 UpdateTextBoxesFromModel();
             }
+            else if (e.PropertyName == nameof(MainViewModel.SelectedElementFont))
+            {
+                UpdateFontSizeField();
+            }
         }
 
         /// <summary>
@@ -117,11 +121,10 @@ namespace tdg_dash_studio.Views.Components
                     }
                     break;
                 case nameof(TextElement.FontSize):
-                    if (el is TextElement sizeElement &&
-                        FontSizeBox.Text != sizeElement.FontSize.ToString("0.#"))
-                    {
-                        FontSizeBox.Text = sizeElement.FontSize.ToString("0.#");
-                    }
+                    UpdateFontSizeField();
+                    break;
+                case nameof(TextElement.FontAssetId):
+                    UpdateFontSizeField();
                     break;
                 case nameof(IRotatable.Rotation):
                     if (el is IRotatable rotatable &&
@@ -156,14 +159,39 @@ namespace tdg_dash_studio.Views.Components
             HeightBox.Text = el.Height.ToString("0.##");
             SizePanel.IsVisible = el is not IAutoSizedElement;
             TextContentBox.Text = el is TextElement textElement ? textElement.Text : "";
-            FontSizeBox.Text = el is TextElement sizeElement ? sizeElement.FontSize.ToString("0.#") : "";
             TextContentBox.IsEnabled = el is TextElement;
-            FontSizeBox.IsEnabled = el is TextElement;
+            UpdateFontSizeField();
             RotationBox.Text = el is IRotatable rotatable
                 ? rotatable.Rotation.ToString("0.#")
                 : "0";
             RotationPanel.IsVisible = el is IRotatable;
             RotationBox.IsEnabled = el is IRotatable;
+        }
+
+        /// <summary>
+        /// Показывает размер шрифта: для .fon он запечён в файл и не редактируется.
+        /// </summary>
+        private void UpdateFontSizeField()
+        {
+            if (_vm?.SelectedElement is not TextElement text)
+            {
+                FontSizeBox.Text = "";
+                FontSizeBox.IsEnabled = false;
+                return;
+            }
+
+            var font = _vm.Assets.FindFontById(text.FontAssetId);
+
+            if (font is { IsFon: true } && font.FonFont is { } fonFont)
+            {
+                FontSizeBox.Text = fonFont.Size.ToString("0.#");
+                FontSizeBox.IsEnabled = false;
+            }
+            else
+            {
+                FontSizeBox.Text = text.FontSize.ToString("0.#");
+                FontSizeBox.IsEnabled = true;
+            }
         }
 
         private void TextBox_KeyDown(object? sender, KeyEventArgs e)

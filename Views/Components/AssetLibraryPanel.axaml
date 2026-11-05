@@ -50,7 +50,10 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal" Spacing="8" Margin="4">
-                                    <TextBlock Text="Aa" FontSize="20" Foreground="White" Width="32" TextAlignment="Center"/>
+                                    <Image Source="{Binding PreviewImage}"
+                                           Width="32"
+                                           Height="24"
+                                           Stretch="Uniform"/>
                                     <TextBlock Text="{Binding FileName}" VerticalAlignment="Center" Foreground="White"/>
                                 </StackPanel>
                             </DataTemplate>

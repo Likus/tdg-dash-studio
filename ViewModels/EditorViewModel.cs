@@ -4,7 +4,7 @@
 // Управляет выделением элементов, их свойствами и манипуляциями на холсте.
 // 
 // Автор: Likus
-// 04.11.2026
+// 05.11.2026
 // ============================================================================
 
 using System;
@@ -555,6 +555,13 @@ namespace tdg_dash_studio.ViewModels
                 {
                     if (SelectedElement is not TextElement textElement)
                         return false;
+
+                    var currentFont = _assets.FindFontById(textElement.FontAssetId);
+                    if (currentFont is { IsFon: true })
+                    {
+                        _notificationService.ShowError("Размер шрифта запечён в .fon.");
+                        return false;
+                    }
 
                     if (!double.TryParse(rawValue, System.Globalization.NumberStyles.Any, culture, out double fontSize) ||
                         fontSize <= 0)

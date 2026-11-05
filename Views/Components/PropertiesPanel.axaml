@@ -154,12 +154,10 @@
                             <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="models:FontAsset">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <TextBlock Text="Aa"
-                                                   FontFamily="{Binding FontFamily}"
-                                                   FontSize="18"
-                                                   Foreground="White"
-                                                   Width="28"
-                                                   TextAlignment="Center"/>
+                                        <Image Source="{Binding PreviewImage}"
+                                               Width="28"
+                                               Height="22"
+                                               Stretch="Uniform"/>
                                         <TextBlock Text="{Binding FileName}"
                                                    Foreground="White"
                                                    VerticalAlignment="Center"/>

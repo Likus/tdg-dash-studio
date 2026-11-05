@@ -5,7 +5,7 @@
 // Подписывается на изменения EditorState и обновляет визуальное представление.
 // 
 // Автор: Likus
-// 04.11.2026
+// 05.11.2026
 // ============================================================================
 
 using System;
@@ -18,6 +18,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using tdg_dash_studio.Models;
+using tdg_dash_studio.Services.Fonts;
 using tdg_dash_studio.ViewModels;
 using tdg_dash_studio.Views.Components;
 using AvaloniaTextAlignment = Avalonia.Media.TextAlignment;
@@ -668,6 +669,27 @@ namespace tdg_dash_studio.Views
         {
             var fontAsset = _viewModel?.Assets.FindFontById(element.FontAssetId);
             var colorAsset = _viewModel?.Assets.FindColorById(element.ColorAssetId);
+
+            if (fontAsset is not null)
+            {
+                var bitmap = TextBitmapCache.Get(
+                    fontAsset,
+                    element.Text,
+                    element.FontSize,
+                    colorAsset,
+                    element.Width,
+                    element.Height);
+
+                if (bitmap is not null)
+                {
+                    return new Image
+                    {
+                        Source = bitmap,
+                        Stretch = Stretch.Fill,
+                        IsHitTestVisible = false
+                    };
+                }
+            }
 
             return new TextBlock
             {

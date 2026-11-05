@@ -18,6 +18,7 @@ using System.Text;
 using SkiaSharp;
 using tdg_dash_studio.Models;
 using tdg_dash_studio.Services.Baking;
+using tdg_dash_studio.Services.Fonts;
 
 namespace tdg_dash_studio.Services.Export
 {
@@ -91,6 +92,7 @@ namespace tdg_dash_studio.Services.Export
                     ElementsExported = context.ElementsExported,
                     ImagesExported = context.ImageLoads.Count,
                     ColorsExported = context.ColorLoads.Count,
+                    FontsExported = context.FontLoads.Count,
                     Errors = context.Errors.ToArray(),
                     Warnings = context.Warnings.ToArray()
                 };
@@ -122,6 +124,7 @@ namespace tdg_dash_studio.Services.Export
                     ElementsExported = context.ElementsExported,
                     ImagesExported = context.ImageLoads.Count,
                     ColorsExported = context.ColorLoads.Count,
+                    FontsExported = context.FontLoads.Count,
                     Errors = Array.Empty<string>(),
                     Warnings = context.Warnings.ToArray()
                 };
@@ -135,6 +138,7 @@ namespace tdg_dash_studio.Services.Export
                     ElementsExported = context.ElementsExported,
                     ImagesExported = context.ImageLoads.Count,
                     ColorsExported = context.ColorLoads.Count,
+                    FontsExported = context.FontLoads.Count,
                     Errors = new[] { $"Ошибка записи файлов: {ex.Message}" },
                     Warnings = context.Warnings.ToArray()
                 };
@@ -153,6 +157,9 @@ namespace tdg_dash_studio.Services.Export
 
             foreach (var color in context.ColorLoads)
                 builder.AppendLine($"COLOR_PALETTE.{color.Index}={color.Hex};");
+
+            foreach (var font in context.FontLoads)
+                builder.AppendLine($"FONT_LOAD.{font.Index}=\"{font.FileName}\";");
 
             for (int page = 1; page <= TotalPages; page++)
             {
@@ -213,23 +220,49 @@ namespace tdg_dash_studio.Services.Export
             if (font is null || color is null)
                 return null;
 
-            var bounds = ElementGeometry.GetBounds(element);
+            int fontSize = Math.Max(1, RoundToInt(element.FontSize));
+            FonFont exportFont;
+            int fontIndex;
 
-            using var bitmap = ElementRasterizer.RenderText(element, font, color);
-            var baked = _baking.BakeBitmap(
-                bitmap,
-                bounds.X,
-                bounds.Y,
-                bitmap.Width,
-                bitmap.Height,
-                0,
-                $"text:{element.Id}",
-                cropToCanvas: true);
+            if (font.IsFon)
+            {
+                if (font.FonFont is null)
+                {
+                    context.Fail(element, $"не удалось прочитать .fon: \"{font.FileName}\".");
+                    return null;
+                }
 
-            int imageIndex = context.AddBakedImage(baked, element.Id);
-            var builder = StartCommand("IMAGE", element, baked.X, baked.Y);
-            builder.Append("|IMAGE:").Append(imageIndex);
-            return builder.Append(';').ToString();
+                exportFont = font.FonFont;
+                fontIndex = context.AddFonAsset(font);
+            }
+            else
+            {
+                var generated = context.AddGeneratedFon(font, fontSize);
+                exportFont = generated.Font;
+                fontIndex = generated.Index;
+            }
+
+            var missing = exportFont.GetMissingCharacters(element.Text);
+            if (missing.Count > 0)
+            {
+                context.Warnings.Add(
+                    $"{Describe(element)}: в .fon нет символов: " +
+                    string.Join(", ", missing.Select(c => $"'{c}'")) + ".");
+            }
+
+            int colorIndex = context.AddColor(color);
+
+            var builder = StartCommand(
+                "TEXT",
+                element,
+                RoundToInt(element.X),
+                RoundToInt(element.Y));
+
+            builder.Append("|ALIGNMENT:").Append(AlignmentCode(element.Alignment));
+            builder.Append("|COLOUR:").Append(colorIndex);
+            builder.Append("|FONT:").Append(fontIndex);
+            builder.Append("|TEXT:").Append(Quote(element.Text));
+            return FinishCommand(builder, element);
         }
 
         private string? BuildRectangle(ExportContext context, RectangleElement element)
@@ -265,7 +298,7 @@ namespace tdg_dash_studio.Services.Export
                 int imageIndex = context.AddBakedImage(baked, element.Id);
                 var bakedBuilder = StartCommand("IMAGE", element, baked.X, baked.Y);
                 bakedBuilder.Append("|IMAGE:").Append(imageIndex);
-                return bakedBuilder.Append(';').ToString();
+                return FinishCommand(bakedBuilder, element);
             }
 
             int color1 = context.AddColor(primary);
@@ -289,7 +322,7 @@ namespace tdg_dash_studio.Services.Export
                 _ => "SOLID"
             });
 
-            return builder.Append(';').ToString();
+            return FinishCommand(builder, element);
         }
 
         private string? BuildImage(ExportContext context, ImageElement element)
@@ -311,7 +344,7 @@ namespace tdg_dash_studio.Services.Export
 
             var builder = StartCommand("IMAGE", element, reference.Value.X, reference.Value.Y);
             builder.Append("|IMAGE:").Append(reference.Value.Index);
-            return builder.Append(';').ToString();
+            return FinishCommand(builder, element);
         }
 
         private string? BuildPictogram(ExportContext context, PictogramElement element)
@@ -335,7 +368,7 @@ namespace tdg_dash_studio.Services.Export
             var builder = StartCommand("PICTOGRAM", element, reference.Value.X, reference.Value.Y);
             builder.Append("|IMAGE:").Append(reference.Value.Index);
             builder.Append("|COLOUR:").Append(context.AddColor(color));
-            return builder.Append(';').ToString();
+            return FinishCommand(builder, element);
         }
 
         private (int Index, int X, int Y)? BuildImageReference(
@@ -439,6 +472,35 @@ namespace tdg_dash_studio.Services.Export
         private static int RoundToInt(double value) =>
             (int)Math.Round(value, MidpointRounding.AwayFromZero);
 
+        private static string AlignmentCode(TextAlignment alignment) => alignment switch
+        {
+            // В нативном формате подписи L/R означают сторону, С КОТОРОЙ
+            // находится текст относительно X:
+            // L — текст слева от X, R — текст справа от X.
+            // В редакторе Left — текст справа от X, Right — слева.
+            TextAlignment.Center => "C",
+            TextAlignment.Right => "L",
+            _ => "R"
+        };
+
+        /// <summary>
+        /// Завершает команду и добавляет имя элемента комментарием.
+        /// Родное приложение читает этот комментарий как имя элемента.
+        /// </summary>
+        private static string FinishCommand(StringBuilder builder, Element element)
+        {
+            builder.Append(';');
+
+            string name = (element.Name ?? "").Trim()
+                .Replace("\r", " ", StringComparison.Ordinal)
+                .Replace("\n", " ", StringComparison.Ordinal);
+
+            if (name.Length > 0)
+                builder.Append("//").Append(name);
+
+            return builder.ToString();
+        }
+
         private static string Describe(Element element) =>
             $"{element.Type} «{element.Name}»";
 
@@ -468,6 +530,14 @@ namespace tdg_dash_studio.Services.Export
                 new(StringComparer.Ordinal);
 
             public List<(int Index, string Hex)> ColorLoads { get; } = new();
+
+            public Dictionary<string, int> FontIndexByKey { get; } =
+                new(StringComparer.Ordinal);
+
+            public List<(int Index, string FileName)> FontLoads { get; } = new();
+
+            private Dictionary<string, FonFont> GeneratedFonts { get; } =
+                new(StringComparer.Ordinal);
 
             public List<(string Name, byte[] Data)> Files { get; } = new();
 
@@ -517,7 +587,16 @@ namespace tdg_dash_studio.Services.Export
                 }
 
                 if (string.IsNullOrWhiteSpace(asset.FullPath) || !File.Exists(asset.FullPath))
+                {
                     Fail(element, $"файл шрифта не найден: \"{asset.FileName}\".");
+                    return null;
+                }
+
+                if (asset.IsFon && asset.FonFont is null)
+                {
+                    Fail(element, $"не удалось прочитать .fon: \"{asset.FileName}\".");
+                    return null;
+                }
 
                 return asset;
             }
@@ -560,6 +639,52 @@ namespace tdg_dash_studio.Services.Export
 
                 ColorIndexById[color.Id] = index;
                 ColorLoads.Add((index, hex));
+
+                return index;
+            }
+
+            public int AddFonAsset(FontAsset font)
+            {
+                if (string.IsNullOrWhiteSpace(font.FullPath) || !File.Exists(font.FullPath))
+                {
+                    throw new FileNotFoundException(
+                        $"Файл шрифта не найден: \"{font.FileName}\".",
+                        font.FullPath);
+                }
+
+                byte[] data = File.ReadAllBytes(font.FullPath);
+                return AddFontFile($"asset:{font.Id}", $"{font.Id}.fon", data);
+            }
+
+            public (int Index, FonFont Font) AddGeneratedFon(FontAsset font, int size)
+            {
+                string key = $"gen:{font.Id}:{size}";
+
+                if (GeneratedFonts.TryGetValue(key, out var cached) &&
+                    FontIndexByKey.TryGetValue(key, out int cachedIndex))
+                {
+                    return (cachedIndex, cached);
+                }
+
+                var generated = FonFontGenerator.Generate(font.FullPath, size);
+                byte[] data = FonFontWriter.Write(generated);
+                int index = AddFontFile(key, $"{font.Id}_{size}.fon", data);
+
+                GeneratedFonts[key] = generated;
+                return (index, generated);
+            }
+
+            private int AddFontFile(string key, string fileName, byte[] data)
+            {
+                if (FontIndexByKey.TryGetValue(key, out int existing))
+                    return existing;
+
+                int index = FontLoads.Count + 1;
+                string uniqueName = MakeUniqueFileName(fileName);
+
+                FontIndexByKey[key] = index;
+                FontLoads.Add((index, uniqueName));
+                Files.Add((uniqueName, data));
 
                 return index;
             }

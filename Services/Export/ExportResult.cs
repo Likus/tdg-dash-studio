@@ -48,6 +48,11 @@ namespace tdg_dash_studio.Services.Export
         public int ColorsExported { get; init; }
 
         /// <summary>
+        /// Сколько нативных .fon записано в System/.
+        /// </summary>
+        public int FontsExported { get; init; }
+
+        /// <summary>
         /// Критические ошибки. Если список не пуст, файлы не записывались.
         /// </summary>
         public IReadOnlyList<string> Errors { get; init; } = Array.Empty<string>();

@@ -5,7 +5,7 @@
 // Отвечает за сохранение/загрузку .tdgds (ZIP), автосейв, контрольные суммы.
 // 
 // Автор: Likus
-// 10.2026
+// 05.11.2026
 // ============================================================================
 
 using System;
@@ -115,7 +115,7 @@ namespace tdg_dash_studio.Services
             File.Copy(sourcePath, destPath, overwrite: false);
             return relativePath;
         }
-    
+
         /// <summary>
         /// Сохраняет ProjectDocument в project.json внутри рабочей папки.
         /// </summary>

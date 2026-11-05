@@ -9,7 +9,6 @@
 
 using System;
 using System.Globalization;
-using System.IO;
 using SkiaSharp;
 using tdg_dash_studio.Models;
 
@@ -67,53 +66,6 @@ namespace tdg_dash_studio.Services.Export
 
             paint.Shader = shader;
             canvas.DrawRect(rect, paint);
-            return bitmap;
-        }
-
-        /// <summary>
-        /// Рисует текст выбранным шрифтом и цветом.
-        /// </summary>
-        public static SKBitmap RenderText(
-            TextElement element,
-            FontAsset font,
-            ColorAsset color)
-        {
-            int width = Math.Max(1, (int)Math.Round(element.Width));
-            int height = Math.Max(1, (int)Math.Round(element.Height));
-
-            var bitmap = new SKBitmap(width, height, SKColorType.Rgba8888, SKAlphaType.Premul);
-            using var canvas = new SKCanvas(bitmap);
-            canvas.Clear(SKColors.Transparent);
-
-            if (string.IsNullOrWhiteSpace(font.FullPath) || !System.IO.File.Exists(font.FullPath))
-            {
-                throw new FileNotFoundException(
-                    $"Файл шрифта не найден: {font.FileName}",
-                    font.FullPath);
-            }
-
-            using var typeface = SKTypeface.FromFile(font.FullPath)
-                ?? throw new InvalidOperationException(
-                    $"Не удалось загрузить шрифт: {font.FileName}");
-
-            using var skFont = new SKFont(typeface, (float)Math.Max(1, element.FontSize));
-            using var paint = new SKPaint
-            {
-                Color = ParseColor(color.Hex),
-                IsAntialias = true
-            };
-
-            var metrics = skFont.Metrics;
-            float baseline = Math.Abs(metrics.Ascent);
-
-            canvas.DrawText(
-                element.Text ?? "",
-                0,
-                baseline,
-                SKTextAlign.Left,
-                skFont,
-                paint);
-
             return bitmap;
         }
 

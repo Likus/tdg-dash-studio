@@ -5,7 +5,7 @@
 // Реализуют INotifyPropertyChanged там, где требуется реакция UI на изменения.
 // 
 // Автор: Likus
-// 04.11.2026
+// 05.11.2026
 // ============================================================================
 
 using System;
@@ -18,6 +18,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 using Avalonia.Media;
 using Avalonia.Media.Fonts;
+using tdg_dash_studio.Services.Fonts;
 
 namespace tdg_dash_studio.Models
 {
@@ -156,6 +157,10 @@ namespace tdg_dash_studio.Models
         private static readonly HashSet<string> RegisteredCollections = new();
         private FontFamily? _fontFamily;
         private bool _fontFamilyLoaded;
+        private FonFont? _fonFont;
+        private bool _fonLoaded;
+        private Avalonia.Media.Imaging.Bitmap? _previewImage;
+        private bool _previewLoaded;
 
         /// <summary>
         /// Короткий стабильный ID (8 символов).
@@ -182,6 +187,62 @@ namespace tdg_dash_studio.Models
             RelativePath);
 
         /// <summary>
+        /// Признак нативного растрового шрифта Dash7.
+        /// </summary>
+        [JsonIgnore]
+        public bool IsFon => string.Equals(
+            Path.GetExtension(FullPath),
+            ".fon",
+            StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Разобранный .fon. Загружается лениво. Не сохраняется в JSON.
+        /// </summary>
+        [JsonIgnore]
+        public FonFont? FonFont
+        {
+            get
+            {
+                if (_fonLoaded) return _fonFont;
+
+                var parsed = IsFon && File.Exists(FullPath)
+                    ? FonFontReader.TryLoad(FullPath)
+                    : null;
+
+                _fonFont = parsed;
+                _fonLoaded = true;
+                return _fonFont;
+            }
+        }
+
+        /// <summary>
+        /// Пример начертания "Aa" для списков шрифтов.
+        /// Рисуется через Skia, чтобы не зависеть от загрузчика Avalonia.
+        /// </summary>
+        [JsonIgnore]
+        public Avalonia.Media.Imaging.Bitmap? PreviewImage
+        {
+            get
+            {
+                if (_previewLoaded) return _previewImage;
+                _previewLoaded = true;
+
+                if (!File.Exists(FullPath))
+                    return null;
+
+                _previewImage = TextBitmapCache.Get(
+                    this,
+                    "Aa",
+                    20,
+                    null,
+                    width: 32,
+                    height: 24);
+
+                return _previewImage;
+            }
+        }
+
+        /// <summary>
         /// Шрифт Avalonia, загруженный из файла. Не сохраняется в JSON.
         /// </summary>
         [JsonIgnore]
@@ -191,6 +252,9 @@ namespace tdg_dash_studio.Models
             {
                 if (_fontFamilyLoaded) return _fontFamily;
                 _fontFamilyLoaded = true;
+
+                if (IsFon)
+                    return null;
 
                 try
                 {

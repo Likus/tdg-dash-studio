@@ -4,7 +4,7 @@
 // Управляет библиотекой ресурсов: добавление, удаление и выделение ассетов.
 // 
 // Автор: Likus
-// 04.11.2026
+// 05.11.2026
 // ============================================================================
 
 using System;
@@ -101,7 +101,7 @@ namespace tdg_dash_studio.ViewModels
 
         public async Task AddFontAsync()
         {
-            var filters = new FilePickerFileType[] { new("Шрифты") { Patterns = new[] { "*.ttf", "*.otf" } } };
+            var filters = new FilePickerFileType[] { new("Шрифты") { Patterns = new[] { "*.ttf", "*.otf", "*.fon" } } };
             var filePath = await _dialogService.ShowOpenFileDialogAsync("Добавить шрифт", filters);
             if (string.IsNullOrEmpty(filePath)) return;
 
@@ -110,8 +110,16 @@ namespace tdg_dash_studio.ViewModels
                 var storage = new ProjectStorage();
                 var fileName = Path.GetFileName(filePath);
                 var relativePath = storage.CopyFontToWork(filePath, fileName);
-                
-                _assets.AddFont(new FontAsset { FileName = fileName, RelativePath = relativePath });
+
+                var asset = new FontAsset { FileName = fileName, RelativePath = relativePath };
+
+                if (asset.IsFon && asset.FonFont is null)
+                {
+                    _notificationService.ShowError($"Не удалось прочитать .fon: {fileName}");
+                    return;
+                }
+
+                _assets.AddFont(asset);
                 _notificationService.ShowSuccess($"Добавлен шрифт: {fileName}");
                 _onStateChanged();
             }
