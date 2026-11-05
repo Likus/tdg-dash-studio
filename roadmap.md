@@ -365,18 +365,46 @@ project.tdgds  (ZIP-архив)
 
 ## Этап 7: Динамические типы элементов
 
-- [ ] **ARROW** — `IMAGE`, `XC`/`YC` (ось внутри картинки),
-      `FIRST_ANGLE`/`LAST_ANGLE`, `INPUT`, `FIRST_INPUT`/`LAST_INPUT`
-- [ ] **BAR_T** — `TYPE` H/V, `IMAGE`, `INPUT`, диапазоны
-- [ ] **BAR_L** — `IMAGE1`/`IMAGE2`, `INPUT`, диапазоны
-- [ ] **BAR_S** — `TYPE:C` (дуга), `FIRST_ANGLE`/`LAST_ANGLE`,
-      `W`/`H`, `COLOUR1`/`COLOUR2`, диапазоны
-- [ ] **DIGT** — `INPUT`, `DPS`, `FORMAT`, `FONT`, `COLOUR`, `ALIGNMENT`
-- [ ] **TICKS** — `X`/`Y`, `YC`, `FIRST_VALUE`/`LAST_VALUE`,
-      `DIVIDER`, `IMAGE`, `COLOUR`, `TYPE`
-- [ ] Панели свойств для каждого
-- [ ] Picker сигналов из этапа 8 для `INPUT` / `ENABLE`
-- [ ] Превью динамики в редакторе: слайдер тестового значения
+### 7.1 DIGT
+- [X] Модель: `INPUT`, `DPS`, `FORMAT`, `FONT`, `COLOUR`, `ALIGNMENT`,
+      `FontSize`, тестовое значение.
+- [X] Создание из тулбара и панель свойств.
+- [X] Предпросмотр значения в редакторе через Skia.
+- [X] Экспорт `DIGT` с `FONT_LOAD`; TTF/OTF конвертируются в `.fon`.
+- [ ] Проверить DIGT в оригинальном приложении/на панели.
+
+### 7.2 ARROW
+- [ ] `IMAGE`, `XC`/`YC`, `FIRST_ANGLE`/`LAST_ANGLE`,
+      `INPUT`, `FIRST_INPUT`/`LAST_INPUT`.
+- [ ] Панель свойств и предпросмотр поворота.
+- [ ] Экспорт.
+
+### 7.3 BAR_T
+- [ ] `TYPE` H/V, `IMAGE`, `INPUT`, диапазоны, `Re Color`.
+- [ ] Панель свойств и предпросмотр заполнения.
+- [ ] Экспорт.
+
+### 7.4 BAR_L
+- [ ] `IMAGE1`/`IMAGE2`, `TYPE` H/V, `INPUT`, диапазоны.
+- [ ] Панель свойств и предпросмотр заполнения.
+- [ ] Экспорт.
+
+### 7.5 BAR_S
+- [ ] `TYPE` H/V/C, `FIRST_ANGLE`/`LAST_ANGLE`,
+      `W`/`H`, `COLOUR1`/`COLOUR2`, диапазоны.
+- [ ] Панель свойств и предпросмотр дуги.
+- [ ] Экспорт.
+
+### 7.6 TICKS
+- [ ] `YC`, `FIRST_VALUE`/`LAST_VALUE`, `DIVIDER`,
+      `IMAGE`, `COLOUR`, `TYPE`.
+- [ ] Панель свойств и предпросмотр шкалы.
+- [ ] Экспорт.
+
+### 7.7 Общее
+- [ ] Picker сигналов из этапа 8 для `INPUT` / `ENABLE`.
+- [ ] Общий слайдер тестового значения для динамических типов.
+- [ ] Round-trip импорт/экспорт динамических типов.
 
 ## Этап 8: CAN-каналы и логика
 

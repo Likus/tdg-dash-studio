@@ -211,6 +211,111 @@
                     </StackPanel>
                 </StackPanel>
 
+                <StackPanel Spacing="12" IsVisible="{Binding IsDigitSelected}">
+                    <TextBlock Text="Свойства цифр" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Шрифт" Foreground="#AAAAAA" FontSize="11"/>
+                        <ComboBox ItemsSource="{Binding Fonts}"
+                                  SelectedItem="{Binding SelectedElementFont, Mode=TwoWay}"
+                                  Background="#1E1E1E"
+                                  Foreground="White"
+                                  BorderBrush="#3F3F46">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:FontAsset">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Image Source="{Binding PreviewImage}"
+                                               Width="28"
+                                               Height="22"
+                                               Stretch="Uniform"/>
+                                        <TextBlock Text="{Binding FileName}"
+                                                   Foreground="White"
+                                                   VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Размер шрифта" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBox x:Name="DigitFontSizeBox"
+                                 Background="#1E1E1E"
+                                 Foreground="White"
+                                 BorderBrush="#3F3F46"
+                                 TextAlignment="Right"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Цвет" Foreground="#AAAAAA" FontSize="11"/>
+                        <ComboBox ItemsSource="{Binding Colors}"
+                                  SelectedItem="{Binding SelectedElementColor, Mode=TwoWay}"
+                                  Background="#1E1E1E"
+                                  Foreground="White"
+                                  BorderBrush="#3F3F46">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:ColorAsset">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Border Width="20"
+                                                Height="20"
+                                                Background="{Binding Brush}"
+                                                BorderBrush="#3F3F46"
+                                                BorderThickness="1"
+                                                CornerRadius="2"/>
+                                        <TextBlock Text="{Binding Name}"
+                                                   Foreground="White"
+                                                   VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Выравнивание" Foreground="#AAAAAA" FontSize="11"/>
+                        <ComboBox ItemsSource="{Binding TextAlignmentOptions}"
+                                  SelectedItem="{Binding SelectedElementTextAlignment, Mode=TwoWay}"
+                                  Background="#1E1E1E"
+                                  Foreground="White"
+                                  BorderBrush="#3F3F46"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="DPS" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBox x:Name="DigitDpsBox"
+                                 Background="#1E1E1E"
+                                 Foreground="White"
+                                 BorderBrush="#3F3F46"
+                                 TextAlignment="Right"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Формат" Foreground="#AAAAAA" FontSize="11"/>
+                        <ComboBox ItemsSource="{Binding DigitFormatOptions}"
+                                  SelectedIndex="{Binding SelectedDigitFormatIndex, Mode=TwoWay}"
+                                  Background="#1E1E1E"
+                                  Foreground="White"
+                                  BorderBrush="#3F3F46"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="INPUT" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBox x:Name="DigitInputBox"
+                                 Background="#1E1E1E"
+                                 Foreground="White"
+                                 BorderBrush="#3F3F46"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Тестовое значение (Numeric)" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBox x:Name="DigitPreviewBox"
+                                 Background="#1E1E1E"
+                                 Foreground="White"
+                                 BorderBrush="#3F3F46"
+                                 TextAlignment="Right"/>
+                    </StackPanel>
+                </StackPanel>
+
                 <StackPanel Spacing="12" IsVisible="{Binding IsImageSelected}">
                     <TextBlock Text="Свойства изображения" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
 

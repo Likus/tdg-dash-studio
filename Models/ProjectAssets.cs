@@ -234,9 +234,7 @@ namespace tdg_dash_studio.Models
                     this,
                     "Aa",
                     20,
-                    null,
-                    width: 32,
-                    height: 24);
+                    null);
 
                 return _previewImage;
             }

@@ -32,21 +32,19 @@ namespace tdg_dash_studio.Services.Fonts
 
         /// <summary>
         /// Возвращает изображение текста или null, если шрифт недоступен.
+        /// Размер изображения рассчитывается по самому тексту, а не по
+        /// текущим Width/Height элемента: так картинка не зависит от того,
+        /// успел ли элемент обновить авторазмер.
         /// </summary>
         public static Avalonia.Media.Imaging.Bitmap? Get(
             FontAsset font,
             string text,
             double fontSize,
-            ColorAsset? color,
-            double width,
-            double height)
+            ColorAsset? color)
         {
-            int pixelWidth = Math.Max(1, (int)Math.Round(width));
-            int pixelHeight = Math.Max(1, (int)Math.Round(height));
-
             string key = font.IsFon
                 ? $"{font.Id}|fon|{color?.Hex ?? ""}|{text}"
-                : $"{font.Id}|{fontSize:0.##}|{color?.Hex ?? ""}|{pixelWidth}x{pixelHeight}|{text}";
+                : $"{font.Id}|{fontSize:0.##}|{color?.Hex ?? ""}|{text}";
 
             lock (CacheLock)
             {
@@ -59,7 +57,7 @@ namespace tdg_dash_studio.Services.Fonts
 
             var bitmap = font.IsFon
                 ? RenderFon(font, text, color)
-                : RenderTrueType(font, text, fontSize, color, pixelWidth, pixelHeight);
+                : RenderTrueType(font, text, fontSize, color);
 
             if (bitmap is null)
                 return null;
@@ -100,9 +98,7 @@ namespace tdg_dash_studio.Services.Fonts
             FontAsset font,
             string text,
             double fontSize,
-            ColorAsset? color,
-            int width,
-            int height)
+            ColorAsset? color)
         {
             if (string.IsNullOrWhiteSpace(font.FullPath) || !File.Exists(font.FullPath))
                 return null;
@@ -118,6 +114,13 @@ namespace tdg_dash_studio.Services.Fonts
                 IsAntialias = true
             };
 
+            var metrics = skFont.Metrics;
+            float measureWidth = skFont.MeasureText(text ?? "", null);
+            float measureHeight = metrics.Descent - metrics.Ascent;
+
+            int width = Math.Max(1, (int)Math.Ceiling(measureWidth));
+            int height = Math.Max(1, (int)Math.Ceiling(measureHeight));
+
             using var bitmap = new SKBitmap(
                 width,
                 height,
@@ -128,7 +131,6 @@ namespace tdg_dash_studio.Services.Fonts
             {
                 canvas.Clear(SKColors.Transparent);
 
-                var metrics = skFont.Metrics;
                 float baseline = Math.Abs(metrics.Ascent);
 
                 canvas.DrawText(

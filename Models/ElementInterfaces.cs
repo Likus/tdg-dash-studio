@@ -4,7 +4,7 @@
 // Интерфейсы возможностей элементов.
 // 
 // Автор: Likus
-// 04.11.2026
+// 05.11.2026
 // ============================================================================
 
 namespace tdg_dash_studio.Models
@@ -47,6 +47,14 @@ namespace tdg_dash_studio.Models
     public interface IImageAssetElement
     {
         string ImageAssetId { get; set; }
+    }
+
+    /// <summary>
+    /// Элемент, который ссылается на шрифт из библиотеки.
+    /// </summary>
+    public interface IFontAssetElement
+    {
+        string FontAssetId { get; set; }
     }
 
     /// <summary>

@@ -4,7 +4,7 @@
 // Статичная строка текста.
 // 
 // Автор: Likus
-// 04.11.2026
+// 05.11.2026
 // ============================================================================
 
 namespace tdg_dash_studio.Models
@@ -12,7 +12,7 @@ namespace tdg_dash_studio.Models
     /// <summary>
     /// Текстовый элемент.
     /// </summary>
-    public sealed class TextElement : Element, IAlignedElement, IColorAssetElement, IAutoSizedElement
+    public sealed class TextElement : Element, IAlignedElement, IColorAssetElement, IFontAssetElement, IAutoSizedElement
     {
         private string _text = "";
         private string _fontAssetId = "";

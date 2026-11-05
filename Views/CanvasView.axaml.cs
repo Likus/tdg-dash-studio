@@ -18,6 +18,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using tdg_dash_studio.Models;
+using tdg_dash_studio.Services;
 using tdg_dash_studio.Services.Fonts;
 using tdg_dash_studio.ViewModels;
 using tdg_dash_studio.Views.Components;
@@ -174,7 +175,8 @@ namespace tdg_dash_studio.Views
             if (visual.Child is TextBlock text &&
                 element is not ImageElement &&
                 element is not PictogramElement &&
-                element is not TextElement)
+                element is not TextElement &&
+                element is not DigitElement)
             {
                 text.Text = element.Name;
             }
@@ -197,9 +199,25 @@ namespace tdg_dash_studio.Views
                  e.PropertyName == nameof(TextElement.FontAssetId) ||
                  e.PropertyName == nameof(TextElement.ColorAssetId) ||
                  e.PropertyName == nameof(TextElement.FontSize) ||
-                 e.PropertyName == nameof(TextElement.Alignment)))
+                 e.PropertyName == nameof(TextElement.Alignment) ||
+                 e.PropertyName == nameof(Element.Width) ||
+                 e.PropertyName == nameof(Element.Height)))
             {
                 visual.Child = CreateTextVisual(textElement);
+            }
+
+            if (element is DigitElement digitElement &&
+                (e.PropertyName == nameof(DigitElement.FontAssetId) ||
+                 e.PropertyName == nameof(DigitElement.ColorAssetId) ||
+                 e.PropertyName == nameof(DigitElement.FontSize) ||
+                 e.PropertyName == nameof(DigitElement.Alignment) ||
+                 e.PropertyName == nameof(DigitElement.Dps) ||
+                 e.PropertyName == nameof(DigitElement.Format) ||
+                 e.PropertyName == nameof(DigitElement.PreviewValue) ||
+                 e.PropertyName == nameof(Element.Width) ||
+                 e.PropertyName == nameof(Element.Height)))
+            {
+                visual.Child = CreateDigitVisual(digitElement);
             }
 
             if (e.PropertyName == nameof(RectangleElement.ColorAssetId) ||
@@ -247,6 +265,11 @@ namespace tdg_dash_studio.Views
             {
                 border.Background = Brushes.Transparent;
                 border.Child = CreateTextVisual(textElement);
+            }
+            else if (element is DigitElement digitElement)
+            {
+                border.Background = Brushes.Transparent;
+                border.Child = CreateDigitVisual(digitElement);
             }
             else
             {
@@ -676,9 +699,7 @@ namespace tdg_dash_studio.Views
                     fontAsset,
                     element.Text,
                     element.FontSize,
-                    colorAsset,
-                    element.Width,
-                    element.Height);
+                    colorAsset);
 
                 if (bitmap is not null)
                 {
@@ -694,6 +715,53 @@ namespace tdg_dash_studio.Views
             return new TextBlock
             {
                 Text = element.Text,
+                FontFamily = fontAsset?.FontFamily ?? FontFamily.Default,
+                FontSize = Math.Max(1, element.FontSize),
+                Foreground = colorAsset?.Brush ?? Brushes.White,
+                TextAlignment = element.Alignment switch
+                {
+                    ModelTextAlignment.Center => AvaloniaTextAlignment.Center,
+                    ModelTextAlignment.Right => AvaloniaTextAlignment.Right,
+                    _ => AvaloniaTextAlignment.Left
+                },
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Top,
+                TextWrapping = TextWrapping.NoWrap,
+                IsHitTestVisible = false
+            };
+        }
+
+        /// <summary>
+        /// Создаёт визуальное представление цифрового элемента DIGT.
+        /// </summary>
+        private Control CreateDigitVisual(DigitElement element)
+        {
+            var fontAsset = _viewModel?.Assets.FindFontById(element.FontAssetId);
+            var colorAsset = _viewModel?.Assets.FindColorById(element.ColorAssetId);
+            string text = DigitPreviewService.Format(element);
+
+            if (fontAsset is not null)
+            {
+                var bitmap = TextBitmapCache.Get(
+                    fontAsset,
+                    text,
+                    element.FontSize,
+                    colorAsset);
+
+                if (bitmap is not null)
+                {
+                    return new Image
+                    {
+                        Source = bitmap,
+                        Stretch = Stretch.Fill,
+                        IsHitTestVisible = false
+                    };
+                }
+            }
+
+            return new TextBlock
+            {
+                Text = text,
                 FontFamily = fontAsset?.FontFamily ?? FontFamily.Default,
                 FontSize = Math.Max(1, element.FontSize),
                 Foreground = colorAsset?.Brush ?? Brushes.White,

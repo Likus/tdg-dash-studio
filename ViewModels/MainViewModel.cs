@@ -70,10 +70,12 @@ namespace tdg_dash_studio.ViewModels
                     case nameof(EditorViewModel.IsTextSelected):
                     case nameof(EditorViewModel.IsImageSelected):
                     case nameof(EditorViewModel.IsPictogramSelected):
+                    case nameof(EditorViewModel.IsDigitSelected):
                     case nameof(EditorViewModel.SelectedElementImage):
                     case nameof(EditorViewModel.SelectedElementColor):
                     case nameof(EditorViewModel.SelectedElementFont):
                     case nameof(EditorViewModel.SelectedElementTextAlignment):
+                    case nameof(EditorViewModel.SelectedDigitFormatIndex):
                     case nameof(EditorViewModel.IsGradientMode):
                     case nameof(EditorViewModel.SelectedFillModeIndex):
                     case nameof(EditorViewModel.SelectedFillColor):
@@ -138,6 +140,7 @@ namespace tdg_dash_studio.ViewModels
         public bool IsTextSelected => EditorVM.IsTextSelected;
         public bool IsImageSelected => EditorVM.IsImageSelected;
         public bool IsPictogramSelected => EditorVM.IsPictogramSelected;
+        public bool IsDigitSelected => EditorVM.IsDigitSelected;
         public ImageAsset? SelectedElementImage
         {
             get => EditorVM.SelectedElementImage;
@@ -159,6 +162,12 @@ namespace tdg_dash_studio.ViewModels
             set => EditorVM.SelectedElementTextAlignment = value;
         }
         public TextAlignment[] TextAlignmentOptions => EditorVM.TextAlignmentOptions;
+        public string[] DigitFormatOptions => EditorVM.DigitFormatOptions;
+        public int SelectedDigitFormatIndex
+        {
+            get => EditorVM.SelectedDigitFormatIndex;
+            set => EditorVM.SelectedDigitFormatIndex = value;
+        }
         public bool IsGradientMode => EditorVM.IsGradientMode;
         public bool HasSelectedAsset => AssetsVM.HasSelectedAsset;
         

@@ -185,6 +185,7 @@ namespace tdg_dash_studio.Services.Export
                 return element switch
                 {
                     TextElement text => BuildText(context, text),
+                    DigitElement digit => BuildDigit(context, digit),
                     RectangleElement rectangle => BuildRectangle(context, rectangle),
                     ImageElement image => BuildImage(context, image),
                     PictogramElement pictogram => BuildPictogram(context, pictogram),
@@ -220,7 +221,7 @@ namespace tdg_dash_studio.Services.Export
             if (font is null || color is null)
                 return null;
 
-            int fontSize = Math.Max(1, RoundToInt(element.FontSize));
+            int fontSize = Math.Clamp(RoundToInt(element.FontSize), 1, 300);
             FonFont exportFont;
             int fontIndex;
 
@@ -265,8 +266,58 @@ namespace tdg_dash_studio.Services.Export
             return FinishCommand(builder, element);
         }
 
-        private string? BuildRectangle(ExportContext context, RectangleElement element)
+        private string? BuildDigit(ExportContext context, DigitElement element)
         {
+            var font = context.RequireFont(element.FontAssetId, element);
+            var color = context.RequireColor(element.ColorAssetId, element);
+            if (font is null || color is null)
+                return null;
+
+            int fontSize = Math.Clamp(RoundToInt(element.FontSize), 1, 300);
+            int fontIndex;
+
+            if (font.IsFon)
+            {
+                if (font.FonFont is null)
+                {
+                    context.Fail(element, $"не удалось прочитать .fon: \"{font.FileName}\".");
+                    return null;
+                }
+
+                fontIndex = context.AddFonAsset(font);
+            }
+            else
+            {
+                var generated = context.AddGeneratedFon(font, fontSize);
+                fontIndex = generated.Index;
+            }
+
+            if (string.IsNullOrWhiteSpace(element.Input))
+                context.Warnings.Add($"{Describe(element)}: не задан INPUT.");
+
+            int colorIndex = context.AddColor(color);
+
+            var builder = StartCommand(
+                "DIGT",
+                element,
+                RoundToInt(element.X),
+                RoundToInt(element.Y));
+
+            builder.Append("|ALIGNMENT:").Append(AlignmentCode(element.Alignment));
+
+            string? format = DigitFormatCode(element.Format);
+            if (format is not null)
+                builder.Append("|FORMAT:").Append(format);
+
+            builder.Append("|COLOUR:").Append(colorIndex);
+            builder.Append("|FONT:").Append(fontIndex);
+            builder.Append("|INPUT:").Append(element.Input ?? "");
+            builder.Append("|DPS:").Append(Math.Clamp(element.Dps, 0, 10));
+
+            return FinishCommand(builder, element);
+        }
+
+        private string? BuildRectangle(ExportContext context, RectangleElement element)        {
             if (element.Width <= 0 || element.Height <= 0)
             {
                 context.Fail(element, "ширина и высота должны быть больше нуля.");
@@ -481,6 +532,17 @@ namespace tdg_dash_studio.Services.Export
             TextAlignment.Center => "C",
             TextAlignment.Right => "L",
             _ => "R"
+        };
+
+        private static string? DigitFormatCode(DigitFormat format) => format switch
+        {
+            DigitFormat.Numeric => null,
+            DigitFormat.TimeMinutes => "(XX:XX)",
+            DigitFormat.TimeSeconds => "(XX:XX:XX)",
+            DigitFormat.TimeDetailed => "(X:XX.XXX)",
+            DigitFormat.Data => "(XX/XX/XX)",
+            DigitFormat.MinSecMs => "(MIN/SEC/MS)",
+            _ => null
         };
 
         /// <summary>

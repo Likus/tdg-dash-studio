@@ -10,6 +10,7 @@
 // ============================================================================
 
 using System;
+using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -28,7 +29,7 @@ namespace tdg_dash_studio.Views.Components
         {
             InitializeComponent();
 
-            foreach (var textBox in new[] { NameBox, XBox, YBox, WidthBox, HeightBox, RotationBox, TextContentBox, FontSizeBox })
+            foreach (var textBox in new[] { NameBox, XBox, YBox, WidthBox, HeightBox, RotationBox, TextContentBox, FontSizeBox, DigitFontSizeBox, DigitDpsBox, DigitInputBox, DigitPreviewBox })
             {
                 if (textBox != null)
                 {
@@ -78,6 +79,7 @@ namespace tdg_dash_studio.Views.Components
             else if (e.PropertyName == nameof(MainViewModel.SelectedElementFont))
             {
                 UpdateFontSizeField();
+                UpdateDigitFields();
             }
         }
 
@@ -122,9 +124,16 @@ namespace tdg_dash_studio.Views.Components
                     break;
                 case nameof(TextElement.FontSize):
                     UpdateFontSizeField();
+                    UpdateDigitFields();
                     break;
                 case nameof(TextElement.FontAssetId):
                     UpdateFontSizeField();
+                    UpdateDigitFields();
+                    break;
+                case nameof(DigitElement.Dps):
+                case nameof(DigitElement.Input):
+                case nameof(DigitElement.PreviewValue):
+                    UpdateDigitFields();
                     break;
                 case nameof(IRotatable.Rotation):
                     if (el is IRotatable rotatable &&
@@ -161,6 +170,7 @@ namespace tdg_dash_studio.Views.Components
             TextContentBox.Text = el is TextElement textElement ? textElement.Text : "";
             TextContentBox.IsEnabled = el is TextElement;
             UpdateFontSizeField();
+            UpdateDigitFields();
             RotationBox.Text = el is IRotatable rotatable
                 ? rotatable.Rotation.ToString("0.#")
                 : "0";
@@ -192,6 +202,38 @@ namespace tdg_dash_studio.Views.Components
                 FontSizeBox.Text = text.FontSize.ToString("0.#");
                 FontSizeBox.IsEnabled = true;
             }
+        }
+
+        /// <summary>
+        /// Показывает поля DIGT.
+        /// </summary>
+        private void UpdateDigitFields()
+        {
+            if (_vm?.SelectedElement is not DigitElement digit)
+            {
+                DigitFontSizeBox.Text = "";
+                DigitDpsBox.Text = "";
+                DigitInputBox.Text = "";
+                DigitPreviewBox.Text = "";
+                return;
+            }
+
+            var font = _vm.Assets.FindFontById(digit.FontAssetId);
+
+            if (font is { IsFon: true } && font.FonFont is { } fonFont)
+            {
+                DigitFontSizeBox.Text = fonFont.Size.ToString("0.#", CultureInfo.InvariantCulture);
+                DigitFontSizeBox.IsEnabled = false;
+            }
+            else
+            {
+                DigitFontSizeBox.Text = digit.FontSize.ToString("0.#", CultureInfo.InvariantCulture);
+                DigitFontSizeBox.IsEnabled = true;
+            }
+
+            DigitDpsBox.Text = digit.Dps.ToString(CultureInfo.InvariantCulture);
+            DigitInputBox.Text = digit.Input;
+            DigitPreviewBox.Text = digit.PreviewValue.ToString("0.####", CultureInfo.InvariantCulture);
         }
 
         private void TextBox_KeyDown(object? sender, KeyEventArgs e)
@@ -234,6 +276,10 @@ namespace tdg_dash_studio.Views.Components
                 "RotationBox" => "Rotation",
                 "TextContentBox" => "Text",
                 "FontSizeBox" => "FontSize",
+                "DigitFontSizeBox" => "FontSize",
+                "DigitDpsBox" => "Dps",
+                "DigitInputBox" => "Input",
+                "DigitPreviewBox" => "PreviewValue",
                 _ => throw new InvalidOperationException()
             };
 

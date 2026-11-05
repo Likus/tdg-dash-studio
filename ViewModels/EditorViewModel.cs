@@ -93,11 +93,13 @@ namespace tdg_dash_studio.ViewModels
                     OnPropertyChanged(nameof(IsTextSelected));
                     OnPropertyChanged(nameof(IsImageSelected));
                     OnPropertyChanged(nameof(IsPictogramSelected));
+                    OnPropertyChanged(nameof(IsDigitSelected));
                     OnPropertyChanged(nameof(IsGradientMode));
                     OnPropertyChanged(nameof(SelectedElementImage));
                     OnPropertyChanged(nameof(SelectedElementColor));
                     OnPropertyChanged(nameof(SelectedElementFont));
                     OnPropertyChanged(nameof(SelectedElementTextAlignment));
+                    OnPropertyChanged(nameof(SelectedDigitFormatIndex));
                 }
             } 
         }
@@ -116,11 +118,14 @@ namespace tdg_dash_studio.ViewModels
             if (e.PropertyName == nameof(IColorAssetElement.ColorAssetId))
                 OnPropertyChanged(nameof(SelectedElementColor));
 
-            if (e.PropertyName == nameof(TextElement.FontAssetId))
+            if (e.PropertyName == nameof(IFontAssetElement.FontAssetId))
                 OnPropertyChanged(nameof(SelectedElementFont));
 
-            if (e.PropertyName == nameof(TextElement.Alignment))
+            if (e.PropertyName == nameof(IAlignedElement.Alignment))
                 OnPropertyChanged(nameof(SelectedElementTextAlignment));
+
+            if (e.PropertyName == nameof(DigitElement.Format))
+                OnPropertyChanged(nameof(SelectedDigitFormatIndex));
 
             if (element is not RectangleElement rectangle) return;
 
@@ -167,6 +172,7 @@ namespace tdg_dash_studio.ViewModels
         public bool IsTextSelected => SelectedElement?.Type == ElementType.Text;
         public bool IsImageSelected => SelectedElement?.Type == ElementType.Image;
         public bool IsPictogramSelected => SelectedElement?.Type == ElementType.Pictogram;
+        public bool IsDigitSelected => SelectedElement?.Type == ElementType.Digit;
 
         /// <summary>
         /// Выбранное изображение текущего элемента.
@@ -284,38 +290,37 @@ namespace tdg_dash_studio.ViewModels
         }
 
         /// <summary>
-        /// Выбранный шрифт текущего текстового элемента.
+        /// Выбранный шрифт текущего элемента.
         /// </summary>
         public FontAsset? SelectedElementFont
         {
-            get => SelectedElement is TextElement textElement &&
-                   !string.IsNullOrEmpty(textElement.FontAssetId)
-                ? _assets.FindFontById(textElement.FontAssetId)
+            get => SelectedElement is IFontAssetElement fontElement &&
+                   !string.IsNullOrEmpty(fontElement.FontAssetId)
+                ? _assets.FindFontById(fontElement.FontAssetId)
                 : null;
             set => AssignFontToSelectedElement(value);
         }
 
         /// <summary>
-        /// Назначает или заменяет шрифт у выделенного текстового элемента.
+        /// Назначает или заменяет шрифт у выделенного элемента.
         /// </summary>
         private void AssignFontToSelectedElement(FontAsset? asset)
         {
-            if (SelectedElement is not TextElement textElement)
+            if (SelectedElement is not IFontAssetElement fontElement)
                 return;
 
-            var oldId = textElement.FontAssetId;
+            var oldId = fontElement.FontAssetId;
             var newId = asset?.Id ?? "";
 
             if (oldId == newId)
                 return;
 
             var command = new ChangeProperty<string>(
-                textElement,
+                SelectedElement,
                 (el, value) =>
                 {
-                    var text = (TextElement)el;
-                    text.FontAssetId = value;
-                    FitTextElement(text);
+                    ((IFontAssetElement)el).FontAssetId = value;
+                    FitAutoSizedElement(el);
                 },
                 oldId,
                 newId,
@@ -326,12 +331,12 @@ namespace tdg_dash_studio.ViewModels
         }
 
         /// <summary>
-        /// Выравнивание текущего текстового элемента.
+        /// Выравнивание текущего элемента.
         /// </summary>
         public TextAlignment SelectedElementTextAlignment
         {
-            get => SelectedElement is TextElement textElement
-                ? textElement.Alignment
+            get => SelectedElement is IAlignedElement aligned
+                ? aligned.Alignment
                 : TextAlignment.Left;
             set => AssignTextAlignment(value);
         }
@@ -346,18 +351,67 @@ namespace tdg_dash_studio.ViewModels
             TextAlignment.Right
         };
 
+        /// <summary>
+        /// Варианты формата DIGT.
+        /// </summary>
+        public string[] DigitFormatOptions { get; } =
+        {
+            "Numeric",
+            "Time (XX:XX)",
+            "Time (XX:XX:XX)",
+            "Time (X:XX.XXX)",
+            "Data (XX/XX/XX)",
+            "MS (MIN/SEC/MS)"
+        };
+
+        /// <summary>
+        /// Выбранный формат DIGT.
+        /// </summary>
+        public int SelectedDigitFormatIndex
+        {
+            get => SelectedElement is DigitElement digit ? (int)digit.Format : 0;
+            set
+            {
+                if (SelectedElement is not DigitElement digit ||
+                    value < 0 ||
+                    value >= DigitFormatOptions.Length)
+                {
+                    return;
+                }
+
+                var newFormat = (DigitFormat)value;
+                if (digit.Format == newFormat)
+                    return;
+
+                var command = new ChangeProperty<DigitFormat>(
+                    digit,
+                    (el, v) =>
+                    {
+                        var target = (DigitElement)el;
+                        target.Format = v;
+                        FitDigitElement(target);
+                    },
+                    digit.Format,
+                    newFormat,
+                    "Format");
+
+                _history.Execute(command);
+                OnPropertyChanged(nameof(SelectedDigitFormatIndex));
+            }
+        }
+
         private void AssignTextAlignment(TextAlignment alignment)
         {
-            if (SelectedElement is not TextElement textElement ||
-                textElement.Alignment == alignment)
+            if (SelectedElement is not IAlignedElement aligned ||
+                aligned.Alignment == alignment)
             {
                 return;
             }
 
             var command = new ChangeProperty<TextAlignment>(
-                textElement,
-                (el, value) => ((TextElement)el).Alignment = value,
-                textElement.Alignment,
+                SelectedElement,
+                (el, value) => ((IAlignedElement)el).Alignment = value,
+                aligned.Alignment,
                 alignment,
                 "Alignment");
 
@@ -365,12 +419,29 @@ namespace tdg_dash_studio.ViewModels
             OnPropertyChanged(nameof(SelectedElementTextAlignment));
         }
 
-        private void FitTextElement(TextElement textElement)
+        private void FitTextElement(TextElement textElement) => FitAutoSizedElement(textElement);
+
+        private void FitDigitElement(DigitElement digitElement) => FitAutoSizedElement(digitElement);
+
+        private void FitAutoSizedElement(Element element)
         {
-            var font = _assets.FindFontById(textElement.FontAssetId);
-            var size = TextMeasureService.Measure(textElement.Text, font, textElement.FontSize);
-            textElement.Width = size.Width;
-            textElement.Height = size.Height;
+            if (element is TextElement textElement)
+            {
+                var font = _assets.FindFontById(textElement.FontAssetId);
+                var size = TextMeasureService.Measure(textElement.Text, font, textElement.FontSize);
+                textElement.Width = size.Width;
+                textElement.Height = size.Height;
+                return;
+            }
+
+            if (element is DigitElement digitElement)
+            {
+                var font = _assets.FindFontById(digitElement.FontAssetId);
+                var preview = DigitPreviewService.Format(digitElement);
+                var size = TextMeasureService.Measure(preview, font, digitElement.FontSize);
+                digitElement.Width = size.Width;
+                digitElement.Height = size.Height;
+            }
         }
 
         public IEnumerable<Element> ElementsOnCurrentPage => _editor.GetElementsForPage(_editor.CurrentPage);
@@ -551,37 +622,144 @@ namespace tdg_dash_studio.ViewModels
                     return true;
                 }
 
-                case nameof(TextElement.FontSize):
+                case "FontSize":
                 {
-                    if (SelectedElement is not TextElement textElement)
-                        return false;
-
-                    var currentFont = _assets.FindFontById(textElement.FontAssetId);
-                    if (currentFont is { IsFon: true })
-                    {
-                        _notificationService.ShowError("Размер шрифта запечён в .fon.");
-                        return false;
-                    }
-
                     if (!double.TryParse(rawValue, System.Globalization.NumberStyles.Any, culture, out double fontSize) ||
-                        fontSize <= 0)
+                        fontSize <= 0 ||
+                        fontSize > 300)
                     {
-                        _notificationService.ShowError("Размер шрифта должен быть числом > 0");
+                        _notificationService.ShowError("Размер шрифта должен быть числом от 1 до 300");
                         return false;
                     }
 
-                    var old = textElement.FontSize;
-                    var command = new ChangeProperty<double>(
-                        textElement,
+                    if (SelectedElement is TextElement textElement)
+                    {
+                        var currentFont = _assets.FindFontById(textElement.FontAssetId);
+                        if (currentFont is { IsFon: true })
+                        {
+                            _notificationService.ShowError("Размер шрифта запечён в .fon.");
+                            return false;
+                        }
+
+                        var command = new ChangeProperty<double>(
+                            textElement,
+                            (el, value) =>
+                            {
+                                var text = (TextElement)el;
+                                text.FontSize = value;
+                                FitTextElement(text);
+                            },
+                            textElement.FontSize,
+                            fontSize,
+                            "FontSize");
+
+                        _history.Execute(command);
+                        return true;
+                    }
+
+                    if (SelectedElement is DigitElement digitElement)
+                    {
+                        var currentFont = _assets.FindFontById(digitElement.FontAssetId);
+                        if (currentFont is { IsFon: true })
+                        {
+                            _notificationService.ShowError("Размер шрифта запечён в .fon.");
+                            return false;
+                        }
+
+                        var command = new ChangeProperty<double>(
+                            digitElement,
+                            (el, value) =>
+                            {
+                                var digit = (DigitElement)el;
+                                digit.FontSize = value;
+                                FitDigitElement(digit);
+                            },
+                            digitElement.FontSize,
+                            fontSize,
+                            "FontSize");
+
+                        _history.Execute(command);
+                        return true;
+                    }
+
+                    return false;
+                }
+
+                case nameof(DigitElement.Dps):
+                {
+                    if (SelectedElement is not DigitElement digitElement)
+                        return false;
+
+                    if (!int.TryParse(rawValue, System.Globalization.NumberStyles.Integer, culture, out int dps) ||
+                        dps < 0 ||
+                        dps > 10)
+                    {
+                        _notificationService.ShowError("DPS должен быть целым числом от 0 до 10");
+                        return false;
+                    }
+
+                    var command = new ChangeProperty<int>(
+                        digitElement,
                         (el, value) =>
                         {
-                            var text = (TextElement)el;
-                            text.FontSize = value;
-                            FitTextElement(text);
+                            var digit = (DigitElement)el;
+                            digit.Dps = value;
+                            FitDigitElement(digit);
                         },
-                        old,
-                        fontSize,
-                        "FontSize");
+                        digitElement.Dps,
+                        dps,
+                        "Dps");
+
+                    _history.Execute(command);
+                    return true;
+                }
+
+                case nameof(DigitElement.Input):
+                {
+                    if (SelectedElement is not DigitElement digitElement)
+                        return false;
+
+                    var command = new ChangeProperty<string>(
+                        digitElement,
+                        (el, value) => ((DigitElement)el).Input = value,
+                        digitElement.Input,
+                        rawValue,
+                        "Input");
+
+                    _history.Execute(command);
+                    return true;
+                }
+
+                case nameof(DigitElement.PreviewValue):
+                {
+                    if (SelectedElement is not DigitElement digitElement)
+                        return false;
+
+                    if (!double.TryParse(rawValue, System.Globalization.NumberStyles.Any, culture, out double previewValue))
+                    {
+                        _notificationService.ShowError("Тестовое значение должно быть числом");
+                        return false;
+                    }
+
+                    if (double.IsNaN(previewValue) ||
+                        double.IsInfinity(previewValue) ||
+                        Math.Abs(previewValue) > 1_000_000)
+                    {
+                        _notificationService.ShowError("Тестовое значение должно быть в диапазоне ±1 000 000");
+                        return false;
+                    }
+
+                    var command = new ChangeProperty<double>(
+                        digitElement,
+                        (el, value) =>
+                        {
+                            var digit = (DigitElement)el;
+                            digit.PreviewValue = value;
+                            FitDigitElement(digit);
+                        },
+                        digitElement.PreviewValue,
+                        previewValue,
+                        "PreviewValue");
 
                     _history.Execute(command);
                     return true;
@@ -670,6 +848,7 @@ namespace tdg_dash_studio.ViewModels
                 ElementType.Image => new ImageElement(),
                 ElementType.Pictogram => new PictogramElement(),
                 ElementType.Text => new TextElement(),
+                ElementType.Digit => new DigitElement(),
                 _ => throw new InvalidOperationException($"Тип {type} ещё не реализован.")
             };
 
