@@ -5,7 +5,7 @@
 // Создаёт и связывает специализированные ViewModel.
 // 
 // Автор: Likus
-// 04.11.2026
+// 05.11.2026
 // ============================================================================
 
 using System;
@@ -33,6 +33,7 @@ namespace tdg_dash_studio.ViewModels
         public ProjectViewModel Project { get; }
         public EditorViewModel EditorVM { get; }
         public AssetLibraryViewModel AssetsVM { get; }
+        public ExportViewModel ExportVM { get; }
 
         private readonly NotificationService _notificationService;
 
@@ -51,6 +52,7 @@ namespace tdg_dash_studio.ViewModels
             Project = new ProjectViewModel(Editor, Assets, dialogService, notificationService, CreateSnapshotInternal);
             EditorVM = new EditorViewModel(Editor, Assets, dialogService, notificationService, Project.MarkAsDirty, Project.History, TypeRegistry);
             AssetsVM = new AssetLibraryViewModel(Assets, Editor, dialogService, notificationService, Project.MarkAsDirty);
+            ExportVM = new ExportViewModel(Editor, Assets, dialogService, notificationService);
 
             Project.PropertyChanged += (s, e) =>
             {

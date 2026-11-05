@@ -121,6 +121,45 @@ namespace tdg_dash_studio.Services.Baking
             if (string.IsNullOrWhiteSpace(sourcePath))
                 throw new ArgumentException("Не указан путь к изображению.", nameof(sourcePath));
 
+            using var source = SKBitmap.Decode(sourcePath)
+                ?? throw new InvalidOperationException($"Не удалось прочитать изображение: {sourcePath}");
+
+            return BakeBitmap(
+                source,
+                x,
+                y,
+                width,
+                height,
+                rotation,
+                cacheId ?? sourcePath,
+                cropToCanvas);
+        }
+
+        /// <summary>
+        /// Запекает уже подготовленный растр под размеры и угол элемента.
+        /// Используется для прямоугольников и текста, которые рисуются в памяти.
+        /// </summary>
+        /// <param name="source">Исходный растр.</param>
+        /// <param name="x">Координата X левого верхнего угла элемента на холсте.</param>
+        /// <param name="y">Координата Y левого верхнего угла элемента на холсте.</param>
+        /// <param name="width">Ширина элемента в редакторе.</param>
+        /// <param name="height">Высота элемента в редакторе.</param>
+        /// <param name="rotation">Угол поворота в градусах.</param>
+        /// <param name="cacheId">Стабильный ключ содержимого. Если null — кэш не используется.</param>
+        /// <param name="cropToCanvas">Обрезать изображение границами холста.</param>
+        public BakedImage BakeBitmap(
+            SKBitmap source,
+            double x,
+            double y,
+            double width,
+            double height,
+            double rotation = 0,
+            string? cacheId = null,
+            bool cropToCanvas = true)
+        {
+            if (source is null)
+                throw new ArgumentNullException(nameof(source));
+
             if (width <= 0 || height <= 0)
                 throw new ArgumentOutOfRangeException(nameof(width), "Размеры должны быть больше нуля.");
 
@@ -176,24 +215,26 @@ namespace tdg_dash_studio.Services.Baking
             }
 
             bool isCropped = outputWidth != boundsWidth || outputHeight != boundsHeight;
-            string key = BuildCacheKey(
-                cacheId ?? sourcePath,
-                targetWidth,
-                targetHeight,
-                normalizedRotation,
-                bakedX,
-                bakedY,
-                outputWidth,
-                outputHeight);
+            string? key = string.IsNullOrWhiteSpace(cacheId)
+                ? null
+                : BuildCacheKey(
+                    cacheId!,
+                    targetWidth,
+                    targetHeight,
+                    normalizedRotation,
+                    bakedX,
+                    bakedY,
+                    outputWidth,
+                    outputHeight);
 
-            lock (_cacheLock)
+            if (key is not null)
             {
-                if (_cache.TryGetValue(key, out var cached))
-                    return cached;
+                lock (_cacheLock)
+                {
+                    if (_cache.TryGetValue(key, out var cached))
+                        return cached;
+                }
             }
-
-            using var source = SKBitmap.Decode(sourcePath)
-                ?? throw new InvalidOperationException($"Не удалось прочитать изображение: {sourcePath}");
 
             using var surface = SKSurface.Create(new SKImageInfo(
                 outputWidth,
@@ -223,11 +264,14 @@ namespace tdg_dash_studio.Services.Baking
                 bakedX,
                 bakedY,
                 isCropped,
-                key);
+                key ?? "");
 
-            lock (_cacheLock)
+            if (key is not null)
             {
-                _cache[key] = result;
+                lock (_cacheLock)
+                {
+                    _cache[key] = result;
+                }
             }
 
             return result;

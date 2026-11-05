@@ -1,0 +1,614 @@
+// ============================================================================
+// ScrExportService.cs
+// ============================================================================
+// Экспорт проекта в нативный формат Dash7: scr.txt + папка System/.
+// Статические элементы экспортируются нативно, если это возможно;
+// размер, поворот и TEXT запекаются в PNG.
+// 
+// Автор: Likus
+// 05.11.2026
+// ============================================================================
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using SkiaSharp;
+using tdg_dash_studio.Models;
+using tdg_dash_studio.Services.Baking;
+
+namespace tdg_dash_studio.Services.Export
+{
+    /// <summary>
+    /// Собирает scr.txt и файлы System/ для панели Dash7.
+    /// </summary>
+    public sealed class ScrExportService
+    {
+        private const int TotalPages = 10;
+        private const string SystemFolderName = "System";
+
+        private readonly ImageBakingService _baking = new();
+
+        /// <summary>
+        /// Экспортирует элементы в указанную папку.
+        /// При критических ошибках файлы не записываются.
+        /// </summary>
+        public ExportResult Export(
+            string outputDirectory,
+            IReadOnlyList<Element> elements,
+            AssetLibrary assets)
+        {
+            if (string.IsNullOrWhiteSpace(outputDirectory))
+                throw new ArgumentException("Не указана папка экспорта.", nameof(outputDirectory));
+            if (elements is null)
+                throw new ArgumentNullException(nameof(elements));
+            if (assets is null)
+                throw new ArgumentNullException(nameof(assets));
+
+            var context = new ExportContext(assets);
+            var pages = new List<Element>[TotalPages + 1];
+            var commands = new List<string>[TotalPages + 1];
+
+            for (int page = 1; page <= TotalPages; page++)
+            {
+                pages[page] = new List<Element>();
+                commands[page] = new List<string>();
+            }
+
+            foreach (var element in elements)
+            {
+                if (element.Page < 1 || element.Page > TotalPages)
+                {
+                    context.Errors.Add(
+                        $"{Describe(element)}: страница {element.Page} вне диапазона 1–{TotalPages}.");
+                    continue;
+                }
+
+                pages[element.Page].Add(element);
+            }
+
+            for (int page = 1; page <= TotalPages; page++)
+            {
+                foreach (var element in pages[page].AsEnumerable().Reverse())
+                {
+                    var command = TryBuildCommand(context, element);
+                    if (command is not null)
+                    {
+                        commands[page].Add(command);
+                        context.ElementsExported++;
+                    }
+                }
+            }
+
+            if (context.Errors.Count > 0)
+            {
+                return new ExportResult
+                {
+                    Succeeded = false,
+                    OutputDirectory = outputDirectory,
+                    ElementsExported = context.ElementsExported,
+                    ImagesExported = context.ImageLoads.Count,
+                    ColorsExported = context.ColorLoads.Count,
+                    Errors = context.Errors.ToArray(),
+                    Warnings = context.Warnings.ToArray()
+                };
+            }
+
+            var text = BuildScrText(commands, context);
+
+            try
+            {
+                Directory.CreateDirectory(outputDirectory);
+
+                var systemDirectory = Path.Combine(outputDirectory, SystemFolderName);
+                Directory.CreateDirectory(systemDirectory);
+
+                foreach (var file in context.Files)
+                    File.WriteAllBytes(Path.Combine(systemDirectory, file.Name), file.Data);
+
+                var scrPath = Path.Combine(systemDirectory, "scr.txt");
+                File.WriteAllText(
+                    scrPath,
+                    text,
+                    new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+                return new ExportResult
+                {
+                    Succeeded = true,
+                    OutputDirectory = outputDirectory,
+                    ScrPath = scrPath,
+                    ElementsExported = context.ElementsExported,
+                    ImagesExported = context.ImageLoads.Count,
+                    ColorsExported = context.ColorLoads.Count,
+                    Errors = Array.Empty<string>(),
+                    Warnings = context.Warnings.ToArray()
+                };
+            }
+            catch (Exception ex)
+            {
+                return new ExportResult
+                {
+                    Succeeded = false,
+                    OutputDirectory = outputDirectory,
+                    ElementsExported = context.ElementsExported,
+                    ImagesExported = context.ImageLoads.Count,
+                    ColorsExported = context.ColorLoads.Count,
+                    Errors = new[] { $"Ошибка записи файлов: {ex.Message}" },
+                    Warnings = context.Warnings.ToArray()
+                };
+            }
+        }
+
+        private static string BuildScrText(
+            IReadOnlyList<string>[] commands,
+            ExportContext context)
+        {
+            var builder = new StringBuilder();
+            builder.AppendLine("//Created by TDG Dash Studio;");
+
+            foreach (var image in context.ImageLoads)
+                builder.AppendLine($"IMAGE_LOAD.{image.Index}=\"{image.FileName}\";");
+
+            foreach (var color in context.ColorLoads)
+                builder.AppendLine($"COLOR_PALETTE.{color.Index}={color.Hex};");
+
+            for (int page = 1; page <= TotalPages; page++)
+            {
+                if (commands[page].Count == 0)
+                    continue;
+
+                builder.Append("//=======Page:").Append(page).AppendLine();
+
+                foreach (var command in commands[page])
+                    builder.AppendLine(command);
+            }
+
+            builder.AppendLine("GREND;");
+            builder.AppendLine("END;");
+
+            return builder.ToString();
+        }
+
+        private string? TryBuildCommand(ExportContext context, Element element)
+        {
+            try
+            {
+                return element switch
+                {
+                    TextElement text => BuildText(context, text),
+                    RectangleElement rectangle => BuildRectangle(context, rectangle),
+                    ImageElement image => BuildImage(context, image),
+                    PictogramElement pictogram => BuildPictogram(context, pictogram),
+                    _ => SkipUnsupported(context, element)
+                };
+            }
+            catch (Exception ex) when (ex is InvalidOperationException
+                                       or FileNotFoundException
+                                       or IOException)
+            {
+                context.Errors.Add($"{Describe(element)}: {ex.Message}");
+                return null;
+            }
+        }
+
+        private static string? SkipUnsupported(ExportContext context, Element element)
+        {
+            context.Warnings.Add(
+                $"{Describe(element)}: тип {element.Type} пока не поддерживается экспортом.");
+            return null;
+        }
+
+        private string? BuildText(ExportContext context, TextElement element)
+        {
+            if (string.IsNullOrWhiteSpace(element.Text))
+            {
+                context.Warnings.Add($"{Describe(element)}: пустой текст, элемент пропущен.");
+                return null;
+            }
+
+            var font = context.RequireFont(element.FontAssetId, element);
+            var color = context.RequireColor(element.ColorAssetId, element);
+            if (font is null || color is null)
+                return null;
+
+            var bounds = ElementGeometry.GetBounds(element);
+
+            using var bitmap = ElementRasterizer.RenderText(element, font, color);
+            var baked = _baking.BakeBitmap(
+                bitmap,
+                bounds.X,
+                bounds.Y,
+                bitmap.Width,
+                bitmap.Height,
+                0,
+                $"text:{element.Id}",
+                cropToCanvas: true);
+
+            int imageIndex = context.AddBakedImage(baked, element.Id);
+            var builder = StartCommand("IMAGE", element, baked.X, baked.Y);
+            builder.Append("|IMAGE:").Append(imageIndex);
+            return builder.Append(';').ToString();
+        }
+
+        private string? BuildRectangle(ExportContext context, RectangleElement element)
+        {
+            if (element.Width <= 0 || element.Height <= 0)
+            {
+                context.Fail(element, "ширина и высота должны быть больше нуля.");
+                return null;
+            }
+
+            var primary = context.RequireColor(element.ColorAssetId, element);
+            var secondary = element.FillMode == RectangleFillMode.Solid
+                ? null
+                : context.RequireColor(element.SecondaryColorAssetId, element);
+
+            if (primary is null || (element.FillMode != RectangleFillMode.Solid && secondary is null))
+                return null;
+
+            if (!IsZeroRotation(element.Rotation))
+            {
+                var bounds = ElementGeometry.GetBounds(element);
+                using var bitmap = ElementRasterizer.RenderRectangle(element, primary, secondary);
+                var baked = _baking.BakeBitmap(
+                    bitmap,
+                    bounds.X,
+                    bounds.Y,
+                    bitmap.Width,
+                    bitmap.Height,
+                    element.Rotation,
+                    $"rect:{element.Id}",
+                    cropToCanvas: true);
+
+                int imageIndex = context.AddBakedImage(baked, element.Id);
+                var bakedBuilder = StartCommand("IMAGE", element, baked.X, baked.Y);
+                bakedBuilder.Append("|IMAGE:").Append(imageIndex);
+                return bakedBuilder.Append(';').ToString();
+            }
+
+            int color1 = context.AddColor(primary);
+            var builder = StartCommand(
+                "RECTANGLE",
+                element,
+                RoundToInt(element.X),
+                RoundToInt(element.Y));
+
+            builder.Append("|W:").Append(RoundToInt(element.Width));
+            builder.Append("|H:").Append(RoundToInt(element.Height));
+            builder.Append("|COLOUR1:").Append(color1);
+
+            if (element.FillMode != RectangleFillMode.Solid && secondary is not null)
+                builder.Append("|COLOUR2:").Append(context.AddColor(secondary));
+
+            builder.Append("|STYLE:").Append(element.FillMode switch
+            {
+                RectangleFillMode.VerticalGradient => "V_SHADE",
+                RectangleFillMode.HorizontalGradient => "H_SHADE",
+                _ => "SOLID"
+            });
+
+            return builder.Append(';').ToString();
+        }
+
+        private string? BuildImage(ExportContext context, ImageElement element)
+        {
+            var asset = context.RequireImage(element.ImageAssetId, element);
+            if (asset is null)
+                return null;
+
+            var reference = BuildImageReference(
+                context,
+                element,
+                asset,
+                element.Width,
+                element.Height,
+                element.Rotation);
+
+            if (reference is null)
+                return null;
+
+            var builder = StartCommand("IMAGE", element, reference.Value.X, reference.Value.Y);
+            builder.Append("|IMAGE:").Append(reference.Value.Index);
+            return builder.Append(';').ToString();
+        }
+
+        private string? BuildPictogram(ExportContext context, PictogramElement element)
+        {
+            var asset = context.RequireImage(element.ImageAssetId, element);
+            var color = context.RequireColor(element.ColorAssetId, element);
+            if (asset is null || color is null)
+                return null;
+
+            var reference = BuildImageReference(
+                context,
+                element,
+                asset,
+                element.Width,
+                element.Height,
+                element.Rotation);
+
+            if (reference is null)
+                return null;
+
+            var builder = StartCommand("PICTOGRAM", element, reference.Value.X, reference.Value.Y);
+            builder.Append("|IMAGE:").Append(reference.Value.Index);
+            builder.Append("|COLOUR:").Append(context.AddColor(color));
+            return builder.Append(';').ToString();
+        }
+
+        private (int Index, int X, int Y)? BuildImageReference(
+            ExportContext context,
+            Element element,
+            ImageAsset asset,
+            double width,
+            double height,
+            double rotation)
+        {
+            if (string.IsNullOrWhiteSpace(asset.FullPath) || !File.Exists(asset.FullPath))
+            {
+                context.Fail(element, $"файл изображения не найден: \"{asset.FileName}\".");
+                return null;
+            }
+
+            var bounds = ElementGeometry.GetBounds(element);
+            int roundedWidth = Math.Max(1, RoundToInt(width));
+            int roundedHeight = Math.Max(1, RoundToInt(height));
+            bool isPng = string.Equals(
+                Path.GetExtension(asset.FullPath),
+                ".png",
+                StringComparison.OrdinalIgnoreCase);
+
+            bool sameSize = false;
+            if (isPng)
+            {
+                using var codec = SKCodec.Create(asset.FullPath);
+                if (codec is not null)
+                {
+                    sameSize = codec.Info.Width == roundedWidth &&
+                               codec.Info.Height == roundedHeight;
+                }
+            }
+
+            if (isPng && sameSize && IsZeroRotation(rotation))
+            {
+                byte[] data = File.ReadAllBytes(asset.FullPath);
+                int nativeIndex = context.AddImage(
+                    $"asset:{asset.Id}",
+                    $"{asset.Id}.png",
+                    data);
+
+                return (
+                    nativeIndex,
+                    RoundToInt(bounds.X),
+                    RoundToInt(bounds.Y));
+            }
+
+            var baked = _baking.Bake(
+                asset.FullPath,
+                bounds.X,
+                bounds.Y,
+                width,
+                height,
+                rotation,
+                asset.Id,
+                cropToCanvas: true);
+
+            int bakedIndex = context.AddBakedImage(baked, element.Id);
+            return (bakedIndex, baked.X, baked.Y);
+        }
+
+        private static StringBuilder StartCommand(
+            string commandName,
+            Element element,
+            int x,
+            int y)
+        {
+            var builder = new StringBuilder();
+            builder.Append(commandName).Append("=PAGE:").Append(element.Page);
+            builder.Append("|ENABLE:")
+                .Append(string.IsNullOrWhiteSpace(element.EnableExpression)
+                    ? "HI"
+                    : element.EnableExpression.Trim());
+
+            if (!string.IsNullOrWhiteSpace(element.Group))
+                builder.Append("|GROUP:").Append(Quote(element.Group));
+
+            builder.Append("|X:").Append(x);
+            builder.Append("|Y:").Append(y);
+            return builder;
+        }
+
+        private static string Quote(string value)
+        {
+            var escaped = value
+                .Replace("\\", "\\\\", StringComparison.Ordinal)
+                .Replace("\"", "\\\"", StringComparison.Ordinal);
+
+            return $"\"{escaped}\"";
+        }
+
+        private static bool IsZeroRotation(double rotation)
+        {
+            double normalized = rotation % 360.0;
+            if (normalized < 0) normalized += 360.0;
+            return normalized < 0.01 || normalized > 359.99;
+        }
+
+        private static int RoundToInt(double value) =>
+            (int)Math.Round(value, MidpointRounding.AwayFromZero);
+
+        private static string Describe(Element element) =>
+            $"{element.Type} «{element.Name}»";
+
+        /// <summary>
+        /// Состояние сборки одного экспорта.
+        /// </summary>
+        private sealed class ExportContext
+        {
+            private readonly AssetLibrary _assets;
+            private readonly HashSet<string> _fileNames = new(StringComparer.OrdinalIgnoreCase);
+
+            public ExportContext(AssetLibrary assets)
+            {
+                _assets = assets;
+            }
+
+            public List<string> Errors { get; } = new();
+            public List<string> Warnings { get; } = new();
+            public int ElementsExported { get; set; }
+
+            public Dictionary<string, int> ImageIndexByKey { get; } =
+                new(StringComparer.Ordinal);
+
+            public List<(int Index, string FileName)> ImageLoads { get; } = new();
+
+            public Dictionary<string, int> ColorIndexById { get; } =
+                new(StringComparer.Ordinal);
+
+            public List<(int Index, string Hex)> ColorLoads { get; } = new();
+
+            public List<(string Name, byte[] Data)> Files { get; } = new();
+
+            public ImageAsset? RequireImage(string assetId, Element element)
+            {
+                if (string.IsNullOrWhiteSpace(assetId))
+                {
+                    Fail(element, "не выбрано изображение.");
+                    return null;
+                }
+
+                var asset = _assets.FindImageById(assetId);
+                if (asset is null)
+                    Fail(element, $"изображение с ID {assetId} не найдено в библиотеке.");
+
+                return asset;
+            }
+
+            public ColorAsset? RequireColor(string assetId, Element element)
+            {
+                if (string.IsNullOrWhiteSpace(assetId))
+                {
+                    Fail(element, "не выбран цвет.");
+                    return null;
+                }
+
+                var asset = _assets.FindColorById(assetId);
+                if (asset is null)
+                    Fail(element, $"цвет с ID {assetId} не найден в библиотеке.");
+
+                return asset;
+            }
+
+            public FontAsset? RequireFont(string assetId, Element element)
+            {
+                if (string.IsNullOrWhiteSpace(assetId))
+                {
+                    Fail(element, "не выбран шрифт.");
+                    return null;
+                }
+
+                var asset = _assets.FindFontById(assetId);
+                if (asset is null)
+                {
+                    Fail(element, $"шрифт с ID {assetId} не найден в библиотеке.");
+                    return null;
+                }
+
+                if (string.IsNullOrWhiteSpace(asset.FullPath) || !File.Exists(asset.FullPath))
+                    Fail(element, $"файл шрифта не найден: \"{asset.FileName}\".");
+
+                return asset;
+            }
+
+            public int AddImage(string key, string fileName, byte[] data)
+            {
+                if (ImageIndexByKey.TryGetValue(key, out int existing))
+                    return existing;
+
+                int index = ImageLoads.Count + 1;
+                string uniqueName = MakeUniqueFileName(fileName);
+
+                ImageIndexByKey[key] = index;
+                ImageLoads.Add((index, uniqueName));
+                Files.Add((uniqueName, data));
+
+                return index;
+            }
+
+            public int AddBakedImage(BakedImage baked, string fallbackId)
+            {
+                string keySource = string.IsNullOrEmpty(baked.CacheKey)
+                    ? fallbackId
+                    : baked.CacheKey;
+
+                string key = $"bake:{keySource}";
+                string shortKey = keySource.Length >= 16 ? keySource[..16] : keySource;
+                string fileName = $"bake_{shortKey}.png";
+
+                return AddImage(key, fileName, baked.Data);
+            }
+
+            public int AddColor(ColorAsset color)
+            {
+                if (ColorIndexById.TryGetValue(color.Id, out int existing))
+                    return existing;
+
+                string hex = NormalizeColorHex(color.Hex);
+                int index = ColorLoads.Count + 1;
+
+                ColorIndexById[color.Id] = index;
+                ColorLoads.Add((index, hex));
+
+                return index;
+            }
+
+            public void Fail(Element element, string message) =>
+                Errors.Add($"{Describe(element)}: {message}");
+
+            private string MakeUniqueFileName(string fileName)
+            {
+                if (_fileNames.Add(fileName))
+                    return fileName;
+
+                string baseName = Path.GetFileNameWithoutExtension(fileName);
+                string extension = Path.GetExtension(fileName);
+                int number = 2;
+
+                string candidate;
+                do
+                {
+                    candidate = $"{baseName}_{number}{extension}";
+                    number++;
+                }
+                while (!_fileNames.Add(candidate));
+
+                return candidate;
+            }
+
+            private static string NormalizeColorHex(string? hex)
+            {
+                string value = (hex ?? "").Trim();
+                if (value.StartsWith("#", StringComparison.Ordinal))
+                    value = value[1..];
+
+                if (value.Length == 6)
+                    value = "FF" + value;
+
+                if (value.Length != 8 ||
+                    !uint.TryParse(
+                        value,
+                        NumberStyles.HexNumber,
+                        CultureInfo.InvariantCulture,
+                        out _))
+                {
+                    throw new InvalidOperationException(
+                        $"Неверный HEX-код цвета: \"{hex}\".");
+                }
+
+                return "0x" + value.ToUpperInvariant();
+            }
+        }
+    }
+}

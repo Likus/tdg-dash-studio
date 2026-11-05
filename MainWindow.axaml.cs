@@ -123,6 +123,13 @@ namespace tdg_dash_studio
                 await vm.Project.SaveProjectAsAsync();
         }
 
+        private async void OnExportClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            var vm = DataContext as ViewModels.MainViewModel;
+            if (vm != null)
+                await vm.ExportVM.ExportAsync();
+        }
+
         private void OnUndoClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
             if (DataContext is ViewModels.MainViewModel vm)

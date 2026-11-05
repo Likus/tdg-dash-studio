@@ -6,7 +6,7 @@
 // выбора файлов (StorageProvider).
 // 
 // Автор: Likus
-// 10.2026
+// 05.11.2026
 // ============================================================================
 
 using System;
@@ -116,6 +116,39 @@ namespace tdg_dash_studio.Services
         public async Task<string?> ShowTextInputAsync(string title, string message, string defaultValue = "")
         {
             return await TextInputDialog.ShowAsync(_owner, title, message, defaultValue);
+        }
+
+        /// <summary>
+        /// Показывает диалог выбора папки.
+        /// </summary>
+        /// <param name="title">Заголовок диалога (опционально).</param>
+        /// <returns>Путь к выбранной папке или null, если пользователь отменил выбор.</returns>
+        public async Task<string?> ShowOpenFolderDialogAsync(string? title = null)
+        {
+            var storageProvider = _owner.StorageProvider;
+
+            var options = new FolderPickerOpenOptions
+            {
+                Title = title ?? "Выбрать папку",
+                AllowMultiple = false
+            };
+
+            var result = await storageProvider.OpenFolderPickerAsync(options);
+
+            if (result.Count > 0)
+            {
+                return result[0].TryGetLocalPath();
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Показывает отчёт с многострочным текстом.
+        /// </summary>
+        public async Task ShowReportAsync(string title, string header, string message)
+        {
+            await ReportDialog.ShowAsync(_owner, title, header, message);
         }
     }
 }
