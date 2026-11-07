@@ -4,7 +4,7 @@
 // Шкала с делениями.
 // 
 // Автор: Likus
-// 04.11.2026
+// 07.11.2026
 // ============================================================================
 
 namespace tdg_dash_studio.Models
@@ -12,7 +12,7 @@ namespace tdg_dash_studio.Models
     /// <summary>
     /// Шкала TICKS.
     /// </summary>
-    public sealed class TicksElement : Element
+    public sealed class TicksElement : Element, IImageAssetElement, IColorAssetElement
     {
         private double _yc = 200;
         private double _firstValue = -120;
@@ -22,6 +22,8 @@ namespace tdg_dash_studio.Models
         private string _colorAssetId = "";
         private bool _reColor = true;
         private BarType _scaleType = BarType.Circular;
+        private double _imageWidth;
+        private double _imageHeight;
 
         /// <inheritdoc />
         public override ElementType Type => ElementType.Ticks;
@@ -99,6 +101,26 @@ namespace tdg_dash_studio.Models
         {
             get => _scaleType;
             set => SetProperty(ref _scaleType, value);
+        }
+
+        /// <summary>
+        /// Ширина изображения деления. Нативно не экспортируется,
+        /// нужна для габаритов и отрисовки в редакторе.
+        /// </summary>
+        public double ImageWidth
+        {
+            get => _imageWidth;
+            set => SetProperty(ref _imageWidth, value);
+        }
+
+        /// <summary>
+        /// Высота изображения деления. Нативно не экспортируется,
+        /// нужна для габаритов и отрисовки в редакторе.
+        /// </summary>
+        public double ImageHeight
+        {
+            get => _imageHeight;
+            set => SetProperty(ref _imageHeight, value);
         }
     }
 }

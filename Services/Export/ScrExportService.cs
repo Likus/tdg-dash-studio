@@ -191,6 +191,7 @@ namespace tdg_dash_studio.Services.Export
                     BarTElement barT => BuildBarT(context, barT),
                     BarLElement barL => BuildBarL(context, barL),
                     BarSElement barS => BuildBarS(context, barS),
+                    TicksElement ticks => BuildTicks(context, ticks),
                     RectangleElement rectangle => BuildRectangle(context, rectangle),
                     ImageElement image => BuildImage(context, image),
                     PictogramElement pictogram => BuildPictogram(context, pictogram),
@@ -434,6 +435,57 @@ namespace tdg_dash_studio.Services.Export
         }
 
         /// <summary>
+        /// Собирает команду TICKS: радиус, диапазон, количество делений,
+        /// изображение деления, цвет и тип шкалы.
+        /// </summary>
+        private string? BuildTicks(ExportContext context, TicksElement element)
+        {
+            if (!AreFinite(
+                    element.Yc,
+                    element.FirstValue,
+                    element.LastValue) ||
+                element.Yc < 0 ||
+                element.Divider < 1)
+            {
+                context.Fail(element, "радиус, диапазон и количество делений заданы некорректно.");
+                return null;
+            }
+
+            var asset = context.RequireImage(element.ImageAssetId, element);
+            var color = context.RequireColor(element.ColorAssetId, element);
+            if (asset is null || color is null)
+                return null;
+
+            string typeCode = element.ScaleType switch
+            {
+                BarType.Horizontal => "H",
+                BarType.Vertical => "V",
+                _ => "C"
+            };
+
+            var builder = StartCommand(
+                "TICKS",
+                element,
+                RoundToInt(element.X),
+                RoundToInt(element.Y));
+
+            int imageIndex = AddSizedImage(context, asset, 0, 0);
+            builder.Append("|YC:").Append(RoundToInt(element.Yc));
+            builder.Append("|FIRST_VALUE:").Append(FormatNumber(element.FirstValue));
+            builder.Append("|LAST_VALUE:").Append(FormatNumber(element.LastValue));
+            builder.Append("|DIVIDER:").Append(element.Divider);
+            builder.Append("|IMAGE:").Append(imageIndex);
+            builder.Append("|COLOUR:").Append(context.AddColor(color));
+
+            if (element.ReColor)
+                builder.Append("|RECOLOUR:1");
+
+            builder.Append("|TYPE:").Append(typeCode);
+
+            return FinishCommand(builder, element);
+        }
+
+        /// <summary>
         /// Собирает команду BAR_S: тип, углы, толщину, радиус/длину,
         /// два цвета и диапазон входа.
         /// </summary>
@@ -489,8 +541,7 @@ namespace tdg_dash_studio.Services.Export
         }
 
         private string? BuildBarT(ExportContext context, BarTElement element)
-        {
-            var asset = context.RequireImage(element.ImageAssetId, element);
+        {            var asset = context.RequireImage(element.ImageAssetId, element);
             if (asset is null)
                 return null;
 

@@ -84,6 +84,9 @@ namespace tdg_dash_studio.ViewModels
                     case nameof(EditorViewModel.SelectedBarSTypeIndex):
                     case nameof(EditorViewModel.SelectedBarSColor1):
                     case nameof(EditorViewModel.SelectedBarSColor2):
+                    case nameof(EditorViewModel.IsTicksSelected):
+                    case nameof(EditorViewModel.SelectedTicksTypeIndex):
+                    case nameof(EditorViewModel.SelectedTicksReColor):
                     case nameof(EditorViewModel.SelectedElementImage):
                     case nameof(EditorViewModel.SelectedElementColor):
                     case nameof(EditorViewModel.SelectedElementFont):
@@ -205,6 +208,18 @@ namespace tdg_dash_studio.ViewModels
         {
             get => EditorVM.SelectedBarSColor2;
             set => EditorVM.SelectedBarSColor2 = value;
+        }
+        public bool IsTicksSelected => EditorVM.IsTicksSelected;
+        public string[] TicksTypeOptions => EditorVM.TicksTypeOptions;
+        public int SelectedTicksTypeIndex
+        {
+            get => EditorVM.SelectedTicksTypeIndex;
+            set => EditorVM.SelectedTicksTypeIndex = value;
+        }
+        public bool SelectedTicksReColor
+        {
+            get => EditorVM.SelectedTicksReColor;
+            set => EditorVM.SelectedTicksReColor = value;
         }
         public ImageAsset? SelectedElementImage
         {

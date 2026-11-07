@@ -29,7 +29,7 @@ namespace tdg_dash_studio.Views.Components
         {
             InitializeComponent();
 
-            foreach (var textBox in new[] { NameBox, XBox, YBox, WidthBox, HeightBox, RotationBox, TextContentBox, FontSizeBox, DigitFontSizeBox, DigitDpsBox, DigitInputBox, DigitPreviewBox, ArrowXcBox, ArrowYcBox, ArrowFirstAngleBox, ArrowLastAngleBox, ArrowFirstInputBox, ArrowLastInputBox, ArrowInputBox, ArrowPreviewInputBox, BarTRangeBox, BarTImageWidthBox, BarTImageHeightBox, BarTImageRotationBox, BarTFirstInputBox, BarTLastInputBox, BarTInputBox, BarTPreviewInputBox, BarLFirstInputBox, BarLLastInputBox, BarLInputBox, BarLPreviewInputBox, BarLFillWidthBox, BarLFillHeightBox, BarSFirstAngleBox, BarSLastAngleBox, BarSFirstInputBox, BarSLastInputBox, BarSInputBox, BarSPreviewInputBox })
+            foreach (var textBox in new[] { NameBox, XBox, YBox, WidthBox, HeightBox, RotationBox, TextContentBox, FontSizeBox, DigitFontSizeBox, DigitDpsBox, DigitInputBox, DigitPreviewBox, ArrowXcBox, ArrowYcBox, ArrowFirstAngleBox, ArrowLastAngleBox, ArrowFirstInputBox, ArrowLastInputBox, ArrowInputBox, ArrowPreviewInputBox, BarTRangeBox, BarTImageWidthBox, BarTImageHeightBox, BarTImageRotationBox, BarTFirstInputBox, BarTLastInputBox, BarTInputBox, BarTPreviewInputBox, BarLFirstInputBox, BarLLastInputBox, BarLInputBox, BarLPreviewInputBox, BarLFillWidthBox, BarLFillHeightBox, BarSFirstAngleBox, BarSLastAngleBox, BarSFirstInputBox, BarSLastInputBox, BarSInputBox, BarSPreviewInputBox, TicksYcBox, TicksFirstValueBox, TicksLastValueBox, TicksDividerBox })
             {
                 if (textBox != null)
                 {
@@ -152,6 +152,7 @@ namespace tdg_dash_studio.Views.Components
                     UpdateBarTFields();
                     UpdateBarLFields();
                     UpdateBarSFields();
+                    UpdateTicksFields();
                     break;
                 case nameof(BarTElement.Range):
                 case nameof(BarTElement.ImageWidth):
@@ -162,6 +163,11 @@ namespace tdg_dash_studio.Views.Components
                 case nameof(BarLElement.FillWidth):
                 case nameof(BarLElement.FillHeight):
                     UpdateBarLFields();
+                    break;
+                case nameof(TicksElement.FirstValue):
+                case nameof(TicksElement.LastValue):
+                case nameof(TicksElement.Divider):
+                    UpdateTicksFields();
                     break;
                 case nameof(IRotatable.Rotation):
                     if (el is IRotatable rotatable &&
@@ -194,7 +200,9 @@ namespace tdg_dash_studio.Views.Components
             YBox.Text = el.Y.ToString("0.##");
             WidthBox.Text = el.Width.ToString("0.##");
             HeightBox.Text = el.Height.ToString("0.##");
-            SizePanel.IsVisible = el is not IAutoSizedElement && el is not BarTElement;
+            SizePanel.IsVisible = el is not IAutoSizedElement &&
+                                  el is not BarTElement &&
+                                  el is not TicksElement;
             TextContentBox.Text = el is TextElement textElement ? textElement.Text : "";
             TextContentBox.IsEnabled = el is TextElement;
             UpdateFontSizeField();
@@ -203,6 +211,7 @@ namespace tdg_dash_studio.Views.Components
             UpdateBarTFields();
             UpdateBarLFields();
             UpdateBarSFields();
+            UpdateTicksFields();
             RotationBox.Text = el is IRotatable rotatable
                 ? rotatable.Rotation.ToString("0.#")
                 : "0";
@@ -395,6 +404,26 @@ namespace tdg_dash_studio.Views.Components
             BarSPreviewInputBox.Text = barS.PreviewInput.ToString("0.###", CultureInfo.InvariantCulture);
         }
 
+        /// <summary>
+        /// Показывает поля TICKS.
+        /// </summary>
+        private void UpdateTicksFields()
+        {
+            if (_vm?.SelectedElement is not TicksElement ticks)
+            {
+                TicksYcBox.Text = "";
+                TicksFirstValueBox.Text = "";
+                TicksLastValueBox.Text = "";
+                TicksDividerBox.Text = "";
+                return;
+            }
+
+            TicksYcBox.Text = ticks.Yc.ToString("0.##", CultureInfo.InvariantCulture);
+            TicksFirstValueBox.Text = ticks.FirstValue.ToString("0.###", CultureInfo.InvariantCulture);
+            TicksLastValueBox.Text = ticks.LastValue.ToString("0.###", CultureInfo.InvariantCulture);
+            TicksDividerBox.Text = ticks.Divider.ToString(CultureInfo.InvariantCulture);
+        }
+
         private void TextBox_KeyDown(object? sender, KeyEventArgs e)        {
             if (sender is not TextBox tb) return;
 
@@ -451,6 +480,10 @@ namespace tdg_dash_studio.Views.Components
                 "BarTImageRotationBox" => "ImageRotation",
                 "BarLFillWidthBox" => "FillWidth",
                 "BarLFillHeightBox" => "FillHeight",
+                "TicksYcBox" => "Yc",
+                "TicksFirstValueBox" => "FirstValue",
+                "TicksLastValueBox" => "LastValue",
+                "TicksDividerBox" => "Divider",
                 _ => throw new InvalidOperationException()
             };
 

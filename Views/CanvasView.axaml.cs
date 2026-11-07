@@ -418,6 +418,21 @@ namespace tdg_dash_studio.Views
                 visual.Child = CreateBarSVisual(barSElement);
             }
 
+            if (element is TicksElement ticksElement &&
+                (e.PropertyName == nameof(TicksElement.ScaleType) ||
+                 e.PropertyName == nameof(TicksElement.Yc) ||
+                 e.PropertyName == nameof(TicksElement.FirstValue) ||
+                 e.PropertyName == nameof(TicksElement.LastValue) ||
+                 e.PropertyName == nameof(TicksElement.Divider) ||
+                 e.PropertyName == nameof(TicksElement.ImageAssetId) ||
+                 e.PropertyName == nameof(TicksElement.ImageWidth) ||
+                 e.PropertyName == nameof(TicksElement.ImageHeight) ||
+                 e.PropertyName == nameof(TicksElement.ColorAssetId) ||
+                 e.PropertyName == nameof(TicksElement.ReColor)))
+            {
+                visual.Child = CreateTicksVisual(ticksElement);
+            }
+
             if (element is PictogramElement pictogram &&
                 (e.PropertyName == nameof(PictogramElement.ImageAssetId) ||
                  e.PropertyName == nameof(PictogramElement.ColorAssetId)))
@@ -523,6 +538,11 @@ namespace tdg_dash_studio.Views
             {
                 border.Background = Brushes.Transparent;
                 border.Child = CreateBarSVisual(barSElement);
+            }
+            else if (element is TicksElement ticksElement)
+            {
+                border.Background = Brushes.Transparent;
+                border.Child = CreateTicksVisual(ticksElement);
             }
             else
             {
@@ -2007,6 +2027,131 @@ namespace tdg_dash_studio.Views
             return new Point(
                 centerX + Math.Sin(radians) * radius,
                 centerY - Math.Cos(radians) * radius);
+        }
+
+        /// <summary>
+        /// Создаёт визуальное представление шкалы TICKS: изображения делений
+        /// по дуге или вдоль линии, с опциональной перекраской.
+        /// </summary>
+        private Control CreateTicksVisual(TicksElement element)
+        {
+            var asset = _viewModel?.Assets.FindImageById(element.ImageAssetId);
+            if (asset?.PreviewImage is not { } bitmap)
+            {
+                return new TextBlock
+                {
+                    Text = "Нет изображения",
+                    Foreground = Brushes.Gray,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+            }
+
+            double imageWidth = element.ImageWidth > 0
+                ? element.ImageWidth
+                : bitmap.Size.Width;
+            double imageHeight = element.ImageHeight > 0
+                ? element.ImageHeight
+                : bitmap.Size.Height;
+
+            IBrush? tintBrush = element.ReColor
+                ? _viewModel?.Assets.FindColorById(element.ColorAssetId)?.Brush
+                : null;
+
+            var bounds = ElementGeometry.GetBounds(element);
+            var canvas = new Canvas
+            {
+                Width = bounds.Width,
+                Height = bounds.Height,
+                IsHitTestVisible = false
+            };
+
+            int divider = element.Divider;
+            if (divider < 1)
+                return canvas;
+
+            double radius = Math.Max(1, element.Yc);
+            double centerX = bounds.Width / 2.0;
+            double centerY = bounds.Height / 2.0;
+
+            for (int i = 0; i <= divider; i++)
+            {
+                double t = i / (double)divider;
+                var tick = CreateTickVisual(asset, imageWidth, imageHeight, tintBrush);
+
+                double x;
+                double y;
+                double rotation;
+
+                if (element.ScaleType == BarType.Circular)
+                {
+                    double angle = element.FirstValue +
+                                   (element.LastValue - element.FirstValue) * t;
+                    double radians = angle * Math.PI / 180.0;
+
+                    x = centerX + Math.Sin(radians) * radius;
+                    y = centerY - Math.Cos(radians) * radius;
+                    rotation = angle;
+                }
+                else if (element.ScaleType == BarType.Horizontal)
+                {
+                    x = centerX - radius + radius * 2.0 * t;
+                    y = centerY;
+                    rotation = 0;
+                }
+                else
+                {
+                    x = centerX;
+                    y = centerY - radius + radius * 2.0 * t;
+                    rotation = 90;
+                }
+
+                tick.RenderTransform = new RotateTransform(rotation);
+                tick.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
+
+                Canvas.SetLeft(tick, x - imageWidth / 2.0);
+                Canvas.SetTop(tick, y - imageHeight / 2.0);
+                canvas.Children.Add(tick);
+            }
+
+            return canvas;
+        }
+
+        /// <summary>
+        /// Создаёт одно изображение деления с перекраской по альфа-каналу.
+        /// </summary>
+        private static Control CreateTickVisual(
+            ImageAsset asset,
+            double width,
+            double height,
+            IBrush? tintBrush)
+        {
+            var bitmap = asset.PreviewImage!;
+
+            if (tintBrush is not null)
+            {
+                return new Border
+                {
+                    Width = width,
+                    Height = height,
+                    Background = tintBrush,
+                    OpacityMask = new ImageBrush
+                    {
+                        Source = bitmap,
+                        Stretch = Stretch.Fill
+                    },
+                    IsHitTestVisible = false
+                };
+            }
+
+            return new Image
+            {
+                Source = bitmap,
+                Width = width,
+                Height = height,
+                Stretch = Stretch.Fill,
+                IsHitTestVisible = false
+            };
         }
 
         /// <summary>

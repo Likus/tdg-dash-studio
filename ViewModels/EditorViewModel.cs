@@ -107,6 +107,9 @@ namespace tdg_dash_studio.ViewModels
                     OnPropertyChanged(nameof(SelectedBarSTypeIndex));
                     OnPropertyChanged(nameof(SelectedBarSColor1));
                     OnPropertyChanged(nameof(SelectedBarSColor2));
+                    OnPropertyChanged(nameof(IsTicksSelected));
+                    OnPropertyChanged(nameof(SelectedTicksTypeIndex));
+                    OnPropertyChanged(nameof(SelectedTicksReColor));
                     OnPropertyChanged(nameof(IsGradientMode));
                     OnPropertyChanged(nameof(SelectedElementImage));
                     OnPropertyChanged(nameof(SelectedElementColor));
@@ -167,6 +170,12 @@ namespace tdg_dash_studio.ViewModels
             if (e.PropertyName == nameof(BarSElement.Color2AssetId))
                 OnPropertyChanged(nameof(SelectedBarSColor2));
 
+            if (e.PropertyName == nameof(TicksElement.ScaleType))
+                OnPropertyChanged(nameof(SelectedTicksTypeIndex));
+
+            if (e.PropertyName == nameof(TicksElement.ReColor))
+                OnPropertyChanged(nameof(SelectedTicksReColor));
+
             if (element is not RectangleElement rectangle) return;
 
             switch (e.PropertyName)
@@ -217,6 +226,7 @@ namespace tdg_dash_studio.ViewModels
         public bool IsBarTSelected => SelectedElement?.Type == ElementType.BarT;
         public bool IsBarLSelected => SelectedElement?.Type == ElementType.BarL;
         public bool IsBarSSelected => SelectedElement?.Type == ElementType.BarS;
+        public bool IsTicksSelected => SelectedElement?.Type == ElementType.Ticks;
 
         /// <summary>
         /// Варианты ориентации BAR_T.
@@ -522,6 +532,75 @@ namespace tdg_dash_studio.ViewModels
         }
 
         /// <summary>
+        /// Варианты типа шкалы TICKS.
+        /// </summary>
+        public string[] TicksTypeOptions { get; } =
+        {
+            "Горизонтально",
+            "Вертикально",
+            "Круговой"
+        };
+
+        /// <summary>
+        /// Выбранный тип шкалы TICKS.
+        /// </summary>
+        public int SelectedTicksTypeIndex
+        {
+            get => SelectedElement is TicksElement ticks
+                ? (int)ticks.ScaleType
+                : 0;
+            set
+            {
+                if (SelectedElement is not TicksElement ticks ||
+                    value < 0 ||
+                    value >= TicksTypeOptions.Length)
+                {
+                    return;
+                }
+
+                var newType = (BarType)value;
+                if (ticks.ScaleType == newType)
+                    return;
+
+                var command = new ChangeProperty<BarType>(
+                    ticks,
+                    (el, v) => ((TicksElement)el).ScaleType = v,
+                    ticks.ScaleType,
+                    newType,
+                    nameof(TicksElement.ScaleType));
+
+                _history.Execute(command);
+                OnPropertyChanged(nameof(SelectedTicksTypeIndex));
+            }
+        }
+
+        /// <summary>
+        /// Применять ли перекраску изображения деления TICKS.
+        /// </summary>
+        public bool SelectedTicksReColor
+        {
+            get => SelectedElement is TicksElement ticks && ticks.ReColor;
+            set
+            {
+                if (SelectedElement is not TicksElement ticks ||
+                    ticks.ReColor == value)
+                {
+                    return;
+                }
+
+                var command = new ChangeProperty<bool>(
+                    ticks,
+                    (el, v) => ((TicksElement)el).ReColor = v,
+                    ticks.ReColor,
+                    value,
+                    nameof(TicksElement.ReColor));
+
+                _history.Execute(command);
+                OnPropertyChanged(nameof(SelectedTicksReColor));
+            }
+        }
+
+        /// <summary>
         /// Добавлять ли сигнальный поворот к предпросмотру стрелки.
         /// </summary>
         public bool SelectedArrowPreviewEnabled
@@ -574,6 +653,20 @@ namespace tdg_dash_studio.ViewModels
                 return;
 
             var size = asset?.PreviewImage?.Size;
+
+            if (SelectedElement is TicksElement ticks)
+            {
+                var ticksCommand = new ChangeTicksImage(
+                    ticks,
+                    oldId,
+                    newId,
+                    size?.Width ?? 0,
+                    size?.Height ?? 0);
+
+                _history.Execute(ticksCommand);
+                OnPropertyChanged(nameof(SelectedElementImage));
+                return;
+            }
 
             if (SelectedElement is BarTElement barT)
             {
@@ -1323,19 +1416,29 @@ namespace tdg_dash_studio.ViewModels
 
                 case nameof(ArrowElement.Yc):
                 {
-                    if (SelectedElement is not ArrowElement arrow)
-                        return false;
-
                     if (!TryParseFinite(rawValue, 100_000, out double yc))
                     {
-                        _notificationService.ShowError("Y точки вращения должен быть числом от -100000 до 100000");
+                        _notificationService.ShowError("Y должен быть числом от -100000 до 100000");
                         return false;
                     }
 
-                    var command = new ChangeProperty<double>(
-                        arrow, (el, v) => ((ArrowElement)el).Yc = v, arrow.Yc, yc, "Yc");
-                    _history.Execute(command);
-                    return true;
+                    if (SelectedElement is ArrowElement arrow)
+                    {
+                        var command = new ChangeProperty<double>(
+                            arrow, (el, v) => ((ArrowElement)el).Yc = v, arrow.Yc, yc, "Yc");
+                        _history.Execute(command);
+                        return true;
+                    }
+
+                    if (SelectedElement is TicksElement ticks)
+                    {
+                        var command = new ChangeProperty<double>(
+                            ticks, (el, v) => ((TicksElement)el).Yc = v, ticks.Yc, yc, "Yc");
+                        _history.Execute(command);
+                        return true;
+                    }
+
+                    return false;
                 }
 
                 case nameof(ArrowElement.FirstAngle):
@@ -1674,6 +1777,63 @@ namespace tdg_dash_studio.ViewModels
                     return true;
                 }
 
+                case nameof(TicksElement.FirstValue):
+                case nameof(TicksElement.LastValue):
+                {
+                    if (SelectedElement is not TicksElement ticks)
+                        return false;
+
+                    if (!TryParseFinite(rawValue, 1_000_000, out double scaleValue))
+                    {
+                        _notificationService.ShowError("Значение шкалы должно быть числом от -1000000 до 1000000");
+                        return false;
+                    }
+
+                    bool isFirst = propertyName == nameof(TicksElement.FirstValue);
+                    double old = isFirst ? ticks.FirstValue : ticks.LastValue;
+
+                    var command = new ChangeProperty<double>(
+                        ticks,
+                        (el, v) =>
+                        {
+                            var target = (TicksElement)el;
+                            if (isFirst)
+                                target.FirstValue = v;
+                            else
+                                target.LastValue = v;
+                        },
+                        old,
+                        scaleValue,
+                        propertyName);
+
+                    _history.Execute(command);
+                    return true;
+                }
+
+                case nameof(TicksElement.Divider):
+                {
+                    if (SelectedElement is not TicksElement ticks)
+                        return false;
+
+                    if (!int.TryParse(rawValue, System.Globalization.NumberStyles.Integer, culture, out int divider) ||
+                        divider < 1 ||
+                        divider > 10_000)
+                    {
+                        _notificationService.ShowError("Количество делений должно быть целым числом от 1 до 10000");
+                        return false;
+                    }
+
+                    var command = new ChangeProperty<int>(
+                        ticks,
+                        (el, v) => ((TicksElement)el).Divider = v,
+                        ticks.Divider,
+                        divider,
+                        nameof(TicksElement.Divider));
+
+                    _history.Execute(command);
+                    return true;
+                }
+
                 default:
                     return false;
             }
@@ -1758,6 +1918,7 @@ namespace tdg_dash_studio.ViewModels
                 ElementType.BarT => new BarTElement(),
                 ElementType.BarL => new BarLElement(),
                 ElementType.BarS => new BarSElement(),
+                ElementType.Ticks => new TicksElement(),
                 _ => throw new InvalidOperationException($"Тип {type} ещё не реализован.")
             };
 

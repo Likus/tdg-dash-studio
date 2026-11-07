@@ -27,6 +27,9 @@ namespace tdg_dash_studio.Models
             if (element is BarSElement barS)
                 return GetBarSBounds(barS);
 
+            if (element is TicksElement ticks)
+                return GetTicksBounds(ticks);
+
             double left = element.X;
             double top = element.Y;
 
@@ -54,6 +57,45 @@ namespace tdg_dash_studio.Models
 
             return new Rect(left, top, element.Width, element.Height);
         }
+
+        /// <summary>
+        /// Габариты TICKS: центр шкалы плюс выступы изображений делений.
+        /// </summary>
+        private static Rect GetTicksBounds(TicksElement ticks)
+        {
+            double radius = Math.Max(1, ticks.Yc);
+            double imageWidth = ticks.ImageWidth > 0 ? ticks.ImageWidth : 16;
+            double imageHeight = ticks.ImageHeight > 0 ? ticks.ImageHeight : 16;
+
+            return ticks.ScaleType switch
+            {
+                BarType.Circular => GetCenteredSquare(
+                    ticks,
+                    radius + Math.Max(imageWidth, imageHeight) / 2.0),
+
+                BarType.Horizontal => new Rect(
+                    ticks.X - radius - imageWidth / 2.0,
+                    ticks.Y - imageHeight / 2.0,
+                    radius * 2.0 + imageWidth,
+                    imageHeight),
+
+                _ => new Rect(
+                    ticks.X - imageHeight / 2.0,
+                    ticks.Y - radius - imageWidth / 2.0,
+                    imageHeight,
+                    radius * 2.0 + imageWidth)
+            };
+        }
+
+        /// <summary>
+        /// Квадрат с центром в точке элемента.
+        /// </summary>
+        private static Rect GetCenteredSquare(Element element, double halfSize) =>
+            new Rect(
+                element.X - halfSize,
+                element.Y - halfSize,
+                halfSize * 2.0,
+                halfSize * 2.0);
 
         /// <summary>
         /// Габариты BAR_S: для кругового — внешний диаметр дуги,
