@@ -73,6 +73,23 @@
                             TextAlignment="Right"/>
                 </StackPanel>
 
+                <StackPanel x:Name="TestInputPanel" Spacing="4" IsVisible="False">
+                    <TextBlock Text="Тестовое значение" Foreground="#AAAAAA" FontSize="12"/>
+                    <Slider x:Name="TestInputSlider"
+                            Minimum="0"
+                            Maximum="100"
+                            Value="0"
+                            PointerPressed="OnTestInputSliderPointerPressed"
+                            PointerReleased="OnTestInputSliderPointerReleased"
+                            ValueChanged="OnTestInputSliderValueChanged"
+                            GotFocus="OnTestInputSliderGotFocus"
+                            LostFocus="OnTestInputSliderLostFocus"/>
+                    <TextBlock x:Name="TestInputValueText"
+                               Foreground="#888888"
+                               FontSize="11"
+                               TextAlignment="Right"/>
+                </StackPanel>
+
                 <StackPanel Spacing="12" IsVisible="{Binding IsRectangleSelected}" Margin="0,16,0,0">
                     <TextBlock Text="Заливка" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
                     
@@ -319,6 +336,11 @@
                 <StackPanel Spacing="12" IsVisible="{Binding IsArrowSelected}">
                     <TextBlock Text="Свойства стрелки" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
 
+                    <CheckBox x:Name="ArrowPreviewCheckBox"
+                              Content="Показывать сигнальный поворот"
+                              Foreground="#AAAAAA"
+                              IsChecked="{Binding SelectedArrowPreviewEnabled, Mode=TwoWay}"/>
+
                     <TextBlock Text="X/Y — точка вращения на холсте, XC/YC — она же внутри изображения. Маркер точки вращения можно тащить по картинке; наконечник линии на холсте задаёт тестовый вход."
                                Foreground="#888888"
                                FontSize="11"
@@ -415,20 +437,6 @@
                                  Foreground="White"
                                  BorderBrush="#3F3F46"/>
                     </StackPanel>
-
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="Тестовый вход" Foreground="#AAAAAA" FontSize="11"/>
-                        <TextBox x:Name="ArrowPreviewInputBox"
-                                 Background="#1E1E1E"
-                                 Foreground="White"
-                                 BorderBrush="#3F3F46"
-                                 TextAlignment="Right"/>
-                    </StackPanel>
-
-                    <CheckBox x:Name="ArrowPreviewCheckBox"
-                              Content="Показывать сигнальный поворот"
-                              Foreground="#AAAAAA"
-                              IsChecked="{Binding SelectedArrowPreviewEnabled, Mode=TwoWay}"/>
                 </StackPanel>
 
                 <StackPanel Spacing="12" IsVisible="{Binding IsBarTSelected}">
@@ -533,15 +541,6 @@
                                  Background="#1E1E1E"
                                  Foreground="White"
                                  BorderBrush="#3F3F46"/>
-                    </StackPanel>
-
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="Тестовый вход" Foreground="#AAAAAA" FontSize="11"/>
-                        <TextBox x:Name="BarTPreviewInputBox"
-                                 Background="#1E1E1E"
-                                 Foreground="White"
-                                 BorderBrush="#3F3F46"
-                                 TextAlignment="Right"/>
                     </StackPanel>
 
                     <CheckBox x:Name="BarTReColorCheckBox"
@@ -696,15 +695,6 @@
                                  Foreground="White"
                                  BorderBrush="#3F3F46"/>
                     </StackPanel>
-
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="Тестовый вход" Foreground="#AAAAAA" FontSize="11"/>
-                        <TextBox x:Name="BarLPreviewInputBox"
-                                 Background="#1E1E1E"
-                                 Foreground="White"
-                                 BorderBrush="#3F3F46"
-                                 TextAlignment="Right"/>
-                    </StackPanel>
                 </StackPanel>
 
                 <StackPanel Spacing="12" IsVisible="{Binding IsBarSSelected}">
@@ -818,15 +808,6 @@
                                  Background="#1E1E1E"
                                  Foreground="White"
                                  BorderBrush="#3F3F46"/>
-                    </StackPanel>
-
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="Тестовый вход" Foreground="#AAAAAA" FontSize="11"/>
-                        <TextBox x:Name="BarSPreviewInputBox"
-                                 Background="#1E1E1E"
-                                 Foreground="White"
-                                 BorderBrush="#3F3F46"
-                                 TextAlignment="Right"/>
                     </StackPanel>
                 </StackPanel>
 

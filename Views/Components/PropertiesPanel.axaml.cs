@@ -12,9 +12,11 @@
 using System;
 using System.Globalization;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using tdg_dash_studio.Models;
+using tdg_dash_studio.Services.Commands;
 using tdg_dash_studio.ViewModels;
 
 namespace tdg_dash_studio.Views.Components
@@ -25,11 +27,15 @@ namespace tdg_dash_studio.Views.Components
 
         private Element? _trackedElement;
 
+        private bool _isUpdatingTestSlider;
+        private bool _isTestSliderDragging;
+        private double _testSliderOldValue;
+
         public PropertiesPanel()
         {
             InitializeComponent();
 
-            foreach (var textBox in new[] { NameBox, XBox, YBox, WidthBox, HeightBox, RotationBox, TextContentBox, FontSizeBox, DigitFontSizeBox, DigitDpsBox, DigitInputBox, DigitPreviewBox, ArrowXcBox, ArrowYcBox, ArrowFirstAngleBox, ArrowLastAngleBox, ArrowFirstInputBox, ArrowLastInputBox, ArrowInputBox, ArrowPreviewInputBox, BarTRangeBox, BarTImageWidthBox, BarTImageHeightBox, BarTImageRotationBox, BarTFirstInputBox, BarTLastInputBox, BarTInputBox, BarTPreviewInputBox, BarLFirstInputBox, BarLLastInputBox, BarLInputBox, BarLPreviewInputBox, BarLFillWidthBox, BarLFillHeightBox, BarSFirstAngleBox, BarSLastAngleBox, BarSFirstInputBox, BarSLastInputBox, BarSInputBox, BarSPreviewInputBox, TicksYcBox, TicksFirstValueBox, TicksLastValueBox, TicksDividerBox })
+            foreach (var textBox in new[] { NameBox, XBox, YBox, WidthBox, HeightBox, RotationBox, TextContentBox, FontSizeBox, DigitFontSizeBox, DigitDpsBox, DigitInputBox, DigitPreviewBox, ArrowXcBox, ArrowYcBox, ArrowFirstAngleBox, ArrowLastAngleBox, ArrowFirstInputBox, ArrowLastInputBox, ArrowInputBox, BarTRangeBox, BarTImageWidthBox, BarTImageHeightBox, BarTImageRotationBox, BarTFirstInputBox, BarTLastInputBox, BarTInputBox, BarLFirstInputBox, BarLLastInputBox, BarLInputBox, BarLFillWidthBox, BarLFillHeightBox, BarSFirstAngleBox, BarSLastAngleBox, BarSFirstInputBox, BarSLastInputBox, BarSInputBox, TicksYcBox, TicksFirstValueBox, TicksLastValueBox, TicksDividerBox })
             {
                 if (textBox != null)
                 {
@@ -153,6 +159,7 @@ namespace tdg_dash_studio.Views.Components
                     UpdateBarLFields();
                     UpdateBarSFields();
                     UpdateTicksFields();
+                    UpdateTestInputSlider();
                     break;
                 case nameof(BarTElement.Range):
                 case nameof(BarTElement.ImageWidth):
@@ -212,6 +219,7 @@ namespace tdg_dash_studio.Views.Components
             UpdateBarLFields();
             UpdateBarSFields();
             UpdateTicksFields();
+            UpdateTestInputSlider(resetBaseline: true);
             RotationBox.Text = el is IRotatable rotatable
                 ? rotatable.Rotation.ToString("0.#")
                 : "0";
@@ -294,7 +302,6 @@ namespace tdg_dash_studio.Views.Components
                 ArrowFirstInputBox.Text = "";
                 ArrowLastInputBox.Text = "";
                 ArrowInputBox.Text = "";
-                ArrowPreviewInputBox.Text = "";
                 return;
             }
 
@@ -305,7 +312,6 @@ namespace tdg_dash_studio.Views.Components
             ArrowFirstInputBox.Text = arrow.FirstInput.ToString("0.###", CultureInfo.InvariantCulture);
             ArrowLastInputBox.Text = arrow.LastInput.ToString("0.###", CultureInfo.InvariantCulture);
             ArrowInputBox.Text = arrow.Input;
-            ArrowPreviewInputBox.Text = arrow.PreviewInput.ToString("0.###", CultureInfo.InvariantCulture);
         }
 
         /// <summary>
@@ -322,7 +328,6 @@ namespace tdg_dash_studio.Views.Components
                 BarTFirstInputBox.Text = "";
                 BarTLastInputBox.Text = "";
                 BarTInputBox.Text = "";
-                BarTPreviewInputBox.Text = "";
                 return;
             }
 
@@ -337,7 +342,6 @@ namespace tdg_dash_studio.Views.Components
             BarTFirstInputBox.Text = barT.FirstInput.ToString("0.###", CultureInfo.InvariantCulture);
             BarTLastInputBox.Text = barT.LastInput.ToString("0.###", CultureInfo.InvariantCulture);
             BarTInputBox.Text = barT.Input;
-            BarTPreviewInputBox.Text = barT.PreviewInput.ToString("0.###", CultureInfo.InvariantCulture);
         }
 
         /// <summary>
@@ -350,7 +354,6 @@ namespace tdg_dash_studio.Views.Components
                 BarLFirstInputBox.Text = "";
                 BarLLastInputBox.Text = "";
                 BarLInputBox.Text = "";
-                BarLPreviewInputBox.Text = "";
                 BarLFillWidthBox.Text = "";
                 BarLFillHeightBox.Text = "";
                 return;
@@ -359,7 +362,6 @@ namespace tdg_dash_studio.Views.Components
             BarLFirstInputBox.Text = barL.FirstInput.ToString("0.###", CultureInfo.InvariantCulture);
             BarLLastInputBox.Text = barL.LastInput.ToString("0.###", CultureInfo.InvariantCulture);
             BarLInputBox.Text = barL.Input;
-            BarLPreviewInputBox.Text = barL.PreviewInput.ToString("0.###", CultureInfo.InvariantCulture);
             var fillSize = _vm?.Assets
                 .FindImageById(barL.Image2AssetId)?
                 .PreviewImage?
@@ -392,7 +394,6 @@ namespace tdg_dash_studio.Views.Components
                 BarSFirstInputBox.Text = "";
                 BarSLastInputBox.Text = "";
                 BarSInputBox.Text = "";
-                BarSPreviewInputBox.Text = "";
                 return;
             }
 
@@ -401,7 +402,6 @@ namespace tdg_dash_studio.Views.Components
             BarSFirstInputBox.Text = barS.FirstInput.ToString("0.###", CultureInfo.InvariantCulture);
             BarSLastInputBox.Text = barS.LastInput.ToString("0.###", CultureInfo.InvariantCulture);
             BarSInputBox.Text = barS.Input;
-            BarSPreviewInputBox.Text = barS.PreviewInput.ToString("0.###", CultureInfo.InvariantCulture);
         }
 
         /// <summary>
@@ -422,6 +422,189 @@ namespace tdg_dash_studio.Views.Components
             TicksFirstValueBox.Text = ticks.FirstValue.ToString("0.###", CultureInfo.InvariantCulture);
             TicksLastValueBox.Text = ticks.LastValue.ToString("0.###", CultureInfo.InvariantCulture);
             TicksDividerBox.Text = ticks.Divider.ToString(CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// Показывает общий слайдер тестового значения для динамических типов.
+        /// </summary>
+        private void UpdateTestInputSlider(bool resetBaseline = false)
+        {
+            _isUpdatingTestSlider = true;
+
+            if (!TryGetPreviewInput(_vm?.SelectedElement, out double value) ||
+                !TryGetPreviewRange(_vm?.SelectedElement, out double minimum, out double maximum))
+            {
+                TestInputPanel.IsVisible = false;
+                TestInputValueText.Text = "";
+                _isUpdatingTestSlider = false;
+                return;
+            }
+
+            if (maximum - minimum < 1e-9)
+                maximum = minimum + 1;
+
+            TestInputPanel.IsVisible = true;
+            TestInputSlider.Minimum = minimum;
+            TestInputSlider.Maximum = maximum;
+            TestInputSlider.Value = Math.Clamp(value, minimum, maximum);
+            TestInputValueText.Text = value.ToString("0.###", CultureInfo.InvariantCulture);
+
+            if (resetBaseline)
+            {
+                _isTestSliderDragging = false;
+                _testSliderOldValue = value;
+            }
+
+            _isUpdatingTestSlider = false;
+        }
+
+        private void OnTestInputSliderPointerPressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (sender is not Slider) return;
+
+            _isTestSliderDragging = true;
+            _testSliderOldValue = TryGetPreviewInput(_vm?.SelectedElement, out double value)
+                ? value
+                : TestInputSlider.Value;
+        }
+
+        private void OnTestInputSliderValueChanged(
+            object? sender,
+            RangeBaseValueChangedEventArgs e)
+        {
+            if (_isUpdatingTestSlider) return;
+            if (!e.NewValue.Equals(e.OldValue) &&
+                _vm?.SelectedElement is { } element)
+            {
+                SetPreviewInput(element, e.NewValue);
+                TestInputValueText.Text = e.NewValue.ToString("0.###", CultureInfo.InvariantCulture);
+            }
+        }
+
+        private void OnTestInputSliderPointerReleased(object? sender, PointerReleasedEventArgs e)
+        {
+            if (!_isTestSliderDragging) return;
+
+            _isTestSliderDragging = false;
+            CommitTestInputSlider();
+        }
+
+        private void OnTestInputSliderGotFocus(object? sender, RoutedEventArgs e)
+        {
+            if (TryGetPreviewInput(_vm?.SelectedElement, out double value))
+                _testSliderOldValue = value;
+        }
+
+        private void OnTestInputSliderLostFocus(object? sender, RoutedEventArgs e)
+        {
+            CommitTestInputSlider();
+            UpdateTestInputSlider();
+        }
+
+        /// <summary>
+        /// Записывает изменение слайдера в историю одной командой.
+        /// </summary>
+        private void CommitTestInputSlider()
+        {
+            var element = _vm?.SelectedElement;
+            if (element is null ||
+                !TryGetPreviewInput(element, out double current) ||
+                Math.Abs(current - _testSliderOldValue) < 1e-6)
+            {
+                return;
+            }
+
+            var command = new ChangeProperty<double>(
+                element,
+                (el, value) => SetPreviewInput(el, value),
+                _testSliderOldValue,
+                current,
+                "PreviewInput");
+
+            _vm!.Project.History.Execute(command);
+            _testSliderOldValue = current;
+        }
+
+        /// <summary>
+        /// Возвращает тестовый вход динамического элемента.
+        /// </summary>
+        private static bool TryGetPreviewInput(Element? element, out double value)
+        {
+            switch (element)
+            {
+                case ArrowElement arrow:
+                    value = arrow.PreviewInput;
+                    return true;
+                case BarTElement barT:
+                    value = barT.PreviewInput;
+                    return true;
+                case BarLElement barL:
+                    value = barL.PreviewInput;
+                    return true;
+                case BarSElement barS:
+                    value = barS.PreviewInput;
+                    return true;
+                default:
+                    value = 0;
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// Возвращает диапазон тестового входа динамического элемента.
+        /// </summary>
+        private static bool TryGetPreviewRange(
+            Element? element,
+            out double minimum,
+            out double maximum)
+        {
+            switch (element)
+            {
+                case ArrowElement arrow:
+                    (minimum, maximum) = (arrow.FirstInput, arrow.LastInput);
+                    break;
+                case BarTElement barT:
+                    (minimum, maximum) = (barT.FirstInput, barT.LastInput);
+                    break;
+                case BarLElement barL:
+                    (minimum, maximum) = (barL.FirstInput, barL.LastInput);
+                    break;
+                case BarSElement barS:
+                    (minimum, maximum) = (barS.FirstInput, barS.LastInput);
+                    break;
+                default:
+                    minimum = 0;
+                    maximum = 0;
+                    return false;
+            }
+
+            if (minimum > maximum)
+                (minimum, maximum) = (maximum, minimum);
+
+            return true;
+        }
+
+        /// <summary>
+        /// Напрямую задаёт тестовый вход без записи в историю.
+        /// Команда создаётся при отпускании слайдера.
+        /// </summary>
+        private static void SetPreviewInput(Element element, double value)
+        {
+            switch (element)
+            {
+                case ArrowElement arrow:
+                    arrow.PreviewInput = value;
+                    break;
+                case BarTElement barT:
+                    barT.PreviewInput = value;
+                    break;
+                case BarLElement barL:
+                    barL.PreviewInput = value;
+                    break;
+                case BarSElement barS:
+                    barS.PreviewInput = value;
+                    break;
+            }
         }
 
         private void TextBox_KeyDown(object? sender, KeyEventArgs e)        {
@@ -473,7 +656,6 @@ namespace tdg_dash_studio.Views.Components
                 "ArrowLastAngleBox" or "BarSLastAngleBox" => "LastAngle",
                 "ArrowFirstInputBox" or "BarTFirstInputBox" or "BarLFirstInputBox" or "BarSFirstInputBox" => "FirstInput",
                 "ArrowLastInputBox" or "BarTLastInputBox" or "BarLLastInputBox" or "BarSLastInputBox" => "LastInput",
-                "ArrowPreviewInputBox" or "BarTPreviewInputBox" or "BarLPreviewInputBox" or "BarSPreviewInputBox" => "PreviewInput",
                 "BarTRangeBox" => "Range",
                 "BarTImageWidthBox" => "ImageWidth",
                 "BarTImageHeightBox" => "ImageHeight",
