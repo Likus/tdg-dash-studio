@@ -18,6 +18,7 @@ using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using tdg_dash_studio.Models;
 using tdg_dash_studio.Services;
 using tdg_dash_studio.Services.Fonts;
@@ -31,6 +32,11 @@ namespace tdg_dash_studio.Views
     public partial class CanvasView : UserControl
     {
         private readonly Dictionary<Element, Border> _elementVisuals = new();
+        private readonly Dictionary<DigitElement, string> _digitPreviewTexts = new();
+        private readonly DispatcherTimer _systemClockTimer = new()
+        {
+            Interval = TimeSpan.FromSeconds(1)
+        };
         private MainViewModel? _viewModel;
 
         private Element? _draggedElement;
@@ -89,6 +95,8 @@ namespace tdg_dash_studio.Views
         {
             InitializeComponent();
 
+            _systemClockTimer.Tick += OnSystemClockTick;
+
             BarLFillFrameControl.SetAccent(Color.Parse("#FF9F43"));
             BarLFillFrameControl.SetHandleInset(-8);
 
@@ -111,6 +119,43 @@ namespace tdg_dash_studio.Views
                         UpdateSelectionFrame();
                     }
                 };
+            }
+        }
+
+        protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            base.OnAttachedToVisualTree(e);
+            _systemClockTimer.Start();
+        }
+
+        protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            _systemClockTimer.Stop();
+            base.OnDetachedFromVisualTree(e);
+        }
+
+        /// <summary>
+        /// Обновляет предпросмотр DIGT с INPUT:DATA/TIME_* раз в секунду.
+        /// </summary>
+        private void OnSystemClockTick(object? sender, EventArgs e)
+        {
+            foreach (var pair in _elementVisuals)
+            {
+                if (pair.Key is not DigitElement digit ||
+                    !DigitPreviewService.UsesSystemSignal(digit.Input))
+                {
+                    continue;
+                }
+
+                string text = DigitPreviewService.Format(digit);
+                if (_digitPreviewTexts.TryGetValue(digit, out string? previous) &&
+                    previous == text)
+                {
+                    continue;
+                }
+
+                pair.Value.Child = CreateDigitVisual(digit);
+                ApplyElementVisualState(digit, pair.Value);
             }
         }
 
@@ -304,6 +349,7 @@ namespace tdg_dash_studio.Views
 
             ElementsCanvas.Children.Clear();
             _elementVisuals.Clear();
+            _digitPreviewTexts.Clear();
 
             var currentPage = _viewModel.Editor.CurrentPage;
 
@@ -459,6 +505,7 @@ namespace tdg_dash_studio.Views
                  e.PropertyName == nameof(DigitElement.Alignment) ||
                  e.PropertyName == nameof(DigitElement.Dps) ||
                  e.PropertyName == nameof(DigitElement.Format) ||
+                 e.PropertyName == nameof(DigitElement.Input) ||
                  e.PropertyName == nameof(DigitElement.PreviewValue) ||
                  e.PropertyName == nameof(Element.Width) ||
                  e.PropertyName == nameof(Element.Height)))
@@ -2298,6 +2345,7 @@ namespace tdg_dash_studio.Views
             var fontAsset = _viewModel?.Assets.FindFontById(element.FontAssetId);
             var colorAsset = _viewModel?.Assets.FindColorById(element.ColorAssetId);
             string text = DigitPreviewService.Format(element);
+            _digitPreviewTexts[element] = text;
 
             if (fontAsset is not null)
             {

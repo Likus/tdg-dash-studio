@@ -51,6 +51,7 @@ namespace tdg_dash_studio.Views
         private static readonly IBrush SharedBackground = new SolidColorBrush(Color.Parse("#41306B"));
         private static readonly IBrush AdcBackground = new SolidColorBrush(Color.Parse("#1B2C45"));
         private static readonly IBrush DiBackground = new SolidColorBrush(Color.Parse("#163A36"));
+        private static readonly IBrush SystemBackground = new SolidColorBrush(Color.Parse("#1D2B3A"));
         private static readonly IBrush NodeBorder = new SolidColorBrush(Color.Parse("#5A5A66"));
         private static readonly IBrush SinkBorder = new SolidColorBrush(Color.Parse("#39C6D6"));
         private static readonly IBrush TrueBorder = new SolidColorBrush(Color.Parse("#3CCB7F"));
@@ -59,6 +60,7 @@ namespace tdg_dash_studio.Views
         private static readonly IBrush SharedBorder = new SolidColorBrush(Color.Parse("#E0C8FF"));
         private static readonly IBrush AdcBorder = new SolidColorBrush(Color.Parse("#4A90E2"));
         private static readonly IBrush DiBorder = new SolidColorBrush(Color.Parse("#2FD3A6"));
+        private static readonly IBrush SystemBorder = new SolidColorBrush(Color.Parse("#5AA9E6"));
         private static readonly IBrush SelectedBorder = new SolidColorBrush(Color.Parse("#FFD166"));
         private static readonly IBrush PortLogical = new SolidColorBrush(Color.Parse("#3CCB7F"));
         private static readonly IBrush PortNumeric = new SolidColorBrush(Color.Parse("#4A90E2"));
@@ -131,6 +133,9 @@ namespace tdg_dash_studio.Views
                          LogicNodeKind.ConstantFalse,
                          LogicNodeKind.Adc,
                          LogicNodeKind.Di,
+                         LogicNodeKind.Data,
+                         LogicNodeKind.TimeHHMM,
+                         LogicNodeKind.TimeHHMMSS,
                          LogicNodeKind.Dash
                      })
             {
@@ -145,6 +150,9 @@ namespace tdg_dash_studio.Views
                 LogicNodeKind.ConstantTrue => ("HI", "true"),
                 LogicNodeKind.ConstantFalse => ("LO", "false"),
                 LogicNodeKind.Di => ("DI", "цифровой вход 1…5"),
+                LogicNodeKind.Data => ("DATA", "дата из системы"),
+                LogicNodeKind.TimeHHMM => ("TIME_HHMM", "время ЧЧ:ММ"),
+                LogicNodeKind.TimeHHMMSS => ("TIME_HHMMSS", "время ЧЧ:ММ:СС"),
                 LogicNodeKind.Dash => ("DASH", "системная переменная"),
                 _ => ("ADC", "канал 1…8")
             };
@@ -564,6 +572,9 @@ namespace tdg_dash_studio.Views
                 LogicNodeKind.ConstantTrue => "true",
                 LogicNodeKind.ConstantFalse => "false",
                 LogicNodeKind.Adc => GetAdcSubtitle(node),
+                LogicNodeKind.Data => "дата · из системы",
+                LogicNodeKind.TimeHHMM => "время · ЧЧ:ММ",
+                LogicNodeKind.TimeHHMMSS => "время · ЧЧ:ММ:СС",
                 LogicNodeKind.Dash => GetDashSubtitle(node),
                 LogicNodeKind.ElementSink => DescribeElement(node),
                 _ => null
@@ -795,6 +806,9 @@ namespace tdg_dash_studio.Views
                 LogicNodeKind.ConstantTrue => "HI",
                 LogicNodeKind.ConstantFalse => "LO",
                 LogicNodeKind.Di => "DI",
+                LogicNodeKind.Data => "DATA",
+                LogicNodeKind.TimeHHMM => "TIME_HHMM",
+                LogicNodeKind.TimeHHMMSS => "TIME_HHMMSS",
                 LogicNodeKind.Dash => "DASH",
                 _ => "ADC"
             };
@@ -1107,7 +1121,11 @@ namespace tdg_dash_studio.Views
         }
 
         private static LogicValueType GetKindValueType(LogicNodeKind kind) =>
-            kind is LogicNodeKind.Adc or LogicNodeKind.Dash
+            kind is LogicNodeKind.Adc
+                or LogicNodeKind.Dash
+                or LogicNodeKind.Data
+                or LogicNodeKind.TimeHHMM
+                or LogicNodeKind.TimeHHMMSS
                 ? LogicValueType.Numeric
                 : LogicValueType.Logical;
 
@@ -1189,6 +1207,15 @@ namespace tdg_dash_studio.Views
                 AddInspectorText(
                     $"Всего цифровых входов: {LogicState.DiChannelCount} " +
                     $"(DI.1–DI.{LogicState.DiChannelCount}).");
+            }
+            else if (_selectedNode.Kind is
+                     LogicNodeKind.Data or
+                     LogicNodeKind.TimeHHMM or
+                     LogicNodeKind.TimeHHMMSS)
+            {
+                AddInspectorText(
+                    "Значение берётся из системных часов дисплея. " +
+                    "Нода числовая: подключается к любому числовому Input.");
             }
 
             if (_selectedNode.Fields.Count == 0)
@@ -1321,6 +1348,9 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.ConstantFalse => "Входная нода · false",
             LogicNodeKind.Adc => "Входная нода · АЦП",
             LogicNodeKind.Di => "Входная нода · цифровой вход",
+            LogicNodeKind.Data => "Входная нода · дата из системы",
+            LogicNodeKind.TimeHHMM => "Входная нода · время ЧЧ:ММ",
+            LogicNodeKind.TimeHHMMSS => "Входная нода · время ЧЧ:ММ:СС",
             LogicNodeKind.Dash => "Системная переменная дисплея",
             LogicNodeKind.ElementSink => "Выходная нода элемента",
             _ => node.Kind.ToString()
@@ -1528,6 +1558,8 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.ConstantFalse => FalseBackground,
             LogicNodeKind.Adc => AdcBackground,
             LogicNodeKind.Di => DiBackground,
+            LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
+                SystemBackground,
             LogicNodeKind.Dash => DashBackground,
             LogicNodeKind.ElementSink => SinkBackground,
             _ => NodeBackground
@@ -1539,6 +1571,8 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.ConstantFalse => FalseBorder,
             LogicNodeKind.Adc => AdcBorder,
             LogicNodeKind.Di => DiBorder,
+            LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
+                SystemBorder,
             LogicNodeKind.Dash => DashBorder,
             LogicNodeKind.ElementSink => SinkBorder,
             _ => NodeBorder
@@ -1550,6 +1584,8 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.ConstantFalse => FalseBorder,
             LogicNodeKind.Adc => AdcBorder,
             LogicNodeKind.Di => DiBorder,
+            LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
+                SystemBorder,
             LogicNodeKind.Dash => DashBorder,
             LogicNodeKind.ElementSink => SinkBorder,
             _ => NodeBorder
@@ -1589,6 +1625,8 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.ConstantFalse => FalseBackground,
             LogicNodeKind.Adc => AdcBackground,
             LogicNodeKind.Di => DiBackground,
+            LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
+                SystemBackground,
             LogicNodeKind.Dash => DashBackground,
             _ => NodeBackground
         };
@@ -1599,6 +1637,8 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.ConstantFalse => FalseBorder,
             LogicNodeKind.Adc => AdcBorder,
             LogicNodeKind.Di => DiBorder,
+            LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
+                SystemBorder,
             LogicNodeKind.Dash => DashBorder,
             _ => NodeBorder
         };
@@ -1609,6 +1649,8 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.ConstantFalse => PortLogical,
             LogicNodeKind.Adc => PortNumeric,
             LogicNodeKind.Di => PortLogical,
+            LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
+                PortNumeric,
             LogicNodeKind.Dash => PortNumeric,
             _ => PortAny
         };

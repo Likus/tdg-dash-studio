@@ -30,7 +30,16 @@ namespace tdg_dash_studio.Models.Logic
         Dash,
 
         /// <summary>Цифровой вход дисплея DI.1–DI.5.</summary>
-        Di
+        Di,
+
+        /// <summary>Системная дата DATA.</summary>
+        Data,
+
+        /// <summary>Системное время TIME_HHMM.</summary>
+        TimeHHMM,
+
+        /// <summary>Системное время TIME_HHMMSS.</summary>
+        TimeHHMMSS
     }
 
     /// <summary>

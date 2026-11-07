@@ -557,6 +557,10 @@ TEXT=PAGE:1|ENABLE:HI|X:867|Y:118|ALIGNMENT:C|COLOUR:1|FONT:1|TEXT:"TEst_wr";
   `ALIGNMENT`, `INPUT`, тестовое значение. `FontSize` и тестовое значение
   не экспортируются. Для time-форматов тестовое значение трактуется
   как секунды; для `Data` показывается образец.
+- Если `INPUT` равен `DATA`, `TIME_HHMM` или `TIME_HHMMSS`, предпросмотр
+  берёт текущую дату или время из системы. `Format` только расставляет
+  разделители: вход `TIME_HHMMSS` с форматом даты покажет `14/05/09`,
+  а вход `DATA` с `Numeric` — `071126` без разделителей.
 - Варианты `Format`: `Numeric`, `Time (XX:XX)`, `Time (XX:XX:XX)`,
   `Time (X:XX.XXX)`, `Data (XX/XX/XX)`, `MS (MIN/SEC/MS)`.
 - В `scr.txt` порядок полей: `ALIGNMENT`, `FORMAT` (если не Numeric),
@@ -564,7 +568,8 @@ TEXT=PAGE:1|ENABLE:HI|X:867|Y:118|ALIGNMENT:C|COLOUR:1|FONT:1|TEXT:"TEst_wr";
 - Форматы в `scr.txt`: `(XX:XX)`, `(XX:XX:XX)`, `(X:XX.XXX)`,
   `(XX/XX/XX)`, `(MIN/SEC/MS)`. Для `Numeric` поле `FORMAT` не пишется.
 - TTF/OTF для `FONT` конвертируется в `.fon` с размером из `FontSize`.
-- `INPUT` пока вводится строкой; picker сигналов — этап 8.
+- `INPUT` задаётся в графе логики; системные сигналы `DATA`,
+  `TIME_HHMM`, `TIME_HHMMSS` подключаются как входные ноды.
 - Поворот **невозможен**: панель рисует цифры на лету. Поле `Rotation`
   и маркеры поворота для DIGT недоступны.
 - Статус: реализовано (этап 7.1); проверка на панели — позже.

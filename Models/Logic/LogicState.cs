@@ -371,13 +371,16 @@ namespace tdg_dash_studio.Models.Logic
             target == LogicValueType.Any;
 
         /// <summary>
-        /// Является ли нода входным источником HI/LO/ADC/DI.
+        /// Является ли нода входным источником HI/LO/ADC/DI/DATA/TIME.
         /// </summary>
         public static bool IsInputSource(LogicNode node) =>
             node.Kind is LogicNodeKind.ConstantTrue
                 or LogicNodeKind.ConstantFalse
                 or LogicNodeKind.Adc
-                or LogicNodeKind.Di;
+                or LogicNodeKind.Di
+                or LogicNodeKind.Data
+                or LogicNodeKind.TimeHHMM
+                or LogicNodeKind.TimeHHMMSS;
 
         /// <summary>
         /// Канал ADC (1–8). Если поле некорректно, возвращает 1.
@@ -833,6 +836,9 @@ namespace tdg_dash_studio.Models.Logic
             if (kind == LogicNodeKind.Di)
                 return CreateDiNode(x, y, 1);
 
+            if (SystemSignalCatalog.GetName(kind) is { } systemName)
+                return CreateSystemValueNode(kind, systemName, x, y);
+
             if (kind == LogicNodeKind.Adc)
             {
                 var adc = new LogicNode
@@ -976,6 +982,33 @@ namespace tdg_dash_studio.Models.Logic
         }
 
         /// <summary>
+        /// Создаёт ноду системного сигнала DATA/TIME.
+        /// Значение берётся из системных часов панели, поэтому у ноды
+        /// есть только числовой выход и нет порта назначения.
+        /// </summary>
+        private static LogicNode CreateSystemValueNode(
+            LogicNodeKind kind,
+            string name,
+            double x,
+            double y) => new()
+        {
+            Kind = kind,
+            Title = name,
+            X = x,
+            Y = y,
+            IsFixed = false,
+            Outputs =
+            {
+                new LogicPort
+                {
+                    Id = ValuePortId,
+                    Name = "",
+                    ValueType = LogicValueType.Numeric
+                }
+            }
+        };
+
+        /// <summary>
         /// Восстанавливает подписи и поля входных нод после загрузки.
         /// Заодно исправляет старые проекты, где BoolValue перезаписывал
         /// значение enum-поля при десериализации.
@@ -1024,6 +1057,30 @@ namespace tdg_dash_studio.Models.Logic
                         "Сигнал",
                         signal,
                         DashSignalCatalog.Names.ToList());
+                    break;
+                }
+
+                case LogicNodeKind.Data:
+                case LogicNodeKind.TimeHHMM:
+                case LogicNodeKind.TimeHHMMSS:
+                {
+                    string name = SystemSignalCatalog.GetName(node.Kind)!;
+                    node.Title = name;
+
+                    if (node.Outputs.Count == 0)
+                    {
+                        node.Outputs.Add(new LogicPort
+                        {
+                            Id = ValuePortId,
+                            Name = "",
+                            ValueType = LogicValueType.Numeric
+                        });
+                    }
+                    else
+                    {
+                        node.Outputs[0].ValueType = LogicValueType.Numeric;
+                    }
+
                     break;
                 }
             }
@@ -1245,6 +1302,9 @@ namespace tdg_dash_studio.Models.Logic
             LogicNodeKind.Adc => $"ADC.{GetAdcChannel(source)}",
             LogicNodeKind.Di => $"DI.{GetDiChannel(source)}",
             LogicNodeKind.Dash => GetDashSignal(source),
+            LogicNodeKind.Data => SystemSignalCatalog.Data,
+            LogicNodeKind.TimeHHMM => SystemSignalCatalog.TimeHHMM,
+            LogicNodeKind.TimeHHMMSS => SystemSignalCatalog.TimeHHMMSS,
             _ => source.Title
         };
 
