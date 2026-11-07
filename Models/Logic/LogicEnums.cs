@@ -39,7 +39,10 @@ namespace tdg_dash_studio.Models.Logic
         TimeHHMM,
 
         /// <summary>Системное время TIME_HHMMSS.</summary>
-        TimeHHMMSS
+        TimeHHMMSS,
+
+        /// <summary>GPS-сигнал с выбором из списка.</summary>
+        Gps
     }
 
     /// <summary>

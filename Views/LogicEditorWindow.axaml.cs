@@ -52,6 +52,7 @@ namespace tdg_dash_studio.Views
         private static readonly IBrush AdcBackground = new SolidColorBrush(Color.Parse("#1B2C45"));
         private static readonly IBrush DiBackground = new SolidColorBrush(Color.Parse("#163A36"));
         private static readonly IBrush SystemBackground = new SolidColorBrush(Color.Parse("#1D2B3A"));
+        private static readonly IBrush GpsBackground = new SolidColorBrush(Color.Parse("#24351F"));
         private static readonly IBrush NodeBorder = new SolidColorBrush(Color.Parse("#5A5A66"));
         private static readonly IBrush SinkBorder = new SolidColorBrush(Color.Parse("#39C6D6"));
         private static readonly IBrush TrueBorder = new SolidColorBrush(Color.Parse("#3CCB7F"));
@@ -61,6 +62,7 @@ namespace tdg_dash_studio.Views
         private static readonly IBrush AdcBorder = new SolidColorBrush(Color.Parse("#4A90E2"));
         private static readonly IBrush DiBorder = new SolidColorBrush(Color.Parse("#2FD3A6"));
         private static readonly IBrush SystemBorder = new SolidColorBrush(Color.Parse("#5AA9E6"));
+        private static readonly IBrush GpsBorder = new SolidColorBrush(Color.Parse("#A3D977"));
         private static readonly IBrush SelectedBorder = new SolidColorBrush(Color.Parse("#FFD166"));
         private static readonly IBrush PortLogical = new SolidColorBrush(Color.Parse("#3CCB7F"));
         private static readonly IBrush PortNumeric = new SolidColorBrush(Color.Parse("#4A90E2"));
@@ -136,6 +138,7 @@ namespace tdg_dash_studio.Views
                          LogicNodeKind.Data,
                          LogicNodeKind.TimeHHMM,
                          LogicNodeKind.TimeHHMMSS,
+                         LogicNodeKind.Gps,
                          LogicNodeKind.Dash
                      })
             {
@@ -145,17 +148,7 @@ namespace tdg_dash_studio.Views
 
         private Border CreatePaletteItem(LogicNodeKind kind)
         {
-            var (title, subtitle) = kind switch
-            {
-                LogicNodeKind.ConstantTrue => ("HI", "true"),
-                LogicNodeKind.ConstantFalse => ("LO", "false"),
-                LogicNodeKind.Di => ("DI", "цифровой вход 1…5"),
-                LogicNodeKind.Data => ("DATA", "дата из системы"),
-                LogicNodeKind.TimeHHMM => ("TIME_HHMM", "время ЧЧ:ММ"),
-                LogicNodeKind.TimeHHMMSS => ("TIME_HHMMSS", "время ЧЧ:ММ:СС"),
-                LogicNodeKind.Dash => ("DASH", "системная переменная"),
-                _ => ("ADC", "канал 1…8")
-            };
+            var (title, subtitle) = DescribePaletteItem(kind);
 
             var content = new Grid
             {
@@ -214,6 +207,23 @@ namespace tdg_dash_studio.Views
             item.PointerPressed += (_, e) => BeginPaletteDrag(kind, e);
             return item;
         }
+
+        /// <summary>
+        /// Заголовок и подпись пункта палитры.
+        /// </summary>
+        private static (string Title, string Subtitle) DescribePaletteItem(
+            LogicNodeKind kind) => kind switch
+        {
+            LogicNodeKind.ConstantTrue => ("HI", "true"),
+            LogicNodeKind.ConstantFalse => ("LO", "false"),
+            LogicNodeKind.Di => ("DI", "цифровой вход 1…5"),
+            LogicNodeKind.Data => ("DATA", "дата из системы"),
+            LogicNodeKind.TimeHHMM => ("TIME_HHMM", "время ЧЧ:ММ"),
+            LogicNodeKind.TimeHHMMSS => ("TIME_HHMMSS", "время ЧЧ:ММ:СС"),
+            LogicNodeKind.Gps => ("GPS", "сигнал из списка"),
+            LogicNodeKind.Dash => ("DASH", "системная переменная"),
+            _ => ("ADC", "канал 1…8")
+        };
 
         /// <summary>
         /// Перестраивает холст из текущего графа.
@@ -575,6 +585,8 @@ namespace tdg_dash_studio.Views
                 LogicNodeKind.Data => "дата · из системы",
                 LogicNodeKind.TimeHHMM => "время · ЧЧ:ММ",
                 LogicNodeKind.TimeHHMMSS => "время · ЧЧ:ММ:СС",
+                LogicNodeKind.Gps => GpsSignalCatalog.GetDescription(
+                    LogicState.GetGpsSignal(node)),
                 LogicNodeKind.Dash => GetDashSubtitle(node),
                 LogicNodeKind.ElementSink => DescribeElement(node),
                 _ => null
@@ -809,6 +821,7 @@ namespace tdg_dash_studio.Views
                 LogicNodeKind.Data => "DATA",
                 LogicNodeKind.TimeHHMM => "TIME_HHMM",
                 LogicNodeKind.TimeHHMMSS => "TIME_HHMMSS",
+                LogicNodeKind.Gps => "GPS",
                 LogicNodeKind.Dash => "DASH",
                 _ => "ADC"
             };
@@ -1126,6 +1139,7 @@ namespace tdg_dash_studio.Views
                 or LogicNodeKind.Data
                 or LogicNodeKind.TimeHHMM
                 or LogicNodeKind.TimeHHMMSS
+                or LogicNodeKind.Gps
                 ? LogicValueType.Numeric
                 : LogicValueType.Logical;
 
@@ -1216,6 +1230,14 @@ namespace tdg_dash_studio.Views
                 AddInspectorText(
                     "Значение берётся из системных часов дисплея. " +
                     "Нода числовая: подключается к любому числовому Input.");
+            }
+            else if (_selectedNode.Kind == LogicNodeKind.Gps)
+            {
+                AddInspectorText(GpsSignalCatalog.GetDescription(
+                    LogicState.GetGpsSignal(_selectedNode)));
+                AddInspectorText(
+                    "GPS-сигнал только для чтения. Нода числовая: " +
+                    "подключается к любому числовому Input.");
             }
 
             if (_selectedNode.Fields.Count == 0)
@@ -1351,6 +1373,7 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.Data => "Входная нода · дата из системы",
             LogicNodeKind.TimeHHMM => "Входная нода · время ЧЧ:ММ",
             LogicNodeKind.TimeHHMMSS => "Входная нода · время ЧЧ:ММ:СС",
+            LogicNodeKind.Gps => "Входная нода · GPS",
             LogicNodeKind.Dash => "Системная переменная дисплея",
             LogicNodeKind.ElementSink => "Выходная нода элемента",
             _ => node.Kind.ToString()
@@ -1472,6 +1495,13 @@ namespace tdg_dash_studio.Views
                 return;
             }
 
+            if (_selectedNode is { Kind: LogicNodeKind.Gps } gps &&
+                field.Key == LogicState.GpsSignalFieldKey)
+            {
+                _vm.Logic.SetGpsSignal(gps, value);
+                return;
+            }
+
             if (field.Value == value)
                 return;
 
@@ -1562,7 +1592,7 @@ namespace tdg_dash_studio.Views
                 SystemBackground,
             LogicNodeKind.Dash => DashBackground,
             LogicNodeKind.ElementSink => SinkBackground,
-            _ => NodeBackground
+            _ => node.Kind == LogicNodeKind.Gps ? GpsBackground : NodeBackground
         };
 
         private static IBrush GetNodeBorder(LogicNode node) => node.Kind switch
@@ -1575,7 +1605,7 @@ namespace tdg_dash_studio.Views
                 SystemBorder,
             LogicNodeKind.Dash => DashBorder,
             LogicNodeKind.ElementSink => SinkBorder,
-            _ => NodeBorder
+            _ => node.Kind == LogicNodeKind.Gps ? GpsBorder : NodeBorder
         };
 
         private static IBrush GetNodeAccent(LogicNode node) => node.Kind switch
@@ -1588,7 +1618,7 @@ namespace tdg_dash_studio.Views
                 SystemBorder,
             LogicNodeKind.Dash => DashBorder,
             LogicNodeKind.ElementSink => SinkBorder,
-            _ => NodeBorder
+            _ => node.Kind == LogicNodeKind.Gps ? GpsBorder : NodeBorder
         };
 
         /// <summary>
@@ -1628,7 +1658,7 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
                 SystemBackground,
             LogicNodeKind.Dash => DashBackground,
-            _ => NodeBackground
+            _ => kind == LogicNodeKind.Gps ? GpsBackground : NodeBackground
         };
 
         private static IBrush GetBorder(LogicNodeKind kind) => kind switch
@@ -1640,7 +1670,7 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
                 SystemBorder,
             LogicNodeKind.Dash => DashBorder,
-            _ => NodeBorder
+            _ => kind == LogicNodeKind.Gps ? GpsBorder : NodeBorder
         };
 
         private static IBrush GetPortBrush(LogicNodeKind kind) => kind switch
@@ -1652,7 +1682,7 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
                 PortNumeric,
             LogicNodeKind.Dash => PortNumeric,
-            _ => PortAny
+            _ => kind == LogicNodeKind.Gps ? PortNumeric : PortAny
         };
     }
 }

@@ -45,6 +45,9 @@ namespace tdg_dash_studio.Models.Logic
         /// <summary>Ключ поля системной переменной DASH_*.</summary>
         public const string DashSignalFieldKey = "signal";
 
+        /// <summary>Ключ поля GPS-сигнала.</summary>
+        public const string GpsSignalFieldKey = "signal";
+
         private readonly Dictionary<string, Element> _elementsById = new();
         private bool _suppressChanged;
         private bool _suspendReconcile;
@@ -371,7 +374,7 @@ namespace tdg_dash_studio.Models.Logic
             target == LogicValueType.Any;
 
         /// <summary>
-        /// Является ли нода входным источником HI/LO/ADC/DI/DATA/TIME.
+        /// Является ли нода входным источником HI/LO/ADC/DI/DATA/TIME/GPS.
         /// </summary>
         public static bool IsInputSource(LogicNode node) =>
             node.Kind is LogicNodeKind.ConstantTrue
@@ -380,7 +383,8 @@ namespace tdg_dash_studio.Models.Logic
                 or LogicNodeKind.Di
                 or LogicNodeKind.Data
                 or LogicNodeKind.TimeHHMM
-                or LogicNodeKind.TimeHHMMSS;
+                or LogicNodeKind.TimeHHMMSS
+                or LogicNodeKind.Gps;
 
         /// <summary>
         /// Канал ADC (1–8). Если поле некорректно, возвращает 1.
@@ -451,6 +455,44 @@ namespace tdg_dash_studio.Models.Logic
                 return DashSignalCatalog.Normalize(node.Title);
 
             return DashSignalCatalog.DefaultSignal;
+        }
+
+        /// <summary>
+        /// GPS-сигнал ноды.
+        /// </summary>
+        public static string GetGpsSignal(LogicNode node)
+        {
+            var field = node.Fields.FirstOrDefault(item =>
+                item.Key == GpsSignalFieldKey);
+
+            if (GpsSignalCatalog.IsKnown(field?.Value))
+                return GpsSignalCatalog.Normalize(field!.Value);
+
+            if (GpsSignalCatalog.IsKnown(node.Title))
+                return GpsSignalCatalog.Normalize(node.Title);
+
+            return GpsSignalCatalog.DefaultSignal;
+        }
+
+        /// <summary>
+        /// Меняет GPS-сигнал ноды.
+        /// </summary>
+        public void SetGpsSignal(LogicNode node, string signal)
+        {
+            if (node.Kind != LogicNodeKind.Gps)
+                return;
+
+            string normalized = GpsSignalCatalog.Normalize(signal);
+
+            EnsureEnumField(
+                node,
+                GpsSignalFieldKey,
+                "Сигнал",
+                normalized,
+                GpsSignalCatalog.Names.ToList());
+
+            node.Title = normalized;
+            NotifyChanged();
         }
 
         /// <summary>
@@ -687,6 +729,7 @@ namespace tdg_dash_studio.Models.Logic
                         if (node.IsFixed)
                             continue;
 
+                        MigrateLegacyGpsNode(node);
                         NormalizeNodeSettings(node);
                         Nodes.Add(node);
                     }
@@ -837,7 +880,10 @@ namespace tdg_dash_studio.Models.Logic
                 return CreateDiNode(x, y, 1);
 
             if (SystemSignalCatalog.GetName(kind) is { } systemName)
-                return CreateSystemValueNode(kind, systemName, x, y);
+                return CreateReadOnlyValueNode(kind, systemName, x, y);
+
+            if (kind == LogicNodeKind.Gps)
+                return CreateGpsNode(x, y, GpsSignalCatalog.DefaultSignal);
 
             if (kind == LogicNodeKind.Adc)
             {
@@ -982,11 +1028,10 @@ namespace tdg_dash_studio.Models.Logic
         }
 
         /// <summary>
-        /// Создаёт ноду системного сигнала DATA/TIME.
-        /// Значение берётся из системных часов панели, поэтому у ноды
-        /// есть только числовой выход и нет порта назначения.
+        /// Создаёт ноду сигнала только для чтения (DATA/TIME).
+        /// У ноды есть только числовой выход и нет порта назначения.
         /// </summary>
-        private static LogicNode CreateSystemValueNode(
+        private static LogicNode CreateReadOnlyValueNode(
             LogicNodeKind kind,
             string name,
             double x,
@@ -1007,6 +1052,68 @@ namespace tdg_dash_studio.Models.Logic
                 }
             }
         };
+
+        /// <summary>
+        /// Создаёт ноду GPS с выбором сигнала из списка.
+        /// Значение приходит от GPS-приёмника, поэтому у ноды есть только
+        /// числовой выход и нет порта назначения.
+        /// </summary>
+        private static LogicNode CreateGpsNode(double x, double y, string signal)
+        {
+            string normalized = GpsSignalCatalog.Normalize(signal);
+
+            var node = new LogicNode
+            {
+                Kind = LogicNodeKind.Gps,
+                Title = normalized,
+                X = x,
+                Y = y,
+                IsFixed = false,
+                Outputs =
+                {
+                    new LogicPort
+                    {
+                        Id = ValuePortId,
+                        Name = "",
+                        ValueType = LogicValueType.Numeric
+                    }
+                }
+            };
+
+            node.Fields.Add(new LogicField
+            {
+                Key = GpsSignalFieldKey,
+                Label = "Сигнал",
+                FieldType = LogicFieldType.Enum,
+                Value = normalized,
+                Options = GpsSignalCatalog.Names.ToList()
+            });
+
+            return node;
+        }
+
+        /// <summary>
+        /// Переносит старые отдельные GPS-ноды в общую ноду GPS.
+        /// </summary>
+        private static void MigrateLegacyGpsNode(LogicNode node)
+        {
+            string? legacySignal = (int)node.Kind switch
+            {
+                10 => "GPS_SatCount",
+                11 => "GPS_Lon",
+                12 => "GPS_Lat",
+                13 => "GPS_Heading",
+                14 => "GPS_Time",
+                15 => "GPS_Date",
+                _ => null
+            };
+
+            if (legacySignal is null)
+                return;
+
+            node.Kind = LogicNodeKind.Gps;
+            node.Title = legacySignal;
+        }
 
         /// <summary>
         /// Восстанавливает подписи и поля входных нод после загрузки.
@@ -1064,25 +1171,56 @@ namespace tdg_dash_studio.Models.Logic
                 case LogicNodeKind.TimeHHMM:
                 case LogicNodeKind.TimeHHMMSS:
                 {
-                    string name = SystemSignalCatalog.GetName(node.Kind)!;
-                    node.Title = name;
-
-                    if (node.Outputs.Count == 0)
-                    {
-                        node.Outputs.Add(new LogicPort
-                        {
-                            Id = ValuePortId,
-                            Name = "",
-                            ValueType = LogicValueType.Numeric
-                        });
-                    }
-                    else
-                    {
-                        node.Outputs[0].ValueType = LogicValueType.Numeric;
-                    }
-
+                    NormalizeReadOnlyValueNode(
+                        node,
+                        SystemSignalCatalog.GetName(node.Kind)!);
                     break;
                 }
+
+                case LogicNodeKind.Gps:
+                {
+                    string signal = GetGpsSignal(node);
+                    node.Title = signal;
+                    node.Inputs.Clear();
+                    EnsureReadOnlyNumericOutput(node);
+                    EnsureEnumField(
+                        node,
+                        GpsSignalFieldKey,
+                        "Сигнал",
+                        signal,
+                        GpsSignalCatalog.Names.ToList());
+                    break;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Приводит ноду сигнала только для чтения к числовому выходу
+        /// без входных портов.
+        /// </summary>
+        private static void NormalizeReadOnlyValueNode(
+            LogicNode node,
+            string name)
+        {
+            node.Title = name;
+            node.Inputs.Clear();
+            EnsureReadOnlyNumericOutput(node);
+        }
+
+        private static void EnsureReadOnlyNumericOutput(LogicNode node)
+        {
+            if (node.Outputs.Count == 0)
+            {
+                node.Outputs.Add(new LogicPort
+                {
+                    Id = ValuePortId,
+                    Name = "",
+                    ValueType = LogicValueType.Numeric
+                });
+            }
+            else
+            {
+                node.Outputs[0].ValueType = LogicValueType.Numeric;
             }
         }
 
@@ -1305,6 +1443,7 @@ namespace tdg_dash_studio.Models.Logic
             LogicNodeKind.Data => SystemSignalCatalog.Data,
             LogicNodeKind.TimeHHMM => SystemSignalCatalog.TimeHHMM,
             LogicNodeKind.TimeHHMMSS => SystemSignalCatalog.TimeHHMMSS,
+            LogicNodeKind.Gps => GetGpsSignal(source),
             _ => source.Title
         };
 

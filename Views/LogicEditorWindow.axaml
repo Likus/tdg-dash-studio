@@ -76,18 +76,6 @@
                                     BorderBrush="White" BorderThickness="1"/>
                             <TextBlock Text="число" Foreground="#AAAAAA" FontSize="11"/>
                         </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Border Width="12" Height="12" CornerRadius="3"
-                                    Background="#E0A458"
-                                    BorderBrush="White" BorderThickness="1"/>
-                            <TextBlock Text="текст" Foreground="#AAAAAA" FontSize="11"/>
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Border Width="12" Height="12" CornerRadius="3"
-                                    Background="#A8A8B4"
-                                    BorderBrush="White" BorderThickness="1"/>
-                            <TextBlock Text="любой" Foreground="#AAAAAA" FontSize="11"/>
-                        </StackPanel>
                         <TextBlock Text="Вход — квадрат, выход — круг."
                                    Foreground="#888888"
                                    FontSize="10"
