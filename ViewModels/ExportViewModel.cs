@@ -12,6 +12,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using tdg_dash_studio.Models;
+using tdg_dash_studio.Models.Logic;
 using tdg_dash_studio.Services;
 using tdg_dash_studio.Services.Export;
 
@@ -24,6 +25,7 @@ namespace tdg_dash_studio.ViewModels
     {
         private readonly EditorState _editor;
         private readonly AssetLibrary _assets;
+        private readonly LogicState _logic;
         private readonly DialogService _dialogService;
         private readonly NotificationService _notificationService;
         private readonly ScrExportService _exportService = new();
@@ -31,11 +33,13 @@ namespace tdg_dash_studio.ViewModels
         public ExportViewModel(
             EditorState editor,
             AssetLibrary assets,
+            LogicState logic,
             DialogService dialogService,
             NotificationService notificationService)
         {
             _editor = editor ?? throw new ArgumentNullException(nameof(editor));
             _assets = assets ?? throw new ArgumentNullException(nameof(assets));
+            _logic = logic ?? throw new ArgumentNullException(nameof(logic));
             _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
             _notificationService = notificationService ?? throw new ArgumentNullException(nameof(notificationService));
         }
@@ -67,8 +71,10 @@ namespace tdg_dash_studio.ViewModels
                 foreach (var font in _assets.Fonts)
                     assetsSnapshot.AddFont(font);
 
+                var logicLines = LogicTextGenerator.Generate(_logic);
+
                 result = await Task.Run(
-                    () => _exportService.Export(folder, elements, assetsSnapshot));
+                    () => _exportService.Export(folder, elements, assetsSnapshot, logicLines));
             }
             catch (Exception ex)
             {

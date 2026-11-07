@@ -55,7 +55,7 @@ namespace tdg_dash_studio.ViewModels
             Project = new ProjectViewModel(Editor, Assets, Logic, dialogService, notificationService, CreateSnapshotInternal);
             EditorVM = new EditorViewModel(Editor, Assets, dialogService, notificationService, Project.MarkAsDirty, Project.History, TypeRegistry);
             AssetsVM = new AssetLibraryViewModel(Assets, Editor, dialogService, notificationService, Project.MarkAsDirty);
-            ExportVM = new ExportViewModel(Editor, Assets, dialogService, notificationService);
+            ExportVM = new ExportViewModel(Editor, Assets, Logic, dialogService, notificationService);
 
             Project.PropertyChanged += (s, e) =>
             {

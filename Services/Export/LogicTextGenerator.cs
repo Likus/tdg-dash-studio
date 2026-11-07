@@ -1,0 +1,168 @@
+// ============================================================================
+// LogicTextGenerator.cs
+// ============================================================================
+// Генерация нативного текста логики для блока после GREND;.
+// На данном этапе промежуточных нод нет, поэтому генератор выдаёт пустой
+// блок. Каркас уже разложен по типам нод: строки появятся вместе с CAN,
+// AXIS, CONVERT, COMPARE, AND/OR/NOT, TIM, CHECK_BIT и COUNTER.
+// 
+// Автор: Likus
+// 07.11.2026
+// ============================================================================
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using tdg_dash_studio.Models;
+using tdg_dash_studio.Models.Logic;
+
+namespace tdg_dash_studio.Services.Export
+{
+    /// <summary>
+    /// Собирает строки логики и отладочный текст графа.
+    /// </summary>
+    public static class LogicTextGenerator
+    {
+        /// <summary>
+        /// Строки, которые вставляются в scr.txt после GREND;.
+        /// Входные ноды HI/LO/ADC не генерируют строк: на них ссылаются
+        /// поля ENABLE и INPUT команд элементов.
+        /// </summary>
+        public static IReadOnlyList<string> Generate(LogicState logic)
+        {
+            if (logic is null)
+                return Array.Empty<string>();
+
+            var lines = new List<string>();
+
+            foreach (var node in logic.Nodes
+                         .Where(node => !node.IsFixed)
+                         .Where(node => !LogicState.IsInputSource(node))
+                         .OrderBy(node => node.Kind)
+                         .ThenBy(node => node.Title, StringComparer.OrdinalIgnoreCase))
+            {
+                string? line = BuildNodeLine(node);
+                if (!string.IsNullOrWhiteSpace(line))
+                    lines.Add(line);
+            }
+
+            return lines;
+        }
+
+        /// <summary>
+        /// Текст для вкладки «Текст»: логический блок и текущие привязки
+        /// элементов. Это режим просмотра, а не готовый scr.txt.
+        /// </summary>
+        public static string BuildPreview(
+            LogicState logic,
+            IEnumerable<Element> elements)
+        {
+            var builder = new StringBuilder();
+            var elementList = elements.ToList();
+
+            builder.AppendLine("Логический блок после GREND;");
+            builder.AppendLine("============================");
+
+            var lines = Generate(logic);
+            if (lines.Count == 0)
+            {
+                builder.AppendLine("// Промежуточных нод нет — блок пуст.");
+            }
+            else
+            {
+                foreach (var line in lines)
+                    builder.AppendLine(line);
+            }
+
+            builder.AppendLine();
+            builder.AppendLine("Привязки элементов (ENABLE / INPUT)");
+            builder.AppendLine("===================================");
+
+            var sinks = logic.Nodes
+                .Where(node => node.Kind == LogicNodeKind.ElementSink)
+                .Select(node => (
+                    Node: node,
+                    Element: elementList.FirstOrDefault(element =>
+                        element.Id == node.ElementId)))
+                .Where(item => item.Element is not null)
+                .OrderBy(item => item.Element!.Page)
+                .ThenBy(item => item.Element!.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (sinks.Count == 0)
+                builder.AppendLine("// Элементов нет.");
+            else
+            {
+                foreach (var item in sinks)
+                    builder.AppendLine(DescribeElementBindings(logic, item.Node, item.Element!));
+            }
+
+            return builder.ToString().TrimEnd();
+        }
+
+        private static string DescribeElementBindings(
+            LogicState logic,
+            LogicNode sink,
+            Element element)
+        {
+            string enable = ResolveExpression(
+                logic,
+                sink,
+                LogicState.EnablePortId,
+                element.EnableExpression,
+                "HI");
+
+            if (element is not ISignalInput signalInput)
+                return $"{element.Type} «{element.Name}»: ENABLE={enable}";
+
+            string input = ResolveExpression(
+                logic,
+                sink,
+                LogicState.InputPortId,
+                signalInput.Input,
+                "—");
+
+            return $"{element.Type} «{element.Name}»: ENABLE={enable}, INPUT={input}";
+        }
+
+        private static string ResolveExpression(
+            LogicState logic,
+            LogicNode sink,
+            string portId,
+            string? fallback,
+            string emptyValue)
+        {
+            var connection = logic.Connections.FirstOrDefault(item =>
+                item.TargetNodeId == sink.Id &&
+                item.TargetPortId == portId);
+
+            var source = connection is null
+                ? null
+                : logic.FindNode(connection.SourceNodeId);
+
+            if (source is not null)
+                return DescribeSource(source);
+
+            string value = (fallback ?? "").Trim();
+            return value.Length == 0 ? emptyValue : value;
+        }
+
+        private static string DescribeSource(LogicNode source) => source.Kind switch
+        {
+            LogicNodeKind.ConstantTrue => "HI",
+            LogicNodeKind.ConstantFalse => "LO",
+            LogicNodeKind.Adc => $"ADC.{LogicState.GetAdcChannel(source)}",
+            _ => source.Title
+        };
+
+        /// <summary>
+        /// Строка нативного текста для одной промежуточной ноды.
+        /// Пока промежуточных типов нет, метод возвращает null.
+        /// </summary>
+        private static string? BuildNodeLine(LogicNode node) => node.Kind switch
+        {
+            _ => null
+        };
+    }
+}

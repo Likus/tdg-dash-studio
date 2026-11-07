@@ -16,9 +16,12 @@ using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using tdg_dash_studio.Models;
 using tdg_dash_studio.Models.Logic;
+using tdg_dash_studio.Services.Export;
 using tdg_dash_studio.ViewModels;
 
 namespace tdg_dash_studio.Views
@@ -49,11 +52,12 @@ namespace tdg_dash_studio.Views
         private static readonly IBrush PortNormal = new SolidColorBrush(Color.Parse("#4A90E2"));
         private static readonly IBrush PortTrue = new SolidColorBrush(Color.Parse("#3CCB7F"));
         private static readonly IBrush PortFalse = new SolidColorBrush(Color.Parse("#888888"));
+        private static readonly IBrush PortCompatible = new SolidColorBrush(Color.Parse("#3CCB7F"));
         private static readonly IBrush MutedText = new SolidColorBrush(Color.Parse("#AAAAAA"));
 
         private readonly MainViewModel _vm;
         private readonly Dictionary<string, Canvas> _nodeGroups = new();
-        private readonly List<(LogicNode Node, LogicPort Port, Point Center)> _inputPorts = new();
+        private readonly List<(LogicNode Node, LogicPort Port, Point Center, Border Marker)> _inputPorts = new();
 
         private LogicNode? _selectedNode;
         private LogicNode? _draggedNode;
@@ -61,6 +65,7 @@ namespace tdg_dash_studio.Views
         private Point _dragStartPointer;
         private double _dragStartX;
         private double _dragStartY;
+        private LogicValueType? _highlightedType;
 
         private bool _isPaletteDragging;
         private LogicNodeKind _paletteKind;
@@ -195,6 +200,7 @@ namespace tdg_dash_studio.Views
             _nodeGroups.Clear();
             _inputPorts.Clear();
             _palettePreview = null;
+            _highlightedType = null;
 
             if (_selectedNode is not null &&
                 !_vm.Logic.Nodes.Contains(_selectedNode))
@@ -234,12 +240,11 @@ namespace tdg_dash_studio.Views
                 autoIndex++;
             }
 
-            CollectInputPorts();
-
             foreach (var node in _vm.Logic.Nodes)
                 CreateNodeVisual(node);
 
             UpdateInspector();
+            UpdateTextPreview();
         }
 
         private void LayoutAttachedSources(IReadOnlyList<LogicNode> sinks)
@@ -280,21 +285,6 @@ namespace tdg_dash_studio.Views
 
         private static bool IsInputChip(LogicNode node) =>
             LogicState.IsInputSource(node);
-
-        private void CollectInputPorts()
-        {
-            foreach (var node in _vm.Logic.Nodes)
-            {
-                for (int i = 0; i < node.Inputs.Count; i++)
-                {
-                    var port = node.Inputs[i];
-                    _inputPorts.Add((
-                        node,
-                        port,
-                        new Point(node.X, GetPortY(node, i))));
-                }
-            }
-        }
 
         private void CreateNodeVisual(LogicNode node)
         {
@@ -386,6 +376,7 @@ namespace tdg_dash_studio.Views
             Canvas.SetLeft(border, 0);
             Canvas.SetTop(border, 0);
             border.PointerPressed += (_, e) => OnNodePressed(node, e);
+            AttachContextMenu(border, node);
             group.Children.Add(border);
 
             for (int i = 0; i < node.Inputs.Count; i++)
@@ -397,6 +388,11 @@ namespace tdg_dash_studio.Views
                 ToolTip.SetTip(marker, port.Name);
                 marker.PointerPressed += (_, e) => SelectNode(node, e);
                 group.Children.Add(marker);
+                _inputPorts.Add((
+                    node,
+                    port,
+                    new Point(node.X, GetPortY(node, i)),
+                    marker));
             }
 
             for (int i = 0; i < node.Outputs.Count; i++)
@@ -461,6 +457,7 @@ namespace tdg_dash_studio.Views
             Canvas.SetLeft(border, 0);
             Canvas.SetTop(border, 0);
             border.PointerPressed += (_, e) => OnNodePressed(node, e);
+            AttachContextMenu(border, node);
             group.Children.Add(border);
 
             var marker = CreatePortMarker(GetNodePortBrush(node));
@@ -548,9 +545,42 @@ namespace tdg_dash_studio.Views
             Rebuild();
         }
 
+        /// <summary>
+        /// Обновляет рамку выбранной ноды без перестройки холста.
+        /// Нужно для ПКМ, чтобы не закрыть контекстное меню.
+        /// </summary>
+        private void UpdateSelectionVisual()
+        {
+            foreach (var pair in _nodeGroups)
+            {
+                var node = _vm.Logic.FindNode(pair.Key);
+                if (node is null ||
+                    pair.Value.Children.Count == 0 ||
+                    pair.Value.Children[0] is not Border border)
+                {
+                    continue;
+                }
+
+                bool isSelected = _selectedNode?.Id == node.Id;
+                border.BorderBrush = isSelected ? SelectedBorder : GetNodeBorder(node);
+                border.BorderThickness = new Thickness(isSelected ? 2 : 1);
+            }
+        }
+
         private void OnNodePressed(LogicNode node, PointerPressedEventArgs e)
         {
-            if (!e.GetCurrentPoint(GraphCanvas).Properties.IsLeftButtonPressed)
+            var point = e.GetCurrentPoint(GraphCanvas);
+
+            if (point.Properties.IsRightButtonPressed)
+            {
+                _selectedNode = node;
+                GraphCanvas.Focus();
+                UpdateInspector();
+                UpdateSelectionVisual();
+                return;
+            }
+
+            if (!point.Properties.IsLeftButtonPressed)
                 return;
 
             if (IsDraggable(node))
@@ -558,12 +588,14 @@ namespace tdg_dash_studio.Views
                 _selectedNode = node;
                 _draggedNode = node;
                 _draggedGroup = _nodeGroups.TryGetValue(node.Id, out var group) ? group : null;
-                _dragStartPointer = e.GetPosition(GraphCanvas);
+                _dragStartPointer = point.Position;
                 _dragStartX = node.X;
                 _dragStartY = node.Y;
 
                 GraphCanvas.Focus();
                 UpdateInspector();
+                UpdateSelectionVisual();
+                UpdatePortHighlights(GetNodeValueType(node));
                 e.Pointer.Capture(GraphCanvas);
             }
             else
@@ -574,6 +606,51 @@ namespace tdg_dash_studio.Views
             }
 
             e.Handled = true;
+        }
+
+        /// <summary>
+        /// Вешает на ноду контекстное меню: дублирование и удаление.
+        /// Выходные ноды элементов изменить нельзя.
+        /// </summary>
+        private void AttachContextMenu(Border border, LogicNode node)
+        {
+            var menu = new ContextMenu();
+
+            var duplicate = new MenuItem
+            {
+                Header = "Дублировать",
+                IsEnabled = !node.IsFixed
+            };
+            duplicate.Click += (_, _) => DuplicateNode(node);
+            menu.Items.Add(duplicate);
+
+            var delete = new MenuItem
+            {
+                Header = "Удалить",
+                IsEnabled = !node.IsFixed
+            };
+            delete.Click += (_, _) => DeleteNodeFromMenu(node);
+            menu.Items.Add(delete);
+
+            border.ContextMenu = menu;
+        }
+
+        private void DuplicateNode(LogicNode node)
+        {
+            var copy = _vm.Logic.DuplicateNode(node);
+            if (copy is null)
+                return;
+
+            _selectedNode = copy;
+            Rebuild();
+        }
+
+        private void DeleteNodeFromMenu(LogicNode node)
+        {
+            if (_selectedNode?.Id == node.Id)
+                _selectedNode = null;
+
+            _vm.Logic.DeleteNode(node);
         }
 
         private bool IsDraggable(LogicNode node) =>
@@ -591,6 +668,7 @@ namespace tdg_dash_studio.Views
 
             GraphCanvas.Children.Add(_palettePreview);
             UpdatePalettePreview(e.GetPosition(GraphCanvas));
+            UpdatePortHighlights(GetKindValueType(kind));
 
             e.Pointer.Capture(GraphCanvas);
             e.Handled = true;
@@ -648,11 +726,15 @@ namespace tdg_dash_studio.Views
 
                 Canvas.SetLeft(_draggedGroup, _draggedNode.X);
                 Canvas.SetTop(_draggedGroup, _draggedNode.Y);
+                UpdatePortHighlights(GetNodeValueType(_draggedNode));
                 return;
             }
 
             if (_isPaletteDragging)
+            {
                 UpdatePalettePreview(e.GetPosition(GraphCanvas));
+                UpdatePortHighlights(GetKindValueType(_paletteKind));
+            }
         }
 
         private void OnGraphPointerReleased(object? sender, PointerReleasedEventArgs e)
@@ -672,6 +754,7 @@ namespace tdg_dash_studio.Views
                 _draggedNode = null;
                 _draggedGroup = null;
                 e.Pointer.Capture(null);
+                ClearPortHighlights();
 
                 if (sourcePort is not null &&
                     dragTarget.Node is not null &&
@@ -717,6 +800,7 @@ namespace tdg_dash_studio.Views
             RemovePalettePreview();
             _isPaletteDragging = false;
             e.Pointer.Capture(null);
+            ClearPortHighlights();
 
             if (!insideCanvas)
             {
@@ -764,6 +848,7 @@ namespace tdg_dash_studio.Views
             _draggedGroup = null;
             _isPaletteDragging = false;
             RemovePalettePreview();
+            ClearPortHighlights();
         }
 
         private void RemovePalettePreview()
@@ -866,6 +951,47 @@ namespace tdg_dash_studio.Views
                 ? LogicValueType.Numeric
                 : LogicValueType.Logical;
 
+        private static LogicValueType GetNodeValueType(LogicNode node) =>
+            node.Outputs.FirstOrDefault()?.ValueType ?? LogicValueType.Any;
+
+        /// <summary>
+        /// Подсвечивает входные порты, совместимые с перетаскиваемым типом.
+        /// Несовместимые приглушаются.
+        /// </summary>
+        private void UpdatePortHighlights(LogicValueType sourceType)
+        {
+            if (_highlightedType == sourceType)
+                return;
+
+            _highlightedType = sourceType;
+
+            foreach (var item in _inputPorts)
+            {
+                bool compatible = LogicState.CanConnect(sourceType, item.Port.ValueType);
+                item.Marker.Opacity = compatible ? 1.0 : 0.25;
+                item.Marker.BorderBrush = compatible ? PortCompatible : Brushes.White;
+                item.Marker.BorderThickness = new Thickness(compatible ? 2 : 1);
+            }
+        }
+
+        /// <summary>
+        /// Возвращает портам обычный вид.
+        /// </summary>
+        private void ClearPortHighlights()
+        {
+            if (_highlightedType is null)
+                return;
+
+            _highlightedType = null;
+
+            foreach (var item in _inputPorts)
+            {
+                item.Marker.Opacity = 1.0;
+                item.Marker.BorderBrush = Brushes.White;
+                item.Marker.BorderThickness = new Thickness(1);
+            }
+        }
+
         private static Point GetOutputPoint(LogicNode node) =>
             IsInputChip(node)
                 ? new Point(node.X + InputNodeWidth, node.Y + InputNodeHeight / 2.0)
@@ -908,6 +1034,30 @@ namespace tdg_dash_studio.Views
 
             foreach (var field in _selectedNode.Fields)
                 InspectorFieldsPanel.Children.Add(CreateFieldEditor(field));
+        }
+
+        /// <summary>
+        /// Обновляет вкладку «Текст»: логический блок и привязки элементов.
+        /// </summary>
+        private void UpdateTextPreview()
+        {
+            LogicTextPreview.Text = LogicTextGenerator.BuildPreview(
+                _vm.Logic,
+                _vm.Editor.Elements);
+        }
+
+        private void OnRefreshTextClick(object? sender, RoutedEventArgs e)
+        {
+            UpdateTextPreview();
+        }
+
+        private async void OnCopyTextClick(object? sender, RoutedEventArgs e)
+        {
+            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+            if (clipboard is null)
+                return;
+
+            await clipboard.SetTextAsync(LogicTextPreview.Text ?? "");
         }
 
         private void AddConnectionSummary(LogicNode node)

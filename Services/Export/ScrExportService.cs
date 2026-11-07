@@ -40,7 +40,8 @@ namespace tdg_dash_studio.Services.Export
         public ExportResult Export(
             string outputDirectory,
             IReadOnlyList<Element> elements,
-            AssetLibrary assets)
+            AssetLibrary assets,
+            IReadOnlyList<string>? logicLines = null)
         {
             if (string.IsNullOrWhiteSpace(outputDirectory))
                 throw new ArgumentException("Не указана папка экспорта.", nameof(outputDirectory));
@@ -99,7 +100,7 @@ namespace tdg_dash_studio.Services.Export
                 };
             }
 
-            var text = BuildScrText(commands, context);
+            var text = BuildScrText(commands, context, logicLines);
 
             try
             {
@@ -148,7 +149,8 @@ namespace tdg_dash_studio.Services.Export
 
         private static string BuildScrText(
             IReadOnlyList<string>[] commands,
-            ExportContext context)
+            ExportContext context,
+            IReadOnlyList<string>? logicLines)
         {
             var builder = new StringBuilder();
             builder.AppendLine("//Created by TDG Dash Studio;");
@@ -174,6 +176,16 @@ namespace tdg_dash_studio.Services.Export
             }
 
             builder.AppendLine("GREND;");
+
+            if (logicLines is not null)
+            {
+                foreach (var line in logicLines)
+                {
+                    if (!string.IsNullOrWhiteSpace(line))
+                        builder.AppendLine(line);
+                }
+            }
+
             builder.AppendLine("END;");
 
             return builder.ToString();

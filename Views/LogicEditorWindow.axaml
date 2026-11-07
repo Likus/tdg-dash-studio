@@ -20,7 +20,11 @@
                            VerticalAlignment="Center"/>
                 <Button Content="Пока нет нод"
                         IsEnabled="False"/>
-                <TextBlock Text="Входную ноду перетащите из левой панели на порт Enable справа."
+                <TextBlock Text="Перетащите входную ноду на совместимый порт — он подсвечивается зелёным."
+                           Foreground="#888888"
+                           VerticalAlignment="Center"
+                           Margin="16,0,0,0"/>
+                <TextBlock Text="ПКМ по ноде — дублировать или удалить."
                            Foreground="#888888"
                            VerticalAlignment="Center"
                            Margin="16,0,0,0"/>
@@ -71,24 +75,62 @@
 
         </Grid>
 
-        <Border Grid.Row="2"
-                Background="#252526"
-                Padding="8"
-                BorderBrush="#3F3F46"
-                BorderThickness="0,1,0,0"
-                MinHeight="150">
-            <StackPanel x:Name="InspectorPanel" Spacing="8">
-                <TextBlock x:Name="InspectorTitle"
-                           Text="Выберите ноду"
-                           Foreground="White"
-                           FontWeight="Bold"/>
-                <TextBlock x:Name="InspectorSubtitle"
-                           Text=""
-                           Foreground="#AAAAAA"
-                           FontSize="11"/>
-                <StackPanel x:Name="InspectorFieldsPanel" Spacing="6"/>
-            </StackPanel>
-        </Border>
+        <TabControl Grid.Row="2"
+                    Height="240"
+                    Background="#252526"
+                    BorderBrush="#3F3F46"
+                    BorderThickness="0,1,0,0"
+                    Padding="0">
+            <TabItem Header="Инспектор">
+                <ScrollViewer Padding="8"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel x:Name="InspectorPanel" Spacing="8">
+                        <TextBlock x:Name="InspectorTitle"
+                                   Text="Выберите ноду"
+                                   Foreground="White"
+                                   FontWeight="Bold"/>
+                        <TextBlock x:Name="InspectorSubtitle"
+                                   Text=""
+                                   Foreground="#AAAAAA"
+                                   FontSize="11"/>
+                        <StackPanel x:Name="InspectorFieldsPanel" Spacing="6"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Текст">
+                <Grid RowDefinitions="Auto,*" Margin="8">
+                    <StackPanel Grid.Row="0"
+                                Orientation="Horizontal"
+                                Spacing="8"
+                                Margin="0,0,0,6">
+                        <TextBlock Text="Блок после GREND; — только просмотр."
+                                   Foreground="#888888"
+                                   FontSize="11"
+                                   VerticalAlignment="Center"/>
+                        <Button Content="Обновить"
+                                Padding="10,2"
+                                Click="OnRefreshTextClick"/>
+                        <Button Content="Копировать"
+                                Padding="10,2"
+                                Click="OnCopyTextClick"/>
+                    </StackPanel>
+                    <TextBox x:Name="LogicTextPreview"
+                             Grid.Row="1"
+                             IsReadOnly="True"
+                             AcceptsReturn="True"
+                             TextWrapping="NoWrap"
+                             FontFamily="Consolas,Menlo,monospace"
+                             FontSize="12"
+                             Background="#1A1A1A"
+                             Foreground="#DDDDDD"
+                             BorderBrush="#3F3F46"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
+                </Grid>
+            </TabItem>
+        </TabControl>
 
     </Grid>
 

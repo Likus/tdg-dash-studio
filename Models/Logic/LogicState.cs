@@ -121,6 +121,61 @@ namespace tdg_dash_studio.Models.Logic
         }
 
         /// <summary>
+        /// Создаёт копию ноды со смещением и без связей.
+        /// Выходные ноды элементов и будущие фиксированные ноды не копируются.
+        /// </summary>
+        public LogicNode? DuplicateNode(LogicNode node)
+        {
+            if (node.IsFixed)
+                return null;
+
+            var copy = new LogicNode
+            {
+                Kind = node.Kind,
+                Title = node.Title,
+                X = node.X + 24,
+                Y = node.Y + 24,
+                IsFixed = false
+            };
+
+            foreach (var port in node.Inputs)
+            {
+                copy.Inputs.Add(new LogicPort
+                {
+                    Id = port.Id,
+                    Name = port.Name,
+                    ValueType = port.ValueType
+                });
+            }
+
+            foreach (var port in node.Outputs)
+            {
+                copy.Outputs.Add(new LogicPort
+                {
+                    Id = port.Id,
+                    Name = port.Name,
+                    ValueType = port.ValueType
+                });
+            }
+
+            foreach (var field in node.Fields)
+            {
+                copy.Fields.Add(new LogicField
+                {
+                    Key = field.Key,
+                    Label = field.Label,
+                    FieldType = field.FieldType,
+                    Value = field.Value,
+                    Options = field.Options.ToList()
+                });
+            }
+
+            Nodes.Add(copy);
+            NotifyChanged();
+            return copy;
+        }
+
+        /// <summary>
         /// Связывает выходной порт источника с входным портом приёмника.
         /// Один выходной порт подключается только к одному входу.
         /// </summary>
