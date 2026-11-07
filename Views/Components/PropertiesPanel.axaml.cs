@@ -29,7 +29,7 @@ namespace tdg_dash_studio.Views.Components
         {
             InitializeComponent();
 
-            foreach (var textBox in new[] { NameBox, XBox, YBox, WidthBox, HeightBox, RotationBox, TextContentBox, FontSizeBox, DigitFontSizeBox, DigitDpsBox, DigitInputBox, DigitPreviewBox, ArrowXcBox, ArrowYcBox, ArrowFirstAngleBox, ArrowLastAngleBox, ArrowFirstInputBox, ArrowLastInputBox, ArrowInputBox, ArrowPreviewInputBox, BarTRangeBox, BarTImageWidthBox, BarTImageHeightBox, BarTImageRotationBox, BarTFirstInputBox, BarTLastInputBox, BarTInputBox, BarTPreviewInputBox })
+            foreach (var textBox in new[] { NameBox, XBox, YBox, WidthBox, HeightBox, RotationBox, TextContentBox, FontSizeBox, DigitFontSizeBox, DigitDpsBox, DigitInputBox, DigitPreviewBox, ArrowXcBox, ArrowYcBox, ArrowFirstAngleBox, ArrowLastAngleBox, ArrowFirstInputBox, ArrowLastInputBox, ArrowInputBox, ArrowPreviewInputBox, BarTRangeBox, BarTImageWidthBox, BarTImageHeightBox, BarTImageRotationBox, BarTFirstInputBox, BarTLastInputBox, BarTInputBox, BarTPreviewInputBox, BarLFirstInputBox, BarLLastInputBox, BarLInputBox, BarLPreviewInputBox, BarLFillWidthBox, BarLFillHeightBox })
             {
                 if (textBox != null)
                 {
@@ -131,11 +131,14 @@ namespace tdg_dash_studio.Views.Components
                     UpdateDigitFields();
                     break;
                 case nameof(DigitElement.Dps):
-                case nameof(DigitElement.Input):
                 case nameof(DigitElement.PreviewValue):
+                    UpdateDigitFields();
+                    break;
+                case nameof(DigitElement.Input):
                     UpdateDigitFields();
                     UpdateArrowFields();
                     UpdateBarTFields();
+                    UpdateBarLFields();
                     break;
                 case nameof(ArrowElement.Xc):
                 case nameof(ArrowElement.Yc):
@@ -146,12 +149,17 @@ namespace tdg_dash_studio.Views.Components
                 case nameof(ArrowElement.PreviewInput):
                     UpdateArrowFields();
                     UpdateBarTFields();
+                    UpdateBarLFields();
                     break;
                 case nameof(BarTElement.Range):
                 case nameof(BarTElement.ImageWidth):
                 case nameof(BarTElement.ImageHeight):
                 case nameof(BarTElement.ImageRotation):
                     UpdateBarTFields();
+                    break;
+                case nameof(BarLElement.FillWidth):
+                case nameof(BarLElement.FillHeight):
+                    UpdateBarLFields();
                     break;
                 case nameof(IRotatable.Rotation):
                     if (el is IRotatable rotatable &&
@@ -191,6 +199,7 @@ namespace tdg_dash_studio.Views.Components
             UpdateDigitFields();
             UpdateArrowFields();
             UpdateBarTFields();
+            UpdateBarLFields();
             RotationBox.Text = el is IRotatable rotatable
                 ? rotatable.Rotation.ToString("0.#")
                 : "0";
@@ -319,6 +328,46 @@ namespace tdg_dash_studio.Views.Components
             BarTPreviewInputBox.Text = barT.PreviewInput.ToString("0.###", CultureInfo.InvariantCulture);
         }
 
+        /// <summary>
+        /// Показывает поля BAR_L.
+        /// </summary>
+        private void UpdateBarLFields()
+        {
+            if (_vm?.SelectedElement is not BarLElement barL)
+            {
+                BarLFirstInputBox.Text = "";
+                BarLLastInputBox.Text = "";
+                BarLInputBox.Text = "";
+                BarLPreviewInputBox.Text = "";
+                BarLFillWidthBox.Text = "";
+                BarLFillHeightBox.Text = "";
+                return;
+            }
+
+            BarLFirstInputBox.Text = barL.FirstInput.ToString("0.###", CultureInfo.InvariantCulture);
+            BarLLastInputBox.Text = barL.LastInput.ToString("0.###", CultureInfo.InvariantCulture);
+            BarLInputBox.Text = barL.Input;
+            BarLPreviewInputBox.Text = barL.PreviewInput.ToString("0.###", CultureInfo.InvariantCulture);
+            var fillSize = _vm?.Assets
+                .FindImageById(barL.Image2AssetId)?
+                .PreviewImage?
+                .Size;
+
+            double fillWidth = barL.FillWidth > 0
+                ? barL.FillWidth
+                : fillSize?.Width ?? 0;
+            double fillHeight = barL.FillHeight > 0
+                ? barL.FillHeight
+                : fillSize?.Height ?? 0;
+
+            BarLFillWidthBox.Text = fillWidth > 0
+                ? fillWidth.ToString("0.##", CultureInfo.InvariantCulture)
+                : "";
+            BarLFillHeightBox.Text = fillHeight > 0
+                ? fillHeight.ToString("0.##", CultureInfo.InvariantCulture)
+                : "";
+        }
+
         private void TextBox_KeyDown(object? sender, KeyEventArgs e)
         {
             if (sender is not TextBox tb) return;
@@ -361,19 +410,21 @@ namespace tdg_dash_studio.Views.Components
                 "FontSizeBox" => "FontSize",
                 "DigitFontSizeBox" => "FontSize",
                 "DigitDpsBox" => "Dps",
-                "DigitInputBox" or "ArrowInputBox" or "BarTInputBox" => "Input",
+                "DigitInputBox" or "ArrowInputBox" or "BarTInputBox" or "BarLInputBox" => "Input",
                 "DigitPreviewBox" => "PreviewValue",
                 "ArrowXcBox" => "Xc",
                 "ArrowYcBox" => "Yc",
                 "ArrowFirstAngleBox" => "FirstAngle",
                 "ArrowLastAngleBox" => "LastAngle",
-                "ArrowFirstInputBox" or "BarTFirstInputBox" => "FirstInput",
-                "ArrowLastInputBox" or "BarTLastInputBox" => "LastInput",
-                "ArrowPreviewInputBox" or "BarTPreviewInputBox" => "PreviewInput",
+                "ArrowFirstInputBox" or "BarTFirstInputBox" or "BarLFirstInputBox" => "FirstInput",
+                "ArrowLastInputBox" or "BarTLastInputBox" or "BarLLastInputBox" => "LastInput",
+                "ArrowPreviewInputBox" or "BarTPreviewInputBox" or "BarLPreviewInputBox" => "PreviewInput",
                 "BarTRangeBox" => "Range",
                 "BarTImageWidthBox" => "ImageWidth",
                 "BarTImageHeightBox" => "ImageHeight",
                 "BarTImageRotationBox" => "ImageRotation",
+                "BarLFillWidthBox" => "FillWidth",
+                "BarLFillHeightBox" => "FillHeight",
                 _ => throw new InvalidOperationException()
             };
 
@@ -391,6 +442,16 @@ namespace tdg_dash_studio.Views.Components
         private void OnFitImageSizeClick(object? sender, RoutedEventArgs e)
         {
             _vm?.EditorVM.FitImageSizeToAsset();
+        }
+
+        private void OnFitBarLBackgroundClick(object? sender, RoutedEventArgs e)
+        {
+            _vm?.EditorVM.FitBarLBackgroundToImage();
+        }
+
+        private void OnFitBarLFillClick(object? sender, RoutedEventArgs e)
+        {
+            _vm?.EditorVM.FitBarLFillToImage();
         }
     }
 }

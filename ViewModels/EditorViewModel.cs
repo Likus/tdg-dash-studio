@@ -99,6 +99,10 @@ namespace tdg_dash_studio.ViewModels
                     OnPropertyChanged(nameof(IsBarTSelected));
                     OnPropertyChanged(nameof(SelectedBarTOrientationIndex));
                     OnPropertyChanged(nameof(SelectedBarTReColor));
+                    OnPropertyChanged(nameof(IsBarLSelected));
+                    OnPropertyChanged(nameof(SelectedBarLOrientationIndex));
+                    OnPropertyChanged(nameof(SelectedBarLImage1));
+                    OnPropertyChanged(nameof(SelectedBarLImage2));
                     OnPropertyChanged(nameof(IsGradientMode));
                     OnPropertyChanged(nameof(SelectedElementImage));
                     OnPropertyChanged(nameof(SelectedElementColor));
@@ -140,6 +144,15 @@ namespace tdg_dash_studio.ViewModels
 
             if (e.PropertyName == nameof(BarTElement.ReColor))
                 OnPropertyChanged(nameof(SelectedBarTReColor));
+
+            if (e.PropertyName == nameof(BarLElement.Orientation))
+                OnPropertyChanged(nameof(SelectedBarLOrientationIndex));
+
+            if (e.PropertyName == nameof(BarLElement.Image1AssetId))
+                OnPropertyChanged(nameof(SelectedBarLImage1));
+
+            if (e.PropertyName == nameof(BarLElement.Image2AssetId))
+                OnPropertyChanged(nameof(SelectedBarLImage2));
 
             if (element is not RectangleElement rectangle) return;
 
@@ -189,6 +202,7 @@ namespace tdg_dash_studio.ViewModels
         public bool IsDigitSelected => SelectedElement?.Type == ElementType.Digit;
         public bool IsArrowSelected => SelectedElement?.Type == ElementType.Arrow;
         public bool IsBarTSelected => SelectedElement?.Type == ElementType.BarT;
+        public bool IsBarLSelected => SelectedElement?.Type == ElementType.BarL;
 
         /// <summary>
         /// Варианты ориентации BAR_T.
@@ -260,6 +274,135 @@ namespace tdg_dash_studio.ViewModels
                 _history.Execute(command);
                 OnPropertyChanged(nameof(SelectedBarTReColor));
             }
+        }
+
+        /// <summary>
+        /// Варианты ориентации BAR_L.
+        /// </summary>
+        public string[] BarLOrientationOptions { get; } =
+        {
+            "Горизонтально",
+            "Вертикально"
+        };
+
+        /// <summary>
+        /// Выбранная ориентация BAR_L.
+        /// </summary>
+        public int SelectedBarLOrientationIndex
+        {
+            get => SelectedElement is BarLElement bar
+                ? (int)bar.Orientation
+                : 0;
+            set
+            {
+                if (SelectedElement is not BarLElement bar ||
+                    value < 0 ||
+                    value >= BarLOrientationOptions.Length)
+                {
+                    return;
+                }
+
+                var newOrientation = (BarOrientation)value;
+                if (bar.Orientation == newOrientation)
+                    return;
+
+                var command = new ChangeProperty<BarOrientation>(
+                    bar,
+                    (el, v) => ((BarLElement)el).Orientation = v,
+                    bar.Orientation,
+                    newOrientation,
+                    nameof(BarLElement.Orientation));
+
+                _history.Execute(command);
+                OnPropertyChanged(nameof(SelectedBarLOrientationIndex));
+            }
+        }
+
+        /// <summary>
+        /// Фоновое изображение BAR_L.
+        /// </summary>
+        public ImageAsset? SelectedBarLImage1
+        {
+            get => SelectedElement is BarLElement bar &&
+                   !string.IsNullOrEmpty(bar.Image1AssetId)
+                ? _assets.FindImageById(bar.Image1AssetId)
+                : null;
+            set => AssignImageToBarL(isFirst: true, value);
+        }
+
+        /// <summary>
+        /// Изображение заливки BAR_L.
+        /// </summary>
+        public ImageAsset? SelectedBarLImage2
+        {
+            get => SelectedElement is BarLElement bar &&
+                   !string.IsNullOrEmpty(bar.Image2AssetId)
+                ? _assets.FindImageById(bar.Image2AssetId)
+                : null;
+            set => AssignImageToBarL(isFirst: false, value);
+        }
+
+        /// <summary>
+        /// Назначает одно из изображений BAR_L и пересчитывает габариты.
+        /// </summary>
+        private void AssignImageToBarL(bool isFirst, ImageAsset? asset)
+        {
+            if (SelectedElement is not BarLElement bar)
+                return;
+
+            string oldId = isFirst ? bar.Image1AssetId : bar.Image2AssetId;
+            string newId = asset?.Id ?? "";
+
+            if (oldId == newId)
+                return;
+
+            bool wasEmpty = string.IsNullOrEmpty(oldId);
+            bool nowEmpty = string.IsNullOrEmpty(newId);
+
+            double width = bar.Width;
+            double height = bar.Height;
+            double fillWidth = bar.FillWidth;
+            double fillHeight = bar.FillHeight;
+
+            var size = asset?.PreviewImage?.Size;
+
+            if (isFirst)
+            {
+                if (size is { } backgroundSize &&
+                    (wasEmpty || width <= 0 || height <= 0))
+                {
+                    width = backgroundSize.Width;
+                    height = backgroundSize.Height;
+                }
+            }
+            else
+            {
+                if (nowEmpty)
+                {
+                    fillWidth = 0;
+                    fillHeight = 0;
+                }
+                else if (size is { } fillSize &&
+                         (wasEmpty || fillWidth <= 0 || fillHeight <= 0))
+                {
+                    fillWidth = fillSize.Width;
+                    fillHeight = fillSize.Height;
+                }
+            }
+
+            var command = new ChangeBarLImage(
+                bar,
+                isFirst,
+                oldId,
+                newId,
+                width,
+                height,
+                fillWidth,
+                fillHeight);
+
+            _history.Execute(command);
+            OnPropertyChanged(nameof(SelectedBarLImage1));
+            OnPropertyChanged(nameof(SelectedBarLImage2));
         }
 
         /// <summary>
@@ -403,6 +546,60 @@ namespace tdg_dash_studio.ViewModels
                 element.X, element.Y, element.Width, element.Height,
                 element.X, element.Y, bitmapSize.Width, bitmapSize.Height,
                 oldXc, oldYc, newXc, newYc);
+
+            _history.Execute(command);
+        }
+
+        /// <summary>
+        /// Выставляет размер BAR_L по натуральному размеру фонового изображения.
+        /// </summary>
+        public void FitBarLBackgroundToImage()
+        {
+            if (SelectedElement is not BarLElement barL)
+                return;
+
+            var size = _assets.FindImageById(barL.Image1AssetId)?.PreviewImage?.Size;
+            if (size is not { } bitmapSize)
+                return;
+
+            if (Math.Abs(barL.Width - bitmapSize.Width) < 0.01 &&
+                Math.Abs(barL.Height - bitmapSize.Height) < 0.01)
+            {
+                return;
+            }
+
+            var command = new ResizeElement(
+                barL,
+                barL.X, barL.Y, barL.Width, barL.Height,
+                barL.X, barL.Y, bitmapSize.Width, bitmapSize.Height);
+
+            _history.Execute(command);
+        }
+
+        /// <summary>
+        /// Выставляет размер заливки BAR_L по натуральному размеру изображения.
+        /// </summary>
+        public void FitBarLFillToImage()
+        {
+            if (SelectedElement is not BarLElement barL)
+                return;
+
+            var size = _assets.FindImageById(barL.Image2AssetId)?.PreviewImage?.Size;
+            if (size is not { } bitmapSize)
+                return;
+
+            if (Math.Abs(barL.FillWidth - bitmapSize.Width) < 0.01 &&
+                Math.Abs(barL.FillHeight - bitmapSize.Height) < 0.01)
+            {
+                return;
+            }
+
+            var command = new ResizeBarLFill(
+                barL,
+                barL.FillWidth,
+                barL.FillHeight,
+                bitmapSize.Width,
+                bitmapSize.Height);
 
             _history.Execute(command);
         }
@@ -910,6 +1107,19 @@ namespace tdg_dash_studio.ViewModels
                         return true;
                     }
 
+                    if (SelectedElement is BarLElement barLElement)
+                    {
+                        var command = new ChangeProperty<string>(
+                            barLElement,
+                            (el, value) => ((BarLElement)el).Input = value,
+                            barLElement.Input,
+                            rawValue,
+                            "Input");
+
+                        _history.Execute(command);
+                        return true;
+                    }
+
                     return false;
                 }
 
@@ -1087,6 +1297,28 @@ namespace tdg_dash_studio.ViewModels
                         return true;
                     }
 
+                    if (SelectedElement is BarLElement barL)
+                    {
+                        double old = isFirst ? barL.FirstInput : barL.LastInput;
+
+                        var command = new ChangeProperty<double>(
+                            barL,
+                            (el, v) =>
+                            {
+                                var target = (BarLElement)el;
+                                if (isFirst)
+                                    target.FirstInput = v;
+                                else
+                                    target.LastInput = v;
+                            },
+                            old,
+                            inputValue,
+                            propertyName);
+
+                        _history.Execute(command);
+                        return true;
+                    }
+
                     return false;
                 }
 
@@ -1116,6 +1348,18 @@ namespace tdg_dash_studio.ViewModels
                             barT,
                             (el, v) => ((BarTElement)el).PreviewInput = v,
                             barT.PreviewInput,
+                            previewInput,
+                            "PreviewInput");
+                        _history.Execute(command);
+                        return true;
+                    }
+
+                    if (SelectedElement is BarLElement barL)
+                    {
+                        var command = new ChangeProperty<double>(
+                            barL,
+                            (el, v) => ((BarLElement)el).PreviewInput = v,
+                            barL.PreviewInput,
                             previewInput,
                             "PreviewInput");
                         _history.Execute(command);
@@ -1209,6 +1453,39 @@ namespace tdg_dash_studio.ViewModels
                     return true;
                 }
 
+                case nameof(BarLElement.FillWidth):
+                case nameof(BarLElement.FillHeight):
+                {
+                    if (SelectedElement is not BarLElement barL)
+                        return false;
+
+                    if (!TryParseFinite(rawValue, 100_000, out double fillSize) || fillSize <= 0)
+                    {
+                        _notificationService.ShowError("Размер заливки должен быть числом больше нуля");
+                        return false;
+                    }
+
+                    bool isWidth = propertyName == nameof(BarLElement.FillWidth);
+                    double old = isWidth ? barL.FillWidth : barL.FillHeight;
+
+                    var command = new ChangeProperty<double>(
+                        barL,
+                        (el, v) =>
+                        {
+                            var target = (BarLElement)el;
+                            if (isWidth)
+                                target.FillWidth = v;
+                            else
+                                target.FillHeight = v;
+                        },
+                        old,
+                        fillSize,
+                        propertyName);
+
+                    _history.Execute(command);
+                    return true;
+                }
+
                 default:
                     return false;
             }
@@ -1291,6 +1568,7 @@ namespace tdg_dash_studio.ViewModels
                 ElementType.Digit => new DigitElement(),
                 ElementType.Arrow => new ArrowElement(),
                 ElementType.BarT => new BarTElement(),
+                ElementType.BarL => new BarLElement(),
                 _ => throw new InvalidOperationException($"Тип {type} ещё не реализован.")
             };
 

@@ -189,6 +189,7 @@ namespace tdg_dash_studio.Services.Export
                     DigitElement digit => BuildDigit(context, digit),
                     ArrowElement arrow => BuildArrow(context, arrow),
                     BarTElement barT => BuildBarT(context, barT),
+                    BarLElement barL => BuildBarL(context, barL),
                     RectangleElement rectangle => BuildRectangle(context, rectangle),
                     ImageElement image => BuildImage(context, image),
                     PictogramElement pictogram => BuildPictogram(context, pictogram),
@@ -536,6 +537,113 @@ namespace tdg_dash_studio.Services.Export
             return context.AddBakedImage(
                 baked,
                 element.Id);
+        }
+
+        private string? BuildBarL(ExportContext context, BarLElement element)
+        {
+            var image1 = context.RequireImage(element.Image1AssetId, element);
+            var image2 = context.RequireImage(element.Image2AssetId, element);
+            if (image1 is null || image2 is null)
+                return null;
+
+            if (!AreFinite(
+                    element.FirstInput,
+                    element.LastInput,
+                    element.Width,
+                    element.Height,
+                    element.FillWidth,
+                    element.FillHeight) ||
+                element.Width <= 0 ||
+                element.Height <= 0 ||
+                element.FillWidth < 0 ||
+                element.FillHeight < 0)
+            {
+                context.Fail(element, "размеры и границы входа должны быть корректными числами.");
+                return null;
+            }
+
+            if (string.IsNullOrWhiteSpace(element.Input))
+                context.Warnings.Add($"{Describe(element)}: не задан INPUT.");
+
+            int image1Index = AddSizedImage(
+                context,
+                image1,
+                element.Width,
+                element.Height);
+            int image2Index = AddSizedImage(
+                context,
+                image2,
+                element.FillWidth,
+                element.FillHeight);
+
+            var builder = StartCommand(
+                "BAR_L",
+                element,
+                RoundToInt(element.X),
+                RoundToInt(element.Y));
+
+            builder.Append("|TYPE:")
+                .Append(element.Orientation == BarOrientation.Vertical ? "V" : "H");
+            builder.Append("|IMAGE1:").Append(image1Index);
+            builder.Append("|IMAGE2:").Append(image2Index);
+            builder.Append("|FIRST_INPUT:").Append(FormatNumber(element.FirstInput));
+            builder.Append("|LAST_INPUT:").Append(FormatNumber(element.LastInput));
+            builder.Append("|INPUT:").Append(element.Input ?? "");
+
+            return FinishCommand(builder, element);
+        }
+
+        /// <summary>
+        /// Добавляет изображение в System/ в заданном размере.
+        /// Если размер совпадает с исходным PNG, файл копируется как есть;
+        /// иначе картинка масштабируется и запекается в новый PNG.
+        /// </summary>
+        private int AddSizedImage(
+            ExportContext context,
+            ImageAsset asset,
+            double targetWidth,
+            double targetHeight)
+        {
+            if (string.IsNullOrWhiteSpace(asset.FullPath) || !File.Exists(asset.FullPath))
+                throw new FileNotFoundException(
+                    $"файл изображения не найден: \"{asset.FileName}\".",
+                    asset.FullPath);
+
+            using var codec = SKCodec.Create(asset.FullPath)
+                ?? throw new InvalidOperationException(
+                    $"не удалось прочитать изображение \"{asset.FileName}\".");
+
+            int width = Math.Max(1, RoundToInt(
+                targetWidth > 0 ? targetWidth : codec.Info.Width));
+            int height = Math.Max(1, RoundToInt(
+                targetHeight > 0 ? targetHeight : codec.Info.Height));
+
+            string key = $"image:{asset.Id}:{width}x{height}";
+
+            bool isPng = string.Equals(
+                Path.GetExtension(asset.FullPath),
+                ".png",
+                StringComparison.OrdinalIgnoreCase);
+
+            if (isPng && codec.Info.Width == width && codec.Info.Height == height)
+            {
+                byte[] data = File.ReadAllBytes(asset.FullPath);
+                return context.AddImage(key, $"{asset.Id}.png", data);
+            }
+
+            var baked = _baking.Bake(
+                asset.FullPath,
+                0,
+                0,
+                width,
+                height,
+                0,
+                key,
+                cropToCanvas: false);
+
+            return context.AddBakedImage(
+                baked,
+                asset.Id);
         }
 
         private string? BuildRectangle(ExportContext context, RectangleElement element)        {

@@ -25,6 +25,8 @@ namespace tdg_dash_studio.Views.Components
         public List<Border> Handles { get; } = new();
         public Border RotateHandle { get; private set;} = null!;
 
+        private double _handleInset;
+
         /// <summary>
         /// Конструктор без параметров, требуемый для использования в XAML.
         /// </summary>
@@ -47,6 +49,29 @@ namespace tdg_dash_studio.Views.Components
 
             RotateHandle.IsVisible = canRotate;
             RotateHandle.IsHitTestVisible = canRotate;
+        }
+
+        /// <summary>
+        /// Сдвигает маркеры относительно края рамки.
+        /// Положительное значение — внутрь, отрицательное — наружу.
+        /// </summary>
+        public void SetHandleInset(double inset)
+        {
+            _handleInset = inset;
+        }
+
+        /// <summary>
+        /// Меняет цвет рамки и маркеров.
+        /// </summary>
+        public void SetAccent(Color color)
+        {
+            var brush = new SolidColorBrush(color);
+            FrameBorder.BorderBrush = brush;
+
+            foreach (var handle in Handles)
+                handle.BorderBrush = brush;
+
+            RotateHandle.BorderBrush = brush;
         }
 
         /// <summary>
@@ -84,16 +109,19 @@ namespace tdg_dash_studio.Views.Components
             FrameBorder.Height = height;
 
             double hw = 10, hh = 10;
+            double insetX = Math.Min(_handleInset, width / 3.0);
+            double insetY = Math.Min(_handleInset, height / 3.0);
+
             var positions = new[]
             {
-                new Point(-hw/2, -hh/2),
-                new Point(width/2 - hw/2, -hh/2),
-                new Point(width - hw/2, -hh/2),
-                new Point(width - hw/2, height/2 - hh/2),
-                new Point(width - hw/2, height - hh/2),
-                new Point(width/2 - hw/2, height - hh/2),
-                new Point(-hw/2, height - hh/2),
-                new Point(-hw/2, height/2 - hh/2)
+                new Point(-hw/2 + insetX, -hh/2 + insetY),
+                new Point(width/2 - hw/2, -hh/2 + insetY),
+                new Point(width - hw/2 - insetX, -hh/2 + insetY),
+                new Point(width - hw/2 - insetX, height/2 - hh/2),
+                new Point(width - hw/2 - insetX, height - hh/2 - insetY),
+                new Point(width/2 - hw/2, height - hh/2 - insetY),
+                new Point(-hw/2 + insetX, height - hh/2 - insetY),
+                new Point(-hw/2 + insetX, height/2 - hh/2)
             };
 
             for (int i = 0; i < 8; i++)

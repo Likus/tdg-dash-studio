@@ -575,6 +575,138 @@
                     </StackPanel>
                 </StackPanel>
 
+                <StackPanel Spacing="12" IsVisible="{Binding IsBarLSelected}">
+                    <TextBlock Text="Свойства бара (L)" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
+
+                    <TextBlock Text="Фоновое изображение и заливка поверх него. Размер берётся из изображений."
+                               Foreground="#888888"
+                               FontSize="11"
+                               TextWrapping="Wrap"/>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Изображение 1 (фон)" Foreground="#AAAAAA" FontSize="11"/>
+                        <ComboBox ItemsSource="{Binding Images}"
+                                  SelectedItem="{Binding SelectedBarLImage1, Mode=TwoWay}"
+                                  Background="#1E1E1E"
+                                  Foreground="White"
+                                  BorderBrush="#3F3F46">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:ImageAsset">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Image Source="{Binding PreviewImage}"
+                                               Width="32"
+                                               Height="32"
+                                               Stretch="Uniform"/>
+                                        <TextBlock Text="{Binding FileName}"
+                                                   Foreground="White"
+                                                   VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+
+                    <Button Content="Размер элемента по фону"
+                            Click="OnFitBarLBackgroundClick"
+                            HorizontalAlignment="Stretch"/>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Изображение 2 (заливка)" Foreground="#AAAAAA" FontSize="11"/>
+                        <ComboBox ItemsSource="{Binding Images}"
+                                  SelectedItem="{Binding SelectedBarLImage2, Mode=TwoWay}"
+                                  Background="#1E1E1E"
+                                  Foreground="White"
+                                  BorderBrush="#3F3F46">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:ImageAsset">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Image Source="{Binding PreviewImage}"
+                                               Width="32"
+                                               Height="32"
+                                               Stretch="Uniform"/>
+                                        <TextBlock Text="{Binding FileName}"
+                                                   Foreground="White"
+                                                   VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+
+                    <Button Content="Размер заливки по изображению"
+                            Click="OnFitBarLFillClick"
+                            HorizontalAlignment="Stretch"/>
+
+                    <TextBlock Text="Ширина и высота элемента задают размер фона."
+                               Foreground="#888888"
+                               FontSize="11"
+                               TextWrapping="Wrap"/>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <StackPanel Grid.Column="0" Spacing="4">
+                            <TextBlock Text="Ширина заливки" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBox x:Name="BarLFillWidthBox"
+                                     Background="#1E1E1E"
+                                     Foreground="White"
+                                     BorderBrush="#3F3F46"
+                                     TextAlignment="Right"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="4">
+                            <TextBlock Text="Высота заливки" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBox x:Name="BarLFillHeightBox"
+                                     Background="#1E1E1E"
+                                     Foreground="White"
+                                     BorderBrush="#3F3F46"
+                                     TextAlignment="Right"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Тип" Foreground="#AAAAAA" FontSize="11"/>
+                        <ComboBox ItemsSource="{Binding BarLOrientationOptions}"
+                                  SelectedIndex="{Binding SelectedBarLOrientationIndex, Mode=TwoWay}"
+                                  Background="#1E1E1E"
+                                  Foreground="White"
+                                  BorderBrush="#3F3F46"/>
+                    </StackPanel>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <StackPanel Grid.Column="0" Spacing="4">
+                            <TextBlock Text="Первый вход" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBox x:Name="BarLFirstInputBox"
+                                     Background="#1E1E1E"
+                                     Foreground="White"
+                                     BorderBrush="#3F3F46"
+                                     TextAlignment="Right"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="4">
+                            <TextBlock Text="Последний вход" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBox x:Name="BarLLastInputBox"
+                                     Background="#1E1E1E"
+                                     Foreground="White"
+                                     BorderBrush="#3F3F46"
+                                     TextAlignment="Right"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="INPUT" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBox x:Name="BarLInputBox"
+                                 Background="#1E1E1E"
+                                 Foreground="White"
+                                 BorderBrush="#3F3F46"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Тестовый вход" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBox x:Name="BarLPreviewInputBox"
+                                 Background="#1E1E1E"
+                                 Foreground="White"
+                                 BorderBrush="#3F3F46"
+                                 TextAlignment="Right"/>
+                    </StackPanel>
+                </StackPanel>
+
                 <StackPanel Spacing="12" IsVisible="{Binding IsImageSelected}">
                     <TextBlock Text="Свойства изображения" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
 

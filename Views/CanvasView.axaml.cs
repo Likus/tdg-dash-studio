@@ -80,9 +80,17 @@ namespace tdg_dash_studio.Views
         private double _barTImageRotateStartPointerAngle;
         private Point _barTImageRotateCenter;
 
+        private int _barLFillResizeHandleIndex = -1;
+        private Point _barLFillResizeStartMouse;
+        private double _barLFillStartWidth;
+        private double _barLFillStartHeight;
+
         public CanvasView()
         {
             InitializeComponent();
+
+            BarLFillFrameControl.SetAccent(Color.Parse("#FF9F43"));
+            BarLFillFrameControl.SetHandleInset(-8);
 
             CreateArrowGuide();
 
@@ -92,6 +100,7 @@ namespace tdg_dash_studio.Views
             SubscribeToResizeHandles();
             SubscribeToRotateHandle();
             SubscribeToBarTImageFrame();
+            SubscribeToBarLFillFrame();
 
             if (_viewModel != null)
             {
@@ -313,6 +322,9 @@ namespace tdg_dash_studio.Views
             BarTImageFrameControl.IsVisible = false;
             ElementsCanvas.Children.Remove(BarTImageFrameControl);
             ElementsCanvas.Children.Add(BarTImageFrameControl);
+            BarLFillFrameControl.IsVisible = false;
+            ElementsCanvas.Children.Remove(BarLFillFrameControl);
+            ElementsCanvas.Children.Add(BarLFillFrameControl);
             AddArrowGuideToCanvas();
 
             UpdateSelectionFrame();
@@ -374,6 +386,21 @@ namespace tdg_dash_studio.Views
                  e.PropertyName == nameof(Element.Height)))
             {
                 visual.Child = CreateBarTVisual(barTElement);
+            }
+
+            if (element is BarLElement barLElement &&
+                (e.PropertyName == nameof(BarLElement.Image1AssetId) ||
+                 e.PropertyName == nameof(BarLElement.Image2AssetId) ||
+                 e.PropertyName == nameof(BarLElement.Orientation) ||
+                 e.PropertyName == nameof(BarLElement.PreviewInput) ||
+                 e.PropertyName == nameof(BarLElement.FirstInput) ||
+                 e.PropertyName == nameof(BarLElement.LastInput) ||
+                 e.PropertyName == nameof(BarLElement.FillWidth) ||
+                 e.PropertyName == nameof(BarLElement.FillHeight) ||
+                 e.PropertyName == nameof(Element.Width) ||
+                 e.PropertyName == nameof(Element.Height)))
+            {
+                visual.Child = CreateBarLVisual(barLElement);
             }
 
             if (element is PictogramElement pictogram &&
@@ -470,6 +497,11 @@ namespace tdg_dash_studio.Views
                 border.Background = Brushes.Transparent;
                 border.Child = CreateBarTVisual(barTElement);
             }
+            else if (element is BarLElement barLElement)
+            {
+                border.Background = Brushes.Transparent;
+                border.Child = CreateBarLVisual(barLElement);
+            }
             else
             {
                 border.Background = new SolidColorBrush(Color.Parse("#4A90E2"));
@@ -533,6 +565,7 @@ namespace tdg_dash_studio.Views
             {
                 SelectionFrameControl.IsVisible = false;
                 BarTImageFrameControl.IsVisible = false;
+                BarLFillFrameControl.IsVisible = false;
                 UpdateArrowGuide();
                 return;
             }
@@ -543,6 +576,7 @@ namespace tdg_dash_studio.Views
             {
                 SelectionFrameControl.IsVisible = false;
                 BarTImageFrameControl.IsVisible = false;
+                BarLFillFrameControl.IsVisible = false;
                 UpdateArrowGuide();
                 return;
             }
@@ -555,7 +589,8 @@ namespace tdg_dash_studio.Views
             var canResize = selected is ArrowElement ||
                             selected is RectangleElement ||
                             selected is ImageElement ||
-                            selected is PictogramElement;
+                            selected is PictogramElement ||
+                            selected is BarLElement;
             var canRotate = selected is IRotatable;
             SelectionFrameControl.UpdateCapabilities(canResize, canRotate);
 
@@ -570,7 +605,66 @@ namespace tdg_dash_studio.Views
                 pivotLocal);
 
             UpdateBarTImageFrame();
+            UpdateBarLFillFrame();
             UpdateArrowGuide();
+        }
+
+        /// <summary>
+        /// Показывает рамку изменения размера заливки BAR_L.
+        /// </summary>
+        private void UpdateBarLFillFrame()
+        {
+            if (_viewModel?.SelectedElement is not BarLElement barL ||
+                barL.Page != _viewModel.Editor.CurrentPage)
+            {
+                BarLFillFrameControl.IsVisible = false;
+                return;
+            }
+
+            double fillWidth = GetBarLFillWidth(barL);
+            double fillHeight = GetBarLFillHeight(barL);
+
+            if (fillWidth <= 0 || fillHeight <= 0)
+            {
+                BarLFillFrameControl.IsVisible = false;
+                return;
+            }
+
+            BarLFillFrameControl.IsVisible = true;
+            Canvas.SetLeft(BarLFillFrameControl, barL.X);
+            Canvas.SetTop(BarLFillFrameControl, barL.Y);
+            BarLFillFrameControl.UpdateCapabilities(true, false);
+            BarLFillFrameControl.UpdatePosition(fillWidth, fillHeight, 0);
+        }
+
+        /// <summary>
+        /// Ширина заливки BAR_L. Для старых проектов без FillWidth
+        /// берётся натуральный размер изображения.
+        /// </summary>
+        private double GetBarLFillWidth(BarLElement barL)
+        {
+            if (barL.FillWidth > 0)
+                return barL.FillWidth;
+
+            return _viewModel?.Assets
+                .FindImageById(barL.Image2AssetId)?
+                .PreviewImage?
+                .Size.Width ?? 0;
+        }
+
+        /// <summary>
+        /// Высота заливки BAR_L. Для старых проектов без FillHeight
+        /// берётся натуральный размер изображения.
+        /// </summary>
+        private double GetBarLFillHeight(BarLElement barL)
+        {
+            if (barL.FillHeight > 0)
+                return barL.FillHeight;
+
+            return _viewModel?.Assets
+                .FindImageById(barL.Image2AssetId)?
+                .PreviewImage?
+                .Size.Height ?? 0;
         }
 
         /// <summary>
@@ -604,7 +698,7 @@ namespace tdg_dash_studio.Views
         /// </summary>
         private static (double Left, double Top) GetBarTImageTopLeft(BarTElement barT)
         {
-            double progress = BarTPreviewService.GetProgress(barT);
+            double progress = RangePreviewService.GetProgress(barT);
             double range = Math.Max(0, barT.Range);
             double travel = progress * range;
 
@@ -1197,6 +1291,82 @@ namespace tdg_dash_studio.Views
             }
         }
 
+        /// <summary>
+        /// Подписывается на маркеры рамки заливки BAR_L.
+        /// </summary>
+        private void SubscribeToBarLFillFrame()
+        {
+            foreach (var handle in BarLFillFrameControl.Handles)
+            {
+                handle.PointerPressed += OnBarLFillResizeHandlePressed;
+                handle.PointerMoved += OnBarLFillResizeHandleMoved;
+                handle.PointerReleased += OnBarLFillResizeHandleReleased;
+            }
+        }
+
+        private void OnBarLFillResizeHandlePressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (sender is not Border handle) return;
+            if (_viewModel?.SelectedElement is not BarLElement barL) return;
+            if (!e.GetCurrentPoint(ElementsCanvas).Properties.IsLeftButtonPressed) return;
+            if (handle.Tag is not int handleIndex) return;
+
+            _barLFillResizeHandleIndex = handleIndex;
+            _barLFillResizeStartMouse = e.GetPosition(ElementsCanvas);
+            _barLFillStartWidth = GetBarLFillWidth(barL);
+            _barLFillStartHeight = GetBarLFillHeight(barL);
+
+            e.Pointer.Capture(handle);
+            e.Handled = true;
+        }
+
+        private void OnBarLFillResizeHandleMoved(object? sender, PointerEventArgs e)
+        {
+            if (_barLFillResizeHandleIndex < 0) return;
+            if (_viewModel?.SelectedElement is not BarLElement barL) return;
+            if (!e.GetCurrentPoint(ElementsCanvas).Properties.IsLeftButtonPressed) return;
+
+            var currentMouse = e.GetPosition(ElementsCanvas);
+            double deltaX = currentMouse.X - _barLFillResizeStartMouse.X;
+            double deltaY = currentMouse.Y - _barLFillResizeStartMouse.Y;
+
+            var (sx, sy) = GetResizeDirection(_barLFillResizeHandleIndex);
+
+            const double minSize = 4.0;
+            barL.FillWidth = Math.Max(minSize, _barLFillStartWidth + sx * deltaX);
+            barL.FillHeight = Math.Max(minSize, _barLFillStartHeight + sy * deltaY);
+
+            e.Handled = true;
+        }
+
+        private void OnBarLFillResizeHandleReleased(object? sender, PointerReleasedEventArgs e)
+        {
+            if (_barLFillResizeHandleIndex < 0 ||
+                _viewModel?.SelectedElement is not BarLElement barL)
+            {
+                return;
+            }
+
+            double widthDelta = Math.Abs(barL.FillWidth - _barLFillStartWidth);
+            double heightDelta = Math.Abs(barL.FillHeight - _barLFillStartHeight);
+
+            if (widthDelta > 0.5 || heightDelta > 0.5)
+            {
+                var command = new Services.Commands.ResizeBarLFill(
+                    barL,
+                    _barLFillStartWidth,
+                    _barLFillStartHeight,
+                    barL.FillWidth,
+                    barL.FillHeight);
+
+                _viewModel.Project.History.Execute(command);
+            }
+
+            _barLFillResizeHandleIndex = -1;
+            e.Pointer.Capture(null);
+            e.Handled = true;
+        }
+
         private void OnBarTImageResizeHandlePressed(object? sender, PointerPressedEventArgs e)
         {
             if (sender is not Border handle) return;
@@ -1538,7 +1708,7 @@ namespace tdg_dash_studio.Views
             imageVisual.RenderTransform = new RotateTransform(element.ImageRotation);
             imageVisual.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
 
-            double progress = BarTPreviewService.GetProgress(element);
+            double progress = RangePreviewService.GetProgress(element);
             double range = Math.Max(0, element.Range);
 
             var (boundsWidth, boundsHeight) = element.GetImageBounds();
@@ -1568,6 +1738,81 @@ namespace tdg_dash_studio.Views
                 (element.Orientation == BarOrientation.Vertical ? travel : 0) + offsetY);
 
             canvas.Children.Add(imageVisual);
+            return canvas;
+        }
+
+        /// <summary>
+        /// Создаёт визуальное представление BAR_L: фон и заливка,
+        /// обрезанная по прогрессу тестового входа.
+        /// </summary>
+        private Control CreateBarLVisual(BarLElement element)
+        {
+            var image1 = _viewModel?.Assets.FindImageById(element.Image1AssetId)?.PreviewImage;
+            var image2 = _viewModel?.Assets.FindImageById(element.Image2AssetId)?.PreviewImage;
+
+            if (image1 is null && image2 is null)
+            {
+                return new TextBlock
+                {
+                    Text = "Нет изображения",
+                    Foreground = Brushes.Gray,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+            }
+
+            var canvas = new Canvas
+            {
+                Width = element.Width,
+                Height = element.Height,
+                IsHitTestVisible = false
+            };
+
+            if (image1 is not null)
+            {
+                var background = new Image
+                {
+                    Source = image1,
+                    Width = element.Width,
+                    Height = element.Height,
+                    Stretch = Stretch.Fill,
+                    IsHitTestVisible = false
+                };
+
+                Canvas.SetLeft(background, 0);
+                Canvas.SetTop(background, 0);
+                canvas.Children.Add(background);
+            }
+
+            if (image2 is not null)
+            {
+                double progress = RangePreviewService.GetProgress(element);
+                double fillWidth = element.FillWidth > 0
+                    ? element.FillWidth
+                    : image2.Size.Width;
+                double fillHeight = element.FillHeight > 0
+                    ? element.FillHeight
+                    : image2.Size.Height;
+
+                var fill = new Image
+                {
+                    Source = image2,
+                    Width = fillWidth,
+                    Height = fillHeight,
+                    Stretch = Stretch.Fill,
+                    IsHitTestVisible = false
+                };
+
+                fill.Clip = element.Orientation == BarOrientation.Horizontal
+                    ? new RectangleGeometry(new Rect(0, 0, fillWidth * progress, fillHeight))
+                    : new RectangleGeometry(
+                        new Rect(0, fillHeight * (1 - progress), fillWidth, fillHeight * progress));
+
+                Canvas.SetLeft(fill, 0);
+                Canvas.SetTop(fill, 0);
+                canvas.Children.Add(fill);
+            }
+
             return canvas;
         }
 
