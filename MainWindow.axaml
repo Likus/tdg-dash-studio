@@ -21,7 +21,7 @@
             <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="8">
                 <Button Content="Создать" Width="80" Click="OnCreateProjectClick"/>
                 <Button Content="Открыть" Width="80" Click="OnOpenProjectClick"/>
-                <Button Content="Сохранить" Width="80" Click="OnSaveProjectClick"/>
+                <Button Content="Сохранить" Width="80" Click="OnSaveProjectClick" ToolTip.Tip="Сохранить (Ctrl+S)"/>
                 <Button Content="Сохранить как..." Width="100" Click="OnSaveProjectAsClick"/>
                 <Button Content="Экспорт..." Width="100" Click="OnExportClick"/>
             </StackPanel>

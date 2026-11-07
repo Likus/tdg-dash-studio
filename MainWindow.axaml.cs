@@ -43,6 +43,13 @@ namespace tdg_dash_studio
             var vm = DataContext as ViewModels.MainViewModel;
             if (vm == null) return;
 
+            if (e.Key == Key.S && e.KeyModifiers == KeyModifiers.Control)
+            {
+                _ = vm.Project.SaveProjectAsync();
+                e.Handled = true;
+                return;
+            }
+
             if (e.Key == Key.Escape && vm.SelectedElement != null)
             {
                 vm.SelectedElement = null;

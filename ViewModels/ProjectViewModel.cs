@@ -5,7 +5,7 @@
 // отслеживание изменений и загрузка последнего сеанса.
 // 
 // Автор: Likus
-// 04.11.2026
+// 07.11.2026
 // ============================================================================
 
 using System;
@@ -30,6 +30,7 @@ namespace tdg_dash_studio.ViewModels
         private readonly DialogService _dialogService;
         private readonly NotificationService _notificationService;
         private readonly AutosaveService _autosave;
+        private readonly SessionStateService _sessionState;
         private readonly Func<ProjectDocument> _getSnapshot;
 
         private string? _currentProjectPath;
@@ -67,6 +68,7 @@ namespace tdg_dash_studio.ViewModels
             var storage = new ProjectStorage();
             storage.InitializeWorkDirectory();
             _autosave  = new AutosaveService(storage, getSnapshot, TimeSpan.FromSeconds(0.6));
+            _sessionState = new SessionStateService();
 
             _editor.PropertyChanged += (_, e) =>
             {
@@ -93,9 +95,25 @@ namespace tdg_dash_studio.ViewModels
         }
 
         /// <summary>
-        /// Заголовок главного окна с индикатором несохранённых изменений.
+        /// Имя файла открытого проекта или «Без имени» для нового проекта.
         /// </summary>
-        public string WindowTitle => IsDirty ? $"{AppInfo.Name} *" : AppInfo.Name;
+        public string ProjectFileName =>
+            string.IsNullOrEmpty(_currentProjectPath)
+                ? "Без имени"
+                : Path.GetFileName(_currentProjectPath);
+
+        /// <summary>
+        /// Заголовок главного окна: имя файла проекта и индикатор
+        /// несохранённых изменений.
+        /// </summary>
+        public string WindowTitle
+        {
+            get
+            {
+                string dirtyMark = IsDirty ? " *" : "";
+                return $"{AppInfo.Name} — {ProjectFileName}{dirtyMark}";
+            }
+        }
 
         /// <summary>
         /// Помечает проект как изменённый и запускает таймер автосейва.
@@ -129,7 +147,7 @@ namespace tdg_dash_studio.ViewModels
             _editor.Clear();
             _assets.Clear();
             
-            _currentProjectPath = null;
+            RememberProjectPath(null);
             _createdAt = DateTimeOffset.UtcNow;
             MarkAsClean();
             History.Clear();
@@ -158,6 +176,7 @@ namespace tdg_dash_studio.ViewModels
                 if (document != null)
                 {
                     LoadFromDocument(document, filePath);
+                    RememberProjectPath(filePath);
 
                     if (isChecksumValid)
                     {
@@ -205,8 +224,8 @@ namespace tdg_dash_studio.ViewModels
             var filePath = await _dialogService.ShowSaveFileDialogAsync("Сохранить проект как", AppInfo.ProjectFileExtension, filters);
             if (string.IsNullOrEmpty(filePath)) return;
 
-            _currentProjectPath = filePath;
-            await ExecuteSaveAsync(_currentProjectPath);
+            SetCurrentProjectPath(filePath);
+            await ExecuteSaveAsync(filePath);
         }
 
         /// <summary>
@@ -247,6 +266,13 @@ namespace tdg_dash_studio.ViewModels
                     if (hasElements || hasAssets)
                     {
                         LoadFromDocument(document, null);
+
+                        // Восстанавливаем путь к файлу, чтобы «Сохранить»
+                        // перезаписывал открытый ранее проект без диалога.
+                        string? lastPath = _sessionState.LoadLastProjectPath();
+                        if (!string.IsNullOrEmpty(lastPath) && File.Exists(lastPath))
+                            SetCurrentProjectPath(lastPath);
+
                         _notificationService.ShowInfo("Загружен последний сеанс работы");
 
                         foreach (var warning in storage.LoadWarnings)
@@ -268,7 +294,7 @@ namespace tdg_dash_studio.ViewModels
 
             _editor.Clear();
             _assets.Clear();
-            _currentProjectPath = null;
+            RememberProjectPath(null);
             _createdAt = DateTimeOffset.UtcNow;
             MarkAsClean();
             _notificationService.ShowInfo("Создан новый пустой проект");
@@ -291,7 +317,7 @@ namespace tdg_dash_studio.ViewModels
                 foreach (var element in document.Elements) _editor.AddElement(element);
             }
 
-            _currentProjectPath = filePath;
+            SetCurrentProjectPath(filePath);
 
             if (DateTimeOffset.TryParse(document.Metadata?.CreatedAt, out var createdAt))
                 _createdAt = createdAt;
@@ -299,6 +325,28 @@ namespace tdg_dash_studio.ViewModels
                 _createdAt = DateTimeOffset.UtcNow;
 
             MarkAsClean();
+        }
+
+        /// <summary>
+        /// Обновляет путь к файлу проекта и заголовок окна.
+        /// </summary>
+        private void SetCurrentProjectPath(string? filePath)
+        {
+            if (string.Equals(_currentProjectPath, filePath, StringComparison.Ordinal))
+                return;
+
+            _currentProjectPath = filePath;
+            OnPropertyChanged(nameof(ProjectFileName));
+            OnPropertyChanged(nameof(WindowTitle));
+        }
+
+        /// <summary>
+        /// Обновляет путь к проекту и запоминает его между запусками.
+        /// </summary>
+        private void RememberProjectPath(string? filePath)
+        {
+            SetCurrentProjectPath(filePath);
+            _sessionState.SaveLastProjectPath(filePath);
         }
 
         private async Task ExecuteSaveAsync(string filePath)
@@ -313,6 +361,7 @@ namespace tdg_dash_studio.ViewModels
                 await Task.Run(() => storage.SaveToFile(filePath));
                 
                 MarkAsClean();
+                _sessionState.SaveLastProjectPath(filePath);
                 _notificationService.ShowSuccess($"Проект сохранён: {Path.GetFileName(filePath)}");
             }
             catch (Exception ex)
