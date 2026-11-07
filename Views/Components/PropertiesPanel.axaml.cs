@@ -35,7 +35,7 @@ namespace tdg_dash_studio.Views.Components
         {
             InitializeComponent();
 
-            foreach (var textBox in new[] { NameBox, XBox, YBox, WidthBox, HeightBox, RotationBox, TextContentBox, FontSizeBox, DigitFontSizeBox, DigitDpsBox, DigitInputBox, DigitPreviewBox, ArrowXcBox, ArrowYcBox, ArrowFirstAngleBox, ArrowLastAngleBox, ArrowFirstInputBox, ArrowLastInputBox, ArrowInputBox, BarTRangeBox, BarTImageWidthBox, BarTImageHeightBox, BarTImageRotationBox, BarTFirstInputBox, BarTLastInputBox, BarTInputBox, BarLFirstInputBox, BarLLastInputBox, BarLInputBox, BarLFillWidthBox, BarLFillHeightBox, BarSFirstAngleBox, BarSLastAngleBox, BarSFirstInputBox, BarSLastInputBox, BarSInputBox, TicksYcBox, TicksFirstValueBox, TicksLastValueBox, TicksDividerBox })
+            foreach (var textBox in new[] { NameBox, XBox, YBox, WidthBox, HeightBox, RotationBox, TextContentBox, FontSizeBox, DigitFontSizeBox, DigitDpsBox, DigitPreviewBox, ArrowXcBox, ArrowYcBox, ArrowFirstAngleBox, ArrowLastAngleBox, ArrowFirstInputBox, ArrowLastInputBox, BarTRangeBox, BarTImageWidthBox, BarTImageHeightBox, BarTImageRotationBox, BarTFirstInputBox, BarTLastInputBox, BarLFirstInputBox, BarLLastInputBox, BarLFillWidthBox, BarLFillHeightBox, BarSFirstAngleBox, BarSLastAngleBox, BarSFirstInputBox, BarSLastInputBox, TicksYcBox, TicksFirstValueBox, TicksLastValueBox, TicksDividerBox })
             {
                 if (textBox != null)
                 {
@@ -265,7 +265,6 @@ namespace tdg_dash_studio.Views.Components
             {
                 DigitFontSizeBox.Text = "";
                 DigitDpsBox.Text = "";
-                DigitInputBox.Text = "";
                 DigitPreviewBox.Text = "";
                 return;
             }
@@ -284,7 +283,6 @@ namespace tdg_dash_studio.Views.Components
             }
 
             DigitDpsBox.Text = digit.Dps.ToString(CultureInfo.InvariantCulture);
-            DigitInputBox.Text = digit.Input;
             DigitPreviewBox.Text = digit.PreviewValue.ToString("0.####", CultureInfo.InvariantCulture);
         }
 
@@ -301,7 +299,6 @@ namespace tdg_dash_studio.Views.Components
                 ArrowLastAngleBox.Text = "";
                 ArrowFirstInputBox.Text = "";
                 ArrowLastInputBox.Text = "";
-                ArrowInputBox.Text = "";
                 return;
             }
 
@@ -311,7 +308,6 @@ namespace tdg_dash_studio.Views.Components
             ArrowLastAngleBox.Text = arrow.LastAngle.ToString("0.###", CultureInfo.InvariantCulture);
             ArrowFirstInputBox.Text = arrow.FirstInput.ToString("0.###", CultureInfo.InvariantCulture);
             ArrowLastInputBox.Text = arrow.LastInput.ToString("0.###", CultureInfo.InvariantCulture);
-            ArrowInputBox.Text = arrow.Input;
         }
 
         /// <summary>
@@ -327,7 +323,6 @@ namespace tdg_dash_studio.Views.Components
                 BarTImageRotationBox.Text = "";
                 BarTFirstInputBox.Text = "";
                 BarTLastInputBox.Text = "";
-                BarTInputBox.Text = "";
                 return;
             }
 
@@ -341,7 +336,6 @@ namespace tdg_dash_studio.Views.Components
             BarTImageRotationBox.Text = barT.ImageRotation.ToString("0.###", CultureInfo.InvariantCulture);
             BarTFirstInputBox.Text = barT.FirstInput.ToString("0.###", CultureInfo.InvariantCulture);
             BarTLastInputBox.Text = barT.LastInput.ToString("0.###", CultureInfo.InvariantCulture);
-            BarTInputBox.Text = barT.Input;
         }
 
         /// <summary>
@@ -353,7 +347,6 @@ namespace tdg_dash_studio.Views.Components
             {
                 BarLFirstInputBox.Text = "";
                 BarLLastInputBox.Text = "";
-                BarLInputBox.Text = "";
                 BarLFillWidthBox.Text = "";
                 BarLFillHeightBox.Text = "";
                 return;
@@ -361,7 +354,6 @@ namespace tdg_dash_studio.Views.Components
 
             BarLFirstInputBox.Text = barL.FirstInput.ToString("0.###", CultureInfo.InvariantCulture);
             BarLLastInputBox.Text = barL.LastInput.ToString("0.###", CultureInfo.InvariantCulture);
-            BarLInputBox.Text = barL.Input;
             var fillSize = _vm?.Assets
                 .FindImageById(barL.Image2AssetId)?
                 .PreviewImage?
@@ -393,7 +385,6 @@ namespace tdg_dash_studio.Views.Components
                 BarSLastAngleBox.Text = "";
                 BarSFirstInputBox.Text = "";
                 BarSLastInputBox.Text = "";
-                BarSInputBox.Text = "";
                 return;
             }
 
@@ -401,7 +392,6 @@ namespace tdg_dash_studio.Views.Components
             BarSLastAngleBox.Text = barS.LastAngle.ToString("0.###", CultureInfo.InvariantCulture);
             BarSFirstInputBox.Text = barS.FirstInput.ToString("0.###", CultureInfo.InvariantCulture);
             BarSLastInputBox.Text = barS.LastInput.ToString("0.###", CultureInfo.InvariantCulture);
-            BarSInputBox.Text = barS.Input;
         }
 
         /// <summary>
@@ -648,7 +638,6 @@ namespace tdg_dash_studio.Views.Components
                 "FontSizeBox" => "FontSize",
                 "DigitFontSizeBox" => "FontSize",
                 "DigitDpsBox" => "Dps",
-                "DigitInputBox" or "ArrowInputBox" or "BarTInputBox" or "BarLInputBox" or "BarSInputBox" => "Input",
                 "DigitPreviewBox" => "PreviewValue",
                 "ArrowXcBox" => "Xc",
                 "ArrowYcBox" => "Yc",

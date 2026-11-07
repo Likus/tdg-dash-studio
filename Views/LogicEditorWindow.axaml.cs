@@ -1,0 +1,1183 @@
+// ============================================================================
+// LogicEditorWindow.axaml.cs
+// ============================================================================
+// Окно графического редактора логики.
+// Слева — палитра входных нод, справа — фиксированные выходные ноды
+// элементов. Ноды цепляются друг к другу как пазлы, без линий связи.
+// 
+// Автор: Likus
+// 07.11.2026
+// ============================================================================
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+using tdg_dash_studio.Models;
+using tdg_dash_studio.Models.Logic;
+using tdg_dash_studio.ViewModels;
+
+namespace tdg_dash_studio.Views
+{
+    /// <summary>
+    /// Окно редактора логики на нодах.
+    /// </summary>
+    public partial class LogicEditorWindow : Window
+    {
+        private const double NodeWidth = 200;
+        private const double InputNodeWidth = 140;
+        private const double InputNodeHeight = 20;
+        private const double HeaderHeight = 34;
+        private const double PortSpacing = 24;
+        private const double NodePadding = 10;
+        private const double SnapDistance = 40;
+        private const double SinkSpacing = 110;
+
+        private static readonly IBrush NodeBackground = new SolidColorBrush(Color.Parse("#252B33"));
+        private static readonly IBrush SinkBackground = new SolidColorBrush(Color.Parse("#1E2A3A"));
+        private static readonly IBrush TrueBackground = new SolidColorBrush(Color.Parse("#1E3A2A"));
+        private static readonly IBrush FalseBackground = new SolidColorBrush(Color.Parse("#2A2A2A"));
+        private static readonly IBrush NodeBorder = new SolidColorBrush(Color.Parse("#3F3F46"));
+        private static readonly IBrush SinkBorder = new SolidColorBrush(Color.Parse("#4A90E2"));
+        private static readonly IBrush TrueBorder = new SolidColorBrush(Color.Parse("#3CCB7F"));
+        private static readonly IBrush FalseBorder = new SolidColorBrush(Color.Parse("#888888"));
+        private static readonly IBrush SelectedBorder = new SolidColorBrush(Color.Parse("#FFD166"));
+        private static readonly IBrush PortNormal = new SolidColorBrush(Color.Parse("#4A90E2"));
+        private static readonly IBrush PortTrue = new SolidColorBrush(Color.Parse("#3CCB7F"));
+        private static readonly IBrush PortFalse = new SolidColorBrush(Color.Parse("#888888"));
+        private static readonly IBrush MutedText = new SolidColorBrush(Color.Parse("#AAAAAA"));
+
+        private readonly MainViewModel _vm;
+        private readonly Dictionary<string, Canvas> _nodeGroups = new();
+        private readonly List<(LogicNode Node, LogicPort Port, Point Center)> _inputPorts = new();
+
+        private LogicNode? _selectedNode;
+        private LogicNode? _draggedNode;
+        private Canvas? _draggedGroup;
+        private Point _dragStartPointer;
+        private double _dragStartX;
+        private double _dragStartY;
+
+        private bool _isPaletteDragging;
+        private LogicNodeKind _paletteKind;
+        private Border? _palettePreview;
+        private double _palettePreviewX;
+        private double _palettePreviewY;
+
+        /// <summary>
+        /// Создаёт окно без ViewModel. Нужен только XAML-загрузчику.
+        /// </summary>
+        public LogicEditorWindow()
+        {
+            InitializeComponent();
+            _vm = null!;
+        }
+
+        /// <summary>
+        /// Создаёт окно логики.
+        /// </summary>
+        public LogicEditorWindow(MainViewModel viewModel)
+        {
+            _vm = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+
+            InitializeComponent();
+
+            Opened += (_, _) =>
+            {
+                BuildInputPalette();
+                _vm.Logic.Refreshed += OnLogicRefreshed;
+                Rebuild();
+            };
+
+            Closed += (_, _) =>
+            {
+                _vm.Logic.Refreshed -= OnLogicRefreshed;
+            };
+        }
+
+        private void OnLogicRefreshed(object? sender, EventArgs e) => Rebuild();
+
+        /// <summary>
+        /// Строит палитру доступных входных нод.
+        /// </summary>
+        private void BuildInputPalette()
+        {
+            InputPalettePanel.Children.Clear();
+
+            foreach (var kind in new[]
+                     {
+                         LogicNodeKind.ConstantTrue,
+                         LogicNodeKind.ConstantFalse,
+                         LogicNodeKind.Adc
+                     })
+            {
+                InputPalettePanel.Children.Add(CreatePaletteItem(kind));
+            }
+        }
+
+        private Border CreatePaletteItem(LogicNodeKind kind)
+        {
+            var (title, subtitle) = kind switch
+            {
+                LogicNodeKind.ConstantTrue => ("HI", "true"),
+                LogicNodeKind.ConstantFalse => ("LO", "false"),
+                _ => ("ADC", "канал 1…8")
+            };
+
+            var content = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+                RowDefinitions = new RowDefinitions("Auto,Auto")
+            };
+
+            var titleText = new TextBlock
+            {
+                Text = title,
+                Foreground = Brushes.White,
+                FontWeight = FontWeight.SemiBold,
+                FontSize = 13
+            };
+            Grid.SetColumn(titleText, 0);
+            Grid.SetRow(titleText, 0);
+            content.Children.Add(titleText);
+
+            var subtitleText = new TextBlock
+            {
+                Text = subtitle,
+                Foreground = MutedText,
+                FontSize = 10
+            };
+            Grid.SetColumn(subtitleText, 0);
+            Grid.SetRow(subtitleText, 1);
+            content.Children.Add(subtitleText);
+
+            var plug = new Border
+            {
+                Width = 12,
+                Height = 12,
+                CornerRadius = new CornerRadius(6),
+                Background = GetPortBrush(kind),
+                BorderBrush = Brushes.White,
+                BorderThickness = new Thickness(1),
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+            };
+            Grid.SetColumn(plug, 1);
+            Grid.SetRowSpan(plug, 2);
+            content.Children.Add(plug);
+
+            var item = new Border
+            {
+                Width = 190,
+                Padding = new Thickness(8),
+                CornerRadius = new CornerRadius(6),
+                Background = GetBackground(kind),
+                BorderBrush = GetBorder(kind),
+                BorderThickness = new Thickness(1),
+                Cursor = new Cursor(StandardCursorType.Hand),
+                Child = content
+            };
+
+            ToolTip.SetTip(item, "Перетащите на холст");
+            item.PointerPressed += (_, e) => BeginPaletteDrag(kind, e);
+            return item;
+        }
+
+        /// <summary>
+        /// Перестраивает холст из текущего графа.
+        /// </summary>
+        private void Rebuild()
+        {
+            GraphCanvas.Children.Clear();
+            _nodeGroups.Clear();
+            _inputPorts.Clear();
+            _palettePreview = null;
+
+            if (_selectedNode is not null &&
+                !_vm.Logic.Nodes.Contains(_selectedNode))
+            {
+                _selectedNode = null;
+            }
+
+            var sinks = _vm.Logic.Nodes
+                .Where(node => node.Kind == LogicNodeKind.ElementSink)
+                .OrderBy(node => ElementOf(node)?.Page ?? int.MaxValue)
+                .ThenBy(node => node.Title, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            double canvasWidth = 1160;
+            double canvasHeight = Math.Max(700, 160 + sinks.Count * SinkSpacing);
+
+            GraphCanvas.Width = canvasWidth;
+            GraphCanvas.Height = canvasHeight;
+
+            for (int i = 0; i < sinks.Count; i++)
+            {
+                sinks[i].X = canvasWidth - NodeWidth - 40;
+                sinks[i].Y = 80 + i * SinkSpacing;
+            }
+
+            LayoutAttachedSources(sinks);
+
+            int autoIndex = 0;
+            foreach (var node in _vm.Logic.Nodes.Where(node => !node.IsFixed && !IsAttached(node)))
+            {
+                if (Math.Abs(node.X) < 0.01 && Math.Abs(node.Y) < 0.01)
+                {
+                    node.X = 300 + (autoIndex % 3) * 170;
+                    node.Y = 100 + (autoIndex / 3) * 50;
+                }
+
+                autoIndex++;
+            }
+
+            CollectInputPorts();
+
+            foreach (var node in _vm.Logic.Nodes)
+                CreateNodeVisual(node);
+
+            UpdateInspector();
+        }
+
+        private void LayoutAttachedSources(IReadOnlyList<LogicNode> sinks)
+        {
+            foreach (var sink in sinks)
+            {
+                foreach (var connection in _vm.Logic.Connections
+                             .Where(item => item.TargetNodeId == sink.Id))
+                {
+                    var source = _vm.Logic.FindNode(connection.SourceNodeId);
+                    if (source is null)
+                        continue;
+
+                    int index = sink.Inputs.FindIndex(port =>
+                        port.Id == connection.TargetPortId);
+
+                    if (index < 0)
+                        continue;
+
+                    if (IsInputChip(source))
+                    {
+                        source.X = sink.X - InputNodeWidth;
+                        source.Y = GetPortY(sink, index) - InputNodeHeight / 2.0;
+                    }
+                    else
+                    {
+                        source.X = sink.X - NodeWidth;
+                        source.Y = GetPortY(sink, index) -
+                                   (HeaderHeight + PortSpacing / 2.0);
+                    }
+                }
+            }
+        }
+
+        private bool IsAttached(LogicNode node) =>
+            _vm.Logic.Connections.Any(connection =>
+                connection.SourceNodeId == node.Id);
+
+        private static bool IsInputChip(LogicNode node) =>
+            LogicState.IsInputSource(node);
+
+        private void CollectInputPorts()
+        {
+            foreach (var node in _vm.Logic.Nodes)
+            {
+                for (int i = 0; i < node.Inputs.Count; i++)
+                {
+                    var port = node.Inputs[i];
+                    _inputPorts.Add((
+                        node,
+                        port,
+                        new Point(node.X, GetPortY(node, i))));
+                }
+            }
+        }
+
+        private void CreateNodeVisual(LogicNode node)
+        {
+            if (IsInputChip(node))
+            {
+                CreateInputChipVisual(node);
+                return;
+            }
+
+            double height = GetNodeHeight(node);
+            bool isSelected = _selectedNode?.Id == node.Id;
+
+            var group = new Canvas
+            {
+                Width = NodeWidth,
+                Height = height
+            };
+
+            var body = new Canvas
+            {
+                Width = NodeWidth,
+                Height = height,
+                IsHitTestVisible = false
+            };
+
+            var title = new TextBlock
+            {
+                Text = node.Title,
+                Foreground = Brushes.White,
+                FontWeight = FontWeight.SemiBold,
+                FontSize = 12,
+                Width = NodeWidth - 20,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
+            Canvas.SetLeft(title, 10);
+            Canvas.SetTop(title, 7);
+            body.Children.Add(title);
+
+            var subtitle = CreateSubtitle(node);
+            if (subtitle is not null)
+                body.Children.Add(subtitle);
+
+            for (int i = 0; i < node.Inputs.Count; i++)
+            {
+                if (string.IsNullOrWhiteSpace(node.Inputs[i].Name))
+                    continue;
+
+                var label = new TextBlock
+                {
+                    Text = node.Inputs[i].Name,
+                    Foreground = MutedText,
+                    FontSize = 10
+                };
+                Canvas.SetLeft(label, 10);
+                Canvas.SetTop(label, GetPortY(node, i) - node.Y - 8);
+                body.Children.Add(label);
+            }
+
+            for (int i = 0; i < node.Outputs.Count; i++)
+            {
+                if (string.IsNullOrWhiteSpace(node.Outputs[i].Name))
+                    continue;
+
+                var label = new TextBlock
+                {
+                    Text = node.Outputs[i].Name,
+                    Foreground = MutedText,
+                    FontSize = 10,
+                    Width = NodeWidth - 20,
+                    TextAlignment = Avalonia.Media.TextAlignment.Right
+                };
+                Canvas.SetLeft(label, 10);
+                Canvas.SetTop(label, GetPortY(node, i) - node.Y - 8);
+                body.Children.Add(label);
+            }
+
+            var border = new Border
+            {
+                Width = NodeWidth,
+                Height = height,
+                CornerRadius = new CornerRadius(6),
+                Background = GetNodeBackground(node),
+                BorderBrush = isSelected ? SelectedBorder : GetNodeBorder(node),
+                BorderThickness = new Thickness(isSelected ? 2 : 1),
+                Child = body,
+                Cursor = new Cursor(StandardCursorType.Hand)
+            };
+
+            Canvas.SetLeft(border, 0);
+            Canvas.SetTop(border, 0);
+            border.PointerPressed += (_, e) => OnNodePressed(node, e);
+            group.Children.Add(border);
+
+            for (int i = 0; i < node.Inputs.Count; i++)
+            {
+                var port = node.Inputs[i];
+                var marker = CreatePortMarker(GetNodePortBrush(node));
+                Canvas.SetLeft(marker, -6);
+                Canvas.SetTop(marker, GetPortY(node, i) - node.Y - 6);
+                ToolTip.SetTip(marker, port.Name);
+                marker.PointerPressed += (_, e) => SelectNode(node, e);
+                group.Children.Add(marker);
+            }
+
+            for (int i = 0; i < node.Outputs.Count; i++)
+            {
+                var port = node.Outputs[i];
+                var marker = CreatePortMarker(GetNodePortBrush(node));
+                Canvas.SetLeft(marker, NodeWidth - 6);
+                Canvas.SetTop(marker, GetPortY(node, i) - node.Y - 6);
+                ToolTip.SetTip(marker, string.IsNullOrWhiteSpace(port.Name) ? "Выход" : port.Name);
+                marker.PointerPressed += (_, e) => SelectNode(node, e);
+                group.Children.Add(marker);
+            }
+
+            Canvas.SetLeft(group, node.X);
+            Canvas.SetTop(group, node.Y);
+            GraphCanvas.Children.Add(group);
+            _nodeGroups[node.Id] = group;
+        }
+
+        private void CreateInputChipVisual(LogicNode node)
+        {
+            bool isSelected = _selectedNode?.Id == node.Id;
+
+            var group = new Canvas
+            {
+                Width = InputNodeWidth,
+                Height = InputNodeHeight
+            };
+
+            var title = new TextBlock
+            {
+                Text = node.Title,
+                Foreground = Brushes.White,
+                FontWeight = FontWeight.SemiBold,
+                FontSize = 11,
+                Width = InputNodeWidth - 20,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
+            Canvas.SetLeft(title, 8);
+            Canvas.SetTop(title, 3);
+
+            var body = new Canvas
+            {
+                Width = InputNodeWidth,
+                Height = InputNodeHeight,
+                IsHitTestVisible = false
+            };
+            body.Children.Add(title);
+
+            var border = new Border
+            {
+                Width = InputNodeWidth,
+                Height = InputNodeHeight,
+                CornerRadius = new CornerRadius(4),
+                Background = GetNodeBackground(node),
+                BorderBrush = isSelected ? SelectedBorder : GetNodeBorder(node),
+                BorderThickness = new Thickness(isSelected ? 2 : 1),
+                Child = body,
+                Cursor = new Cursor(StandardCursorType.Hand)
+            };
+
+            Canvas.SetLeft(border, 0);
+            Canvas.SetTop(border, 0);
+            border.PointerPressed += (_, e) => OnNodePressed(node, e);
+            group.Children.Add(border);
+
+            var marker = CreatePortMarker(GetNodePortBrush(node));
+            Canvas.SetLeft(marker, InputNodeWidth - 6);
+            Canvas.SetTop(marker, InputNodeHeight / 2.0 - 6);
+            ToolTip.SetTip(marker, "Выход");
+            marker.PointerPressed += (_, e) => OnNodePressed(node, e);
+            group.Children.Add(marker);
+
+            Canvas.SetLeft(group, node.X);
+            Canvas.SetTop(group, node.Y);
+            GraphCanvas.Children.Add(group);
+            _nodeGroups[node.Id] = group;
+        }
+
+        private TextBlock? CreateSubtitle(LogicNode node)
+        {
+            string? text = node.Kind switch
+            {
+                LogicNodeKind.ConstantTrue => "true",
+                LogicNodeKind.ConstantFalse => "false",
+                LogicNodeKind.Adc => GetAdcSubtitle(node),
+                LogicNodeKind.ElementSink => DescribeElement(node),
+                _ => null
+            };
+
+            if (string.IsNullOrWhiteSpace(text))
+                return null;
+
+            var subtitle = new TextBlock
+            {
+                Text = text,
+                Foreground = MutedText,
+                FontSize = 10,
+                Width = NodeWidth - 20,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
+            Canvas.SetLeft(subtitle, 10);
+            Canvas.SetTop(subtitle, 25);
+            return subtitle;
+        }
+
+        private static string GetAdcSubtitle(LogicNode node)
+        {
+            int channel = LogicState.GetAdcChannel(node);
+            return channel == 8
+                ? "Напряжение бортсети"
+                : $"Канал {channel}";
+        }
+
+        private string? DescribeElement(LogicNode node)
+        {
+            var element = ElementOf(node);
+            if (element is null)
+                return null;
+
+            var descriptor = _vm.TypeRegistry.GetDescriptor(element.Type);
+            return $"{descriptor.DisplayName} · стр. {element.Page}";
+        }
+
+        private Element? ElementOf(LogicNode node)
+        {
+            if (node.ElementId is null)
+                return null;
+
+            return _vm.Editor.Elements.FirstOrDefault(element => element.Id == node.ElementId);
+        }
+
+        private static Border CreatePortMarker(IBrush brush) => new()
+        {
+            Width = 12,
+            Height = 12,
+            CornerRadius = new CornerRadius(6),
+            Background = brush,
+            BorderBrush = Brushes.White,
+            BorderThickness = new Thickness(1),
+            Cursor = new Cursor(StandardCursorType.Hand)
+        };
+
+        private void SelectNode(LogicNode node, PointerPressedEventArgs e)
+        {
+            _selectedNode = node;
+            GraphCanvas.Focus();
+            e.Handled = true;
+            Rebuild();
+        }
+
+        private void OnNodePressed(LogicNode node, PointerPressedEventArgs e)
+        {
+            if (!e.GetCurrentPoint(GraphCanvas).Properties.IsLeftButtonPressed)
+                return;
+
+            if (IsDraggable(node))
+            {
+                _selectedNode = node;
+                _draggedNode = node;
+                _draggedGroup = _nodeGroups.TryGetValue(node.Id, out var group) ? group : null;
+                _dragStartPointer = e.GetPosition(GraphCanvas);
+                _dragStartX = node.X;
+                _dragStartY = node.Y;
+
+                GraphCanvas.Focus();
+                UpdateInspector();
+                e.Pointer.Capture(GraphCanvas);
+            }
+            else
+            {
+                _selectedNode = node;
+                GraphCanvas.Focus();
+                Rebuild();
+            }
+
+            e.Handled = true;
+        }
+
+        private bool IsDraggable(LogicNode node) =>
+            !node.IsFixed &&
+            !IsAttached(node);
+
+        private void BeginPaletteDrag(LogicNodeKind kind, PointerPressedEventArgs e)
+        {
+            if (!e.GetCurrentPoint(GraphCanvas).Properties.IsLeftButtonPressed)
+                return;
+
+            _isPaletteDragging = true;
+            _paletteKind = kind;
+            _palettePreview = CreatePalettePreview(kind);
+
+            GraphCanvas.Children.Add(_palettePreview);
+            UpdatePalettePreview(e.GetPosition(GraphCanvas));
+
+            e.Pointer.Capture(GraphCanvas);
+            e.Handled = true;
+        }
+
+        private static Border CreatePalettePreview(LogicNodeKind kind)
+        {
+            string title = kind switch
+            {
+                LogicNodeKind.ConstantTrue => "HI",
+                LogicNodeKind.ConstantFalse => "LO",
+                _ => "ADC"
+            };
+
+            return new Border
+            {
+                Width = InputNodeWidth,
+                Height = InputNodeHeight,
+                CornerRadius = new CornerRadius(4),
+                Background = GetBackground(kind),
+                BorderBrush = SelectedBorder,
+                BorderThickness = new Thickness(2),
+                Opacity = 0.9,
+                IsHitTestVisible = false,
+                Child = new TextBlock
+                {
+                    Text = title,
+                    Foreground = Brushes.White,
+                    FontWeight = FontWeight.SemiBold,
+                    FontSize = 11,
+                    Margin = new Thickness(8, 2, 8, 0)
+                }
+            };
+        }
+
+        private void UpdatePalettePreview(Point pointer)
+        {
+            if (_palettePreview is null)
+                return;
+
+            _palettePreviewX = Math.Max(0, pointer.X - InputNodeWidth / 2.0);
+            _palettePreviewY = Math.Max(0, pointer.Y - InputNodeHeight / 2.0);
+
+            Canvas.SetLeft(_palettePreview, _palettePreviewX);
+            Canvas.SetTop(_palettePreview, _palettePreviewY);
+        }
+
+        private void OnGraphPointerMoved(object? sender, PointerEventArgs e)
+        {
+            if (_draggedNode is not null && _draggedGroup is not null)
+            {
+                var pointer = e.GetPosition(GraphCanvas);
+                _draggedNode.X = Math.Max(0, _dragStartX + pointer.X - _dragStartPointer.X);
+                _draggedNode.Y = Math.Max(0, _dragStartY + pointer.Y - _dragStartPointer.Y);
+
+                Canvas.SetLeft(_draggedGroup, _draggedNode.X);
+                Canvas.SetTop(_draggedGroup, _draggedNode.Y);
+                return;
+            }
+
+            if (_isPaletteDragging)
+                UpdatePalettePreview(e.GetPosition(GraphCanvas));
+        }
+
+        private void OnGraphPointerReleased(object? sender, PointerReleasedEventArgs e)
+        {
+            if (_draggedNode is not null)
+            {
+                var draggedSource = _draggedNode;
+                var sourcePort = draggedSource.Outputs.FirstOrDefault();
+                var sourceType = sourcePort?.ValueType ?? LogicValueType.Any;
+                var outputPoint = GetOutputPoint(draggedSource);
+                var pointer = e.GetPosition(GraphCanvas);
+
+                var dragTarget = FindSinkAtPoint(pointer, sourceType);
+                if (dragTarget.Node is null || dragTarget.Port is null)
+                    dragTarget = FindClosestInput(outputPoint, sourceType);
+
+                _draggedNode = null;
+                _draggedGroup = null;
+                e.Pointer.Capture(null);
+
+                if (sourcePort is not null &&
+                    dragTarget.Node is not null &&
+                    dragTarget.Port is not null)
+                {
+                    _vm.Logic.Connect(
+                        draggedSource,
+                        sourcePort,
+                        dragTarget.Node,
+                        dragTarget.Port);
+                }
+                else
+                {
+                    _vm.Logic.NotifyChanged();
+                }
+
+                e.Handled = true;
+                return;
+            }
+
+            if (!_isPaletteDragging)
+                return;
+
+            var dropPoint = e.GetPosition(GraphCanvas);
+            bool insideCanvas =
+                dropPoint.X >= 0 &&
+                dropPoint.Y >= 0 &&
+                dropPoint.X <= GraphCanvas.Width &&
+                dropPoint.Y <= GraphCanvas.Height;
+
+            var paletteType = GetKindValueType(_paletteKind);
+            var sourcePoint = new Point(
+                _palettePreviewX + InputNodeWidth,
+                _palettePreviewY + InputNodeHeight / 2.0);
+
+            var target = FindSinkAtPoint(dropPoint, paletteType);
+            if (target.Node is null || target.Port is null)
+                target = FindClosestInput(sourcePoint, paletteType);
+
+            double nodeX = _palettePreviewX;
+            double nodeY = _palettePreviewY;
+
+            RemovePalettePreview();
+            _isPaletteDragging = false;
+            e.Pointer.Capture(null);
+
+            if (!insideCanvas)
+            {
+                e.Handled = true;
+                return;
+            }
+
+            var node = _vm.Logic.AddInputNode(_paletteKind, nodeX, nodeY);
+
+            if (target.Node is not null &&
+                target.Port is not null &&
+                node.Outputs.Count > 0)
+            {
+                _vm.Logic.Connect(
+                    node,
+                    node.Outputs[0],
+                    target.Node,
+                    target.Port);
+            }
+            else
+            {
+                _vm.Logic.NotifyChanged();
+            }
+
+            e.Handled = true;
+        }
+
+        private void OnGraphPointerPressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (!e.GetCurrentPoint(GraphCanvas).Properties.IsLeftButtonPressed)
+                return;
+
+            if (_draggedNode is not null || _isPaletteDragging)
+                return;
+
+            _selectedNode = null;
+            GraphCanvas.Focus();
+            Rebuild();
+            e.Handled = true;
+        }
+
+        private void OnGraphPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+        {
+            _draggedNode = null;
+            _draggedGroup = null;
+            _isPaletteDragging = false;
+            RemovePalettePreview();
+        }
+
+        private void RemovePalettePreview()
+        {
+            if (_palettePreview is null)
+                return;
+
+            GraphCanvas.Children.Remove(_palettePreview);
+            _palettePreview = null;
+        }
+
+        private (LogicNode? Node, LogicPort? Port) FindClosestInput(
+            Point point,
+            LogicValueType sourceType)
+        {
+            double bestDistance = SnapDistance;
+            LogicNode? bestNode = null;
+            LogicPort? bestPort = null;
+
+            foreach (var item in _inputPorts)
+            {
+                if (!LogicState.CanConnect(sourceType, item.Port.ValueType))
+                    continue;
+
+                double distance = Distance(point, item.Center);
+                if (distance > bestDistance)
+                    continue;
+
+                bestDistance = distance;
+                bestNode = item.Node;
+                bestPort = item.Port;
+            }
+
+            return (bestNode, bestPort);
+        }
+
+        /// <summary>
+        /// Ищет элемент под указателем: саму выходную ноду или
+        /// уже подключённую к ней входную ноду.
+        /// </summary>
+        private (LogicNode? Node, LogicPort? Port) FindSinkAtPoint(
+            Point point,
+            LogicValueType sourceType)
+        {
+            foreach (var sink in _vm.Logic.Nodes
+                         .Where(node => node.Kind == LogicNodeKind.ElementSink))
+            {
+                foreach (var connection in _vm.Logic.Connections
+                             .Where(item => item.TargetNodeId == sink.Id))
+                {
+                    var source = _vm.Logic.FindNode(connection.SourceNodeId);
+                    if (source is null || !IsPointInsideNode(source, point))
+                        continue;
+
+                    var attachedPort = sink.Inputs.FirstOrDefault(port =>
+                        port.Id == connection.TargetPortId);
+
+                    if (attachedPort is not null &&
+                        LogicState.CanConnect(sourceType, attachedPort.ValueType))
+                    {
+                        return (sink, attachedPort);
+                    }
+
+                    return (null, null);
+                }
+
+                if (!IsPointInsideNode(sink, point))
+                    continue;
+
+                var compatiblePort = sink.Inputs
+                    .Where(port => LogicState.CanConnect(sourceType, port.ValueType))
+                    .OrderBy(port =>
+                    {
+                        int index = sink.Inputs.IndexOf(port);
+                        return Math.Abs(GetPortY(sink, index) - point.Y);
+                    })
+                    .FirstOrDefault();
+
+                if (compatiblePort is not null)
+                    return (sink, compatiblePort);
+            }
+
+            return (null, null);
+        }
+
+        private static bool IsPointInsideNode(LogicNode node, Point point)
+        {
+            const double margin = 12;
+            double width = IsInputChip(node) ? InputNodeWidth : NodeWidth;
+            double height = GetNodeHeight(node);
+
+            return point.X >= node.X - margin &&
+                   point.X <= node.X + width + margin &&
+                   point.Y >= node.Y - margin &&
+                   point.Y <= node.Y + height + margin;
+        }
+
+        private static LogicValueType GetKindValueType(LogicNodeKind kind) =>
+            kind == LogicNodeKind.Adc
+                ? LogicValueType.Numeric
+                : LogicValueType.Logical;
+
+        private static Point GetOutputPoint(LogicNode node) =>
+            IsInputChip(node)
+                ? new Point(node.X + InputNodeWidth, node.Y + InputNodeHeight / 2.0)
+                : new Point(node.X + NodeWidth, GetPortY(node, 0));
+
+        private void UpdateInspector()
+        {
+            InspectorFieldsPanel.Children.Clear();
+
+            if (_selectedNode is null)
+            {
+                InspectorTitle.Text = "Выберите ноду";
+                InspectorSubtitle.Text = "Кликните по ноде, чтобы увидеть её свойства.";
+                return;
+            }
+
+            InspectorTitle.Text = _selectedNode.Title;
+            InspectorSubtitle.Text = DescribeNodeKind(_selectedNode);
+
+            if (_selectedNode.Kind == LogicNodeKind.ElementSink)
+                AddConnectionSummary(_selectedNode);
+            else if (LogicState.IsInputSource(_selectedNode))
+                AddSourceSummary(_selectedNode);
+
+            if (_selectedNode.Kind == LogicNodeKind.Adc)
+            {
+                AddInspectorText("Канал 8 — напряжение бортовой сети.");
+            }
+
+            if (_selectedNode.Fields.Count == 0)
+            {
+                InspectorFieldsPanel.Children.Add(new TextBlock
+                {
+                    Text = "Нет настраиваемых полей.",
+                    Foreground = MutedText,
+                    FontSize = 11
+                });
+                return;
+            }
+
+            foreach (var field in _selectedNode.Fields)
+                InspectorFieldsPanel.Children.Add(CreateFieldEditor(field));
+        }
+
+        private void AddConnectionSummary(LogicNode node)
+        {
+            foreach (var port in node.Inputs)
+            {
+                var connection = _vm.Logic.Connections.FirstOrDefault(item =>
+                    item.TargetNodeId == node.Id &&
+                    item.TargetPortId == port.Id);
+
+                var source = connection is null
+                    ? null
+                    : _vm.Logic.FindNode(connection.SourceNodeId);
+
+                if (source is not null)
+                {
+                    AddInspectorText($"{port.Name}: {source.Title}");
+                    continue;
+                }
+
+                var element = ElementOf(node);
+                string expression = port.Id == LogicState.EnablePortId
+                    ? element?.EnableExpression?.Trim() ?? ""
+                    : element is ISignalInput signalInput
+                        ? (signalInput.Input ?? "").Trim()
+                        : "";
+
+                AddInspectorText(string.IsNullOrWhiteSpace(expression)
+                    ? $"{port.Name}: не подключено"
+                    : $"{port.Name}: {expression} (значение из проекта)");
+            }
+        }
+
+        private void AddSourceSummary(LogicNode node)
+        {
+            var connection = _vm.Logic.Connections.FirstOrDefault(item =>
+                item.SourceNodeId == node.Id);
+
+            if (connection is null)
+            {
+                AddInspectorText("Свободная нода. Перетащите к выходу элемента.");
+                return;
+            }
+
+            var target = _vm.Logic.FindNode(connection.TargetNodeId);
+            AddInspectorText(target is null
+                ? "Подключена"
+                : $"Подключена к: {target.Title}");
+        }
+
+        private void AddInspectorText(string text)
+        {
+            InspectorFieldsPanel.Children.Add(new TextBlock
+            {
+                Text = text,
+                Foreground = MutedText,
+                FontSize = 11
+            });
+        }
+
+        private string DescribeNodeKind(LogicNode node) => node.Kind switch
+        {
+            LogicNodeKind.ConstantTrue => "Входная нода · true",
+            LogicNodeKind.ConstantFalse => "Входная нода · false",
+            LogicNodeKind.Adc => "Входная нода · АЦП",
+            LogicNodeKind.ElementSink => "Выходная нода элемента",
+            _ => node.Kind.ToString()
+        };
+
+        private Control CreateFieldEditor(LogicField field)
+        {
+            var grid = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("180,*")
+            };
+
+            var label = new TextBlock
+            {
+                Text = field.Label,
+                Foreground = MutedText,
+                FontSize = 11,
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+            };
+            Grid.SetColumn(label, 0);
+            grid.Children.Add(label);
+
+            Control editor = field.FieldType switch
+            {
+                LogicFieldType.Boolean => CreateBooleanEditor(field),
+                LogicFieldType.Enum => CreateEnumEditor(field),
+                LogicFieldType.Number => CreateTextEditor(field, true),
+                _ => CreateTextEditor(field, false)
+            };
+
+            Grid.SetColumn(editor, 1);
+            grid.Children.Add(editor);
+            return grid;
+        }
+
+        private Control CreateBooleanEditor(LogicField field)
+        {
+            var checkBox = new CheckBox
+            {
+                IsChecked = field.BoolValue,
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+            };
+
+            checkBox.Click += (_, _) =>
+                CommitField(field, checkBox.IsChecked == true ? "1" : "0");
+
+            return checkBox;
+        }
+
+        private Control CreateEnumEditor(LogicField field)
+        {
+            var comboBox = new ComboBox
+            {
+                ItemsSource = field.Options.ToList(),
+                SelectedItem = field.Value,
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch
+            };
+
+            comboBox.SelectionChanged += (_, _) =>
+            {
+                if (comboBox.SelectedItem is string value)
+                    CommitField(field, value);
+            };
+
+            return comboBox;
+        }
+
+        private Control CreateTextEditor(LogicField field, bool isNumber)
+        {
+            var textBox = new TextBox
+            {
+                Text = field.Value,
+                Background = new SolidColorBrush(Color.Parse("#1E1E1E")),
+                Foreground = Brushes.White,
+                BorderBrush = new SolidColorBrush(Color.Parse("#3F3F46")),
+                TextAlignment = isNumber
+                    ? Avalonia.Media.TextAlignment.Right
+                    : Avalonia.Media.TextAlignment.Left
+            };
+
+            void Commit()
+            {
+                string value = textBox.Text ?? "";
+
+                if (isNumber &&
+                    !double.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out _))
+                {
+                    textBox.Text = field.Value;
+                    return;
+                }
+
+                CommitField(field, value);
+            }
+
+            textBox.LostFocus += (_, _) => Commit();
+            textBox.KeyDown += (_, e) =>
+            {
+                if (e.Key != Key.Enter)
+                    return;
+
+                Commit();
+                e.Handled = true;
+            };
+
+            return textBox;
+        }
+
+        private void CommitField(LogicField field, string value)
+        {
+            if (field.Value == value)
+                return;
+
+            field.Value = value;
+
+            if (_selectedNode is { Kind: LogicNodeKind.Adc } adc &&
+                field.Key == LogicState.AdcChannelFieldKey)
+            {
+                adc.Title = $"ADC.{value}";
+            }
+
+            _vm.Logic.NotifyChanged();
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+
+            if (e.Key != Key.Delete)
+                return;
+
+            if (e.Source is TextBox or ComboBox)
+                return;
+
+            if (_selectedNode is null || _selectedNode.IsFixed)
+                return;
+
+            var node = _selectedNode;
+            _selectedNode = null;
+
+            if (_vm.Logic.DeleteNode(node))
+                e.Handled = true;
+        }
+
+        private static double GetNodeHeight(LogicNode node) =>
+            IsInputChip(node)
+                ? InputNodeHeight
+                : HeaderHeight +
+                  Math.Max(1, Math.Max(node.Inputs.Count, node.Outputs.Count)) * PortSpacing +
+                  NodePadding;
+
+        private static double GetPortY(LogicNode node, int index) =>
+            node.Y + HeaderHeight + index * PortSpacing + PortSpacing / 2.0;
+
+        private static double Distance(Point a, Point b)
+        {
+            double dx = a.X - b.X;
+            double dy = a.Y - b.Y;
+            return Math.Sqrt(dx * dx + dy * dy);
+        }
+
+        private static IBrush GetNodeBackground(LogicNode node) => node.Kind switch
+        {
+            LogicNodeKind.ConstantTrue => TrueBackground,
+            LogicNodeKind.ConstantFalse => FalseBackground,
+            LogicNodeKind.Adc => SinkBackground,
+            LogicNodeKind.ElementSink => SinkBackground,
+            _ => NodeBackground
+        };
+
+        private static IBrush GetNodeBorder(LogicNode node) => node.Kind switch
+        {
+            LogicNodeKind.ConstantTrue => TrueBorder,
+            LogicNodeKind.ConstantFalse => FalseBorder,
+            LogicNodeKind.Adc => SinkBorder,
+            LogicNodeKind.ElementSink => SinkBorder,
+            _ => NodeBorder
+        };
+
+        private static IBrush GetNodePortBrush(LogicNode node) => node.Kind switch
+        {
+            LogicNodeKind.ConstantTrue => PortTrue,
+            LogicNodeKind.ConstantFalse => PortFalse,
+            _ => PortNormal
+        };
+
+        private static IBrush GetBackground(LogicNodeKind kind) => kind switch
+        {
+            LogicNodeKind.ConstantTrue => TrueBackground,
+            LogicNodeKind.ConstantFalse => FalseBackground,
+            LogicNodeKind.Adc => SinkBackground,
+            _ => NodeBackground
+        };
+
+        private static IBrush GetBorder(LogicNodeKind kind) => kind switch
+        {
+            LogicNodeKind.ConstantTrue => TrueBorder,
+            LogicNodeKind.ConstantFalse => FalseBorder,
+            LogicNodeKind.Adc => SinkBorder,
+            _ => NodeBorder
+        };
+
+        private static IBrush GetPortBrush(LogicNodeKind kind) => kind switch
+        {
+            LogicNodeKind.ConstantTrue => PortTrue,
+            LogicNodeKind.ConstantFalse => PortFalse,
+            _ => PortNormal
+        };
+    }
+}

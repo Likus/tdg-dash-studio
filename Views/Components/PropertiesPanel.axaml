@@ -316,14 +316,6 @@
                     </StackPanel>
 
                     <StackPanel Spacing="4">
-                        <TextBlock Text="INPUT" Foreground="#AAAAAA" FontSize="11"/>
-                        <TextBox x:Name="DigitInputBox"
-                                 Background="#1E1E1E"
-                                 Foreground="White"
-                                 BorderBrush="#3F3F46"/>
-                    </StackPanel>
-
-                    <StackPanel Spacing="4">
                         <TextBlock Text="Тестовое значение (Numeric)" Foreground="#AAAAAA" FontSize="11"/>
                         <TextBox x:Name="DigitPreviewBox"
                                  Background="#1E1E1E"
@@ -429,14 +421,6 @@
                                      TextAlignment="Right"/>
                         </StackPanel>
                     </Grid>
-
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="INPUT" Foreground="#AAAAAA" FontSize="11"/>
-                        <TextBox x:Name="ArrowInputBox"
-                                 Background="#1E1E1E"
-                                 Foreground="White"
-                                 BorderBrush="#3F3F46"/>
-                    </StackPanel>
                 </StackPanel>
 
                 <StackPanel Spacing="12" IsVisible="{Binding IsBarTSelected}">
@@ -534,14 +518,6 @@
                                      TextAlignment="Right"/>
                         </StackPanel>
                     </Grid>
-
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="INPUT" Foreground="#AAAAAA" FontSize="11"/>
-                        <TextBox x:Name="BarTInputBox"
-                                 Background="#1E1E1E"
-                                 Foreground="White"
-                                 BorderBrush="#3F3F46"/>
-                    </StackPanel>
 
                     <CheckBox x:Name="BarTReColorCheckBox"
                               Content="Re Color"
@@ -687,20 +663,12 @@
                                      TextAlignment="Right"/>
                         </StackPanel>
                     </Grid>
-
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="INPUT" Foreground="#AAAAAA" FontSize="11"/>
-                        <TextBox x:Name="BarLInputBox"
-                                 Background="#1E1E1E"
-                                 Foreground="White"
-                                 BorderBrush="#3F3F46"/>
-                    </StackPanel>
                 </StackPanel>
 
                 <StackPanel Spacing="12" IsVisible="{Binding IsBarSSelected}">
                     <TextBlock Text="Свойства бара (S)" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
 
-                    <TextBlock Text="COLOUR1 — заполненная часть, COLOUR2 — незаполненная. Ширина — толщина; высота — радиус дуги (для кругового) или длина полосы."
+                    <TextBlock Text="Цвета делят шкалу по текущему значению. H/V: COLOUR1 — от начала до значения, COLOUR2 — остаток. C: наоборот. Ширина — толщина; высота — радиус дуги (для кругового) или длина полосы."
                                Foreground="#888888"
                                FontSize="11"
                                TextWrapping="Wrap"/>
@@ -734,7 +702,7 @@
                     </Grid>
 
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Цвет 1 (заполнение)" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Цвет 1" Foreground="#AAAAAA" FontSize="11"/>
                         <ComboBox ItemsSource="{Binding Colors}"
                                   SelectedItem="{Binding SelectedBarSColor1, Mode=TwoWay}"
                                   Background="#1E1E1E"
@@ -759,7 +727,7 @@
                     </StackPanel>
 
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Цвет 2 (фон)" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Цвет 2" Foreground="#AAAAAA" FontSize="11"/>
                         <ComboBox ItemsSource="{Binding Colors}"
                                   SelectedItem="{Binding SelectedBarSColor2, Mode=TwoWay}"
                                   Background="#1E1E1E"
@@ -801,14 +769,6 @@
                                      TextAlignment="Right"/>
                         </StackPanel>
                     </Grid>
-
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="INPUT" Foreground="#AAAAAA" FontSize="11"/>
-                        <TextBox x:Name="BarSInputBox"
-                                 Background="#1E1E1E"
-                                 Foreground="White"
-                                 BorderBrush="#3F3F46"/>
-                    </StackPanel>
                 </StackPanel>
 
                 <StackPanel Spacing="12" IsVisible="{Binding IsTicksSelected}">

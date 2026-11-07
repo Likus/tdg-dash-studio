@@ -13,6 +13,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using tdg_dash_studio.Models;
+using tdg_dash_studio.Models.Logic;
 using tdg_dash_studio.Services;
 using tdg_dash_studio.Views.Components;
 
@@ -25,6 +26,7 @@ namespace tdg_dash_studio.ViewModels
     {
         public EditorState Editor { get; }
         public AssetLibrary Assets { get; }
+        public LogicState Logic { get; }
         public ElementTypeRegistry TypeRegistry { get; }
         public ObservableCollection<Notification> Notifications => _notificationService.Notifications;
         public IEnumerable<int> PageNumbers => Enumerable.Range(1, 10);
@@ -46,10 +48,11 @@ namespace tdg_dash_studio.ViewModels
 
             Editor = new EditorState();
             Assets = new AssetLibrary();
+            Logic = new LogicState();
             TypeRegistry = new ElementTypeRegistry();
             ToolbarItems = TypeRegistry.GetAllDescriptors().ToList();
 
-            Project = new ProjectViewModel(Editor, Assets, dialogService, notificationService, CreateSnapshotInternal);
+            Project = new ProjectViewModel(Editor, Assets, Logic, dialogService, notificationService, CreateSnapshotInternal);
             EditorVM = new EditorViewModel(Editor, Assets, dialogService, notificationService, Project.MarkAsDirty, Project.History, TypeRegistry);
             AssetsVM = new AssetLibraryViewModel(Assets, Editor, dialogService, notificationService, Project.MarkAsDirty);
             ExportVM = new ExportViewModel(Editor, Assets, dialogService, notificationService);
@@ -107,7 +110,11 @@ namespace tdg_dash_studio.ViewModels
                 OnPropertyChanged(nameof(CanRedo));
             };
 
-            Editor.ElementsCollectionChanged += (s, e) => OnPropertyChanged(nameof(ElementsOnCurrentPage));
+            Editor.ElementsCollectionChanged += (s, e) =>
+            {
+                Logic.Reconcile(Editor.Elements);
+                OnPropertyChanged(nameof(ElementsOnCurrentPage));
+            };
 
             Editor.PropertyChanged += (s, e) =>
             {
@@ -134,7 +141,8 @@ namespace tdg_dash_studio.ViewModels
                 Colors = new ObservableCollection<ColorAsset>(Assets.Colors),
                 Fonts = new ObservableCollection<FontAsset>(Assets.Fonts)
             },
-            Elements = Editor.Elements.ToList()
+            Elements = Editor.Elements.ToList(),
+            Logic = Logic.ToDocument()
         };
 
         

@@ -24,6 +24,7 @@
                 <Button Content="Сохранить" Width="80" Click="OnSaveProjectClick" ToolTip.Tip="Сохранить (Ctrl+S)"/>
                 <Button Content="Сохранить как..." Width="100" Click="OnSaveProjectAsClick"/>
                 <Button Content="Экспорт..." Width="100" Click="OnExportClick"/>
+                <Button Content="Логика" Width="80" Click="OnOpenLogicClick" ToolTip.Tip="Открыть редактор логики"/>
             </StackPanel>
             
             <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="8">

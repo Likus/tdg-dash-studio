@@ -473,7 +473,7 @@ namespace tdg_dash_studio.ViewModels
         }
 
         /// <summary>
-        /// Первый цвет BAR_S — заполненная часть дуги.
+        /// Первый цвет BAR_S. Для H/V — часть до значения, для C — остаток.
         /// </summary>
         public ColorAsset? SelectedBarSColor1
         {
@@ -485,7 +485,7 @@ namespace tdg_dash_studio.ViewModels
         }
 
         /// <summary>
-        /// Второй цвет BAR_S — незаполненная часть дуги.
+        /// Второй цвет BAR_S. Для H/V — остаток, для C — часть до значения.
         /// </summary>
         public ColorAsset? SelectedBarSColor2
         {

@@ -9,6 +9,7 @@ namespace tdg_dash_studio
     {
 
         private bool _isClosingConfirmed = false;
+        private Views.LogicEditorWindow? _logicWindow;
 
         public MainWindow()
         {
@@ -102,6 +103,13 @@ namespace tdg_dash_studio
             }
         }
 
+        protected override void OnClosed(EventArgs e)
+        {
+            _logicWindow?.Close();
+            _logicWindow = null;
+            base.OnClosed(e);
+        }
+
         private async void OnCreateProjectClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
             var vm = DataContext as ViewModels.MainViewModel;
@@ -135,6 +143,25 @@ namespace tdg_dash_studio
             var vm = DataContext as ViewModels.MainViewModel;
             if (vm != null)
                 await vm.ExportVM.ExportAsync();
+        }
+
+        private void OnOpenLogicClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            if (DataContext is not ViewModels.MainViewModel vm)
+                return;
+
+            if (_logicWindow is not null)
+            {
+                if (!_logicWindow.IsVisible)
+                    _logicWindow.Show();
+
+                _logicWindow.Activate();
+                return;
+            }
+
+            _logicWindow = new Views.LogicEditorWindow(vm);
+            _logicWindow.Closed += (_, _) => _logicWindow = null;
+            _logicWindow.Show(this);
         }
 
         private void OnUndoClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)

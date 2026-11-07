@@ -15,6 +15,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Platform.Storage;
 using tdg_dash_studio.Models;
+using tdg_dash_studio.Models.Logic;
 using tdg_dash_studio.Services;
 using tdg_dash_studio.Views.Components;
 
@@ -27,6 +28,7 @@ namespace tdg_dash_studio.ViewModels
     {
         private readonly EditorState _editor;
         private readonly AssetLibrary _assets;
+        private readonly LogicState _logic;
         private readonly DialogService _dialogService;
         private readonly NotificationService _notificationService;
         private readonly AutosaveService _autosave;
@@ -53,12 +55,14 @@ namespace tdg_dash_studio.ViewModels
         public ProjectViewModel(
             EditorState editor,
             AssetLibrary assets,
+            LogicState logic,
             DialogService dialogService,
             NotificationService notificationService,
             Func<ProjectDocument> getSnapshot)
         {
             _editor = editor ?? throw new ArgumentNullException(nameof(editor));
             _assets = assets ?? throw new ArgumentNullException(nameof(assets));
+            _logic = logic ?? throw new ArgumentNullException(nameof(logic));
             _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
             _notificationService = notificationService ?? throw new ArgumentNullException(nameof(notificationService));
             _getSnapshot = getSnapshot ?? throw new ArgumentNullException(nameof(getSnapshot));
@@ -77,6 +81,7 @@ namespace tdg_dash_studio.ViewModels
             };
             _editor.ElementsCollectionChanged += (_, _) => MarkAsDirty();
             _assets.AssetsChanged += (_, _) => MarkAsDirty();
+            _logic.Changed += (_, _) => MarkAsDirty();
         }
 
         /// <summary>
@@ -146,6 +151,8 @@ namespace tdg_dash_studio.ViewModels
             storage.ClearWorkDirectory();
             _editor.Clear();
             _assets.Clear();
+            _logic.Clear();
+            _logic.Reconcile(_editor.Elements);
             
             RememberProjectPath(null);
             _createdAt = DateTimeOffset.UtcNow;
@@ -295,6 +302,8 @@ namespace tdg_dash_studio.ViewModels
             _editor.Clear();
             _assets.Clear();
             RememberProjectPath(null);
+            _logic.Clear();
+            _logic.Reconcile(_editor.Elements);
             _createdAt = DateTimeOffset.UtcNow;
             MarkAsClean();
             _notificationService.ShowInfo("Создан новый пустой проект");
@@ -302,21 +311,31 @@ namespace tdg_dash_studio.ViewModels
 
         private void LoadFromDocument(ProjectDocument document, string? filePath)
         {
-            _editor.Clear();
-            _assets.Clear();
+            _logic.BeginLoad();
 
-            if (document.Assets != null)
+            try
             {
-                if (document.Assets.Images != null) foreach (var img in document.Assets.Images) _assets.AddImage(img);
-                if (document.Assets.Colors != null) foreach (var col in document.Assets.Colors) _assets.AddColor(col);
-                if (document.Assets.Fonts != null) foreach (var font in document.Assets.Fonts) _assets.AddFont(font);
+                _editor.Clear();
+                _assets.Clear();
+
+                if (document.Assets != null)
+                {
+                    if (document.Assets.Images != null) foreach (var img in document.Assets.Images) _assets.AddImage(img);
+                    if (document.Assets.Colors != null) foreach (var col in document.Assets.Colors) _assets.AddColor(col);
+                    if (document.Assets.Fonts != null) foreach (var font in document.Assets.Fonts) _assets.AddFont(font);
+                }
+
+                if (document.Elements != null)
+                {
+                    foreach (var element in document.Elements) _editor.AddElement(element);
+                }
+            }
+            finally
+            {
+                _logic.EndLoad();
             }
 
-            if (document.Elements != null)
-            {
-                foreach (var element in document.Elements) _editor.AddElement(element);
-            }
-
+            _logic.LoadFromDocument(document.Logic, _editor.Elements);
             SetCurrentProjectPath(filePath);
 
             if (DateTimeOffset.TryParse(document.Metadata?.CreatedAt, out var createdAt))

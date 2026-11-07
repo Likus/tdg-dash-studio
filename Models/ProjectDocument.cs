@@ -5,11 +5,12 @@
 // Не содержат бизнес-логики, используются исключительно для сохранения/загрузки.
 // 
 // Автор: Likus
-// 04.11.2026
+// 07.11.2026
 // ============================================================================
 
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
+using tdg_dash_studio.Models.Logic;
 using tdg_dash_studio.Models.Serialization;
 
 namespace tdg_dash_studio.Models
@@ -40,6 +41,11 @@ namespace tdg_dash_studio.Models
         /// </summary>
         [JsonConverter(typeof(ElementListJsonConverter))]
         public List<Element>? Elements { get; set; }
+
+        /// <summary>
+        /// Граф логики. Хранится отдельно от элементов.
+        /// </summary>
+        public LogicGraphDocument? Logic { get; set; }
     }
     /// <summary>
     /// Метаданные файла проекта для валидации целостности и отслеживания версий.

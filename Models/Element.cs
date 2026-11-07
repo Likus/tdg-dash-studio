@@ -5,7 +5,7 @@
 // Хранит только общие свойства; всё специфичное — в наследниках.
 // 
 // Автор: Likus
-// 04.11.2026
+// 07.11.2026
 // ============================================================================
 
 using System;
@@ -101,8 +101,30 @@ namespace tdg_dash_studio.Models
         public string EnableExpression
         {
             get => _enableExpression;
-            set => SetProperty(ref _enableExpression, value);
+            set
+            {
+                if (SetProperty(ref _enableExpression, value))
+                {
+                    OnPropertyChanged(nameof(IsEnabledByExpression));
+                    OnPropertyChanged(nameof(ListOpacity));
+                }
+            }
         }
+
+        /// <summary>
+        /// Активен ли элемент по текущему ENABLE.
+        /// LO считается выключенным состоянием.
+        /// </summary>
+        public bool IsEnabledByExpression =>
+            !string.Equals(
+                (EnableExpression ?? "").Trim(),
+                "LO",
+                StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Прозрачность элемента в списке: выключенные элементы приглушаются.
+        /// </summary>
+        public double ListOpacity => IsEnabledByExpression ? 1.0 : 0.35;
 
         /// <summary>
         /// Логическая группа элемента (поле GROUP в scr.txt).

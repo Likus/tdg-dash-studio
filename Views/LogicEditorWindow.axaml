@@ -1,0 +1,95 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="tdg_dash_studio.Views.LogicEditorWindow"
+        Title="Логика"
+        Width="1400"
+        Height="800"
+        Background="#1E1E1E"
+        WindowStartupLocation="CenterOwner">
+
+    <Grid RowDefinitions="Auto,*,Auto">
+
+        <Border Grid.Row="0"
+                Background="#252526"
+                Padding="8"
+                BorderBrush="#3F3F46"
+                BorderThickness="0,0,0,1">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="Промежуточные ноды:"
+                           Foreground="#AAAAAA"
+                           VerticalAlignment="Center"/>
+                <Button Content="Пока нет нод"
+                        IsEnabled="False"/>
+                <TextBlock Text="Входную ноду перетащите из левой панели на порт Enable справа."
+                           Foreground="#888888"
+                           VerticalAlignment="Center"
+                           Margin="16,0,0,0"/>
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="1" ColumnDefinitions="220,*">
+
+            <Border Grid.Column="0"
+                    Background="#202020"
+                    Padding="8"
+                    BorderBrush="#3F3F46"
+                    BorderThickness="0,0,1,0">
+                <Grid RowDefinitions="Auto,Auto,*">
+                    <TextBlock Grid.Row="0"
+                               Text="Входные ноды"
+                               Foreground="White"
+                               FontWeight="Bold"
+                               Margin="0,0,0,8"/>
+                    <TextBlock Grid.Row="1"
+                               Text="Перетащите на холст."
+                               Foreground="#888888"
+                               FontSize="11"
+                               Margin="0,0,0,8"/>
+                    <ScrollViewer Grid.Row="2"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="InputPalettePanel" Spacing="8"/>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="1" Background="#181818">
+                <ScrollViewer x:Name="GraphScrollViewer"
+                              HorizontalScrollBarVisibility="Auto"
+                              VerticalScrollBarVisibility="Auto">
+                    <Canvas x:Name="GraphCanvas"
+                            Width="1160"
+                            Height="900"
+                            Background="#181818"
+                            Focusable="True"
+                            PointerPressed="OnGraphPointerPressed"
+                            PointerMoved="OnGraphPointerMoved"
+                            PointerReleased="OnGraphPointerReleased"
+                            PointerCaptureLost="OnGraphPointerCaptureLost"/>
+                </ScrollViewer>
+            </Border>
+
+        </Grid>
+
+        <Border Grid.Row="2"
+                Background="#252526"
+                Padding="8"
+                BorderBrush="#3F3F46"
+                BorderThickness="0,1,0,0"
+                MinHeight="150">
+            <StackPanel x:Name="InspectorPanel" Spacing="8">
+                <TextBlock x:Name="InspectorTitle"
+                           Text="Выберите ноду"
+                           Foreground="White"
+                           FontWeight="Bold"/>
+                <TextBlock x:Name="InspectorSubtitle"
+                           Text=""
+                           Foreground="#AAAAAA"
+                           FontSize="11"/>
+                <StackPanel x:Name="InspectorFieldsPanel" Spacing="6"/>
+            </StackPanel>
+        </Border>
+
+    </Grid>
+
+</Window>

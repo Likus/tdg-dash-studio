@@ -476,8 +476,32 @@ namespace tdg_dash_studio.Views
                 }
             }
 
+            ApplyElementVisualState(element, visual);
+
             if (_viewModel?.SelectedElement == element)
                 UpdateSelectionFrame();
+        }
+
+        /// <summary>
+        /// Скрывает содержимое выключенного элемента, оставляя только рамку.
+        /// </summary>
+        private void ApplyElementVisualState(Element element, Border visual)
+        {
+            bool enabled = element.IsEnabledByExpression;
+
+            visual.BorderBrush = new SolidColorBrush(Color.Parse(
+                enabled ? "#2E5C8A" : "#666666"));
+
+            if (element is RectangleElement rectangle)
+            {
+                visual.Background = enabled
+                    ? CreateRectangleBackground(rectangle)
+                    : Brushes.Transparent;
+                return;
+            }
+
+            if (visual.Child is Control child)
+                child.Opacity = enabled ? 1 : 0;
         }
 
         /// <summary>
@@ -561,6 +585,8 @@ namespace tdg_dash_studio.Views
             Canvas.SetTop(border, bounds.Y);
             border.RenderTransform = new RotateTransform(GetDisplayRotation(element));
             border.RenderTransformOrigin = GetRotationOrigin(element);
+
+            ApplyElementVisualState(element, border);
 
             border.PointerPressed += (sender, e) => OnElementPointerPressed(element, border, e);
             border.PointerMoved += (sender, e) => OnElementDragMoved(e);
@@ -1858,8 +1884,8 @@ namespace tdg_dash_studio.Views
 
         /// <summary>
         /// Создаёт визуальное представление BAR_S: дугу или полосу,
-        /// заполненную по прогрессу тестового входа.
-        /// COLOUR1 — заполненная часть, COLOUR2 — незаполненная.
+        /// разделённую на две части точкой текущего значения.
+        /// Цвета не накладываются друг на друга.
         /// </summary>
         private Control CreateBarSVisual(BarSElement element)
         {
@@ -1889,18 +1915,27 @@ namespace tdg_dash_studio.Views
                     element.LastAngle - element.FirstAngle,
                     -359.999,
                     359.999);
+
                 if (Math.Abs(sweep) >= 0.01)
                 {
-                    canvas.Children.Add(CreateArcVisual(
-                        center, center, size, element.FirstAngle, sweep,
-                        thickness, color2));
-
                     double valueSweep = sweep * progress;
+                    double remainingSweep = sweep - valueSweep;
+
+                    // Для кругового типа цвета идут наоборот:
+                    // COLOUR2 — от начала до значения, COLOUR1 — остаток.
                     if (Math.Abs(valueSweep) >= 0.01)
                     {
                         canvas.Children.Add(CreateArcVisual(
                             center, center, size, element.FirstAngle, valueSweep,
-                            thickness, color1));
+                            thickness, color2));
+                    }
+
+                    if (Math.Abs(remainingSweep) >= 0.01)
+                    {
+                        canvas.Children.Add(CreateArcVisual(
+                            center, center, size,
+                            element.FirstAngle + valueSweep,
+                            remainingSweep, thickness, color1));
                     }
                 }
 
@@ -1916,23 +1951,32 @@ namespace tdg_dash_studio.Views
                     IsHitTestVisible = false
                 };
 
-                canvas.Children.Add(new Rectangle
-                {
-                    Width = size,
-                    Height = thickness,
-                    Fill = color2,
-                    IsHitTestVisible = false
-                });
+                double valueWidth = size * progress;
+                double remainingWidth = size - valueWidth;
 
-                if (progress > 0)
+                if (valueWidth > 0)
                 {
                     canvas.Children.Add(new Rectangle
                     {
-                        Width = size * progress,
+                        Width = valueWidth,
                         Height = thickness,
                         Fill = color1,
                         IsHitTestVisible = false
                     });
+                }
+
+                if (remainingWidth > 0)
+                {
+                    var remaining = new Rectangle
+                    {
+                        Width = remainingWidth,
+                        Height = thickness,
+                        Fill = color2,
+                        IsHitTestVisible = false
+                    };
+
+                    Canvas.SetLeft(remaining, valueWidth);
+                    canvas.Children.Add(remaining);
                 }
 
                 return canvas;
@@ -1945,26 +1989,31 @@ namespace tdg_dash_studio.Views
                 IsHitTestVisible = false
             };
 
-            vertical.Children.Add(new Rectangle
-            {
-                Width = thickness,
-                Height = size,
-                Fill = color2,
-                IsHitTestVisible = false
-            });
+            double valueHeight = size * progress;
+            double remainingHeight = size - valueHeight;
 
-            if (progress > 0)
+            if (remainingHeight > 0)
             {
-                double fillHeight = size * progress;
+                vertical.Children.Add(new Rectangle
+                {
+                    Width = thickness,
+                    Height = remainingHeight,
+                    Fill = color2,
+                    IsHitTestVisible = false
+                });
+            }
+
+            if (valueHeight > 0)
+            {
                 var fill = new Rectangle
                 {
                     Width = thickness,
-                    Height = fillHeight,
+                    Height = valueHeight,
                     Fill = color1,
                     IsHitTestVisible = false
                 };
 
-                Canvas.SetTop(fill, size - fillHeight);
+                Canvas.SetTop(fill, remainingHeight);
                 vertical.Children.Add(fill);
             }
 

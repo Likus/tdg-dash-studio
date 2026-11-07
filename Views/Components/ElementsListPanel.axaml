@@ -19,7 +19,8 @@
                 <DataTemplate>
                     <TextBlock Text="{Binding Name}" 
                                Foreground="White" 
-                               Padding="4"/>
+                               Padding="4"
+                               Opacity="{Binding ListOpacity}"/>
                 </DataTemplate>
             </ListBox.ItemTemplate>
             
