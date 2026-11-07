@@ -13,6 +13,7 @@
                     Height="600"
                     Background="#000000">
                 <components:SelectionFrame x:Name="SelectionFrameControl" IsVisible="False"/>
+                <components:SelectionFrame x:Name="BarTImageFrameControl" IsVisible="False"/>
             </Canvas>
         </Viewbox>
     </Grid>

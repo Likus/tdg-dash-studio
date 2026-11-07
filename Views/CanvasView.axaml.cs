@@ -70,6 +70,16 @@ namespace tdg_dash_studio.Views
         private bool _arrowTipStartShowPreview;
         private bool _arrowTipChanged;
 
+        private int _barTImageResizeHandleIndex = -1;
+        private Point _barTImageResizeStartMouse;
+        private double _barTImageStartWidth;
+        private double _barTImageStartHeight;
+        private double _barTImageStartRotation;
+        private bool _isBarTImageRotating;
+        private double _barTImageRotateStartAngle;
+        private double _barTImageRotateStartPointerAngle;
+        private Point _barTImageRotateCenter;
+
         public CanvasView()
         {
             InitializeComponent();
@@ -81,6 +91,7 @@ namespace tdg_dash_studio.Views
             ElementsCanvas.PointerReleased += OnCanvasPointerReleased;
             SubscribeToResizeHandles();
             SubscribeToRotateHandle();
+            SubscribeToBarTImageFrame();
 
             if (_viewModel != null)
             {
@@ -299,6 +310,9 @@ namespace tdg_dash_studio.Views
 
             ElementsCanvas.Children.Remove(SelectionFrameControl);
             ElementsCanvas.Children.Add(SelectionFrameControl);
+            BarTImageFrameControl.IsVisible = false;
+            ElementsCanvas.Children.Remove(BarTImageFrameControl);
+            ElementsCanvas.Children.Add(BarTImageFrameControl);
             AddArrowGuideToCanvas();
 
             UpdateSelectionFrame();
@@ -342,6 +356,24 @@ namespace tdg_dash_studio.Views
                 e.PropertyName == nameof(ArrowElement.ImageAssetId))
             {
                 visual.Child = CreateArrowVisual(arrowElement);
+            }
+
+            if (element is BarTElement barTElement &&
+                (e.PropertyName == nameof(BarTElement.ImageAssetId) ||
+                 e.PropertyName == nameof(BarTElement.ColorAssetId) ||
+                 e.PropertyName == nameof(BarTElement.ReColor) ||
+                 e.PropertyName == nameof(BarTElement.Orientation) ||
+                 e.PropertyName == nameof(BarTElement.Range) ||
+                 e.PropertyName == nameof(BarTElement.ImageWidth) ||
+                 e.PropertyName == nameof(BarTElement.ImageHeight) ||
+                 e.PropertyName == nameof(BarTElement.ImageRotation) ||
+                 e.PropertyName == nameof(BarTElement.PreviewInput) ||
+                 e.PropertyName == nameof(BarTElement.FirstInput) ||
+                 e.PropertyName == nameof(BarTElement.LastInput) ||
+                 e.PropertyName == nameof(Element.Width) ||
+                 e.PropertyName == nameof(Element.Height)))
+            {
+                visual.Child = CreateBarTVisual(barTElement);
             }
 
             if (element is PictogramElement pictogram &&
@@ -433,6 +465,11 @@ namespace tdg_dash_studio.Views
                 border.Background = Brushes.Transparent;
                 border.Child = CreateArrowVisual(arrowElement);
             }
+            else if (element is BarTElement barTElement)
+            {
+                border.Background = Brushes.Transparent;
+                border.Child = CreateBarTVisual(barTElement);
+            }
             else
             {
                 border.Background = new SolidColorBrush(Color.Parse("#4A90E2"));
@@ -495,6 +532,7 @@ namespace tdg_dash_studio.Views
             if (_viewModel?.SelectedElement == null)
             {
                 SelectionFrameControl.IsVisible = false;
+                BarTImageFrameControl.IsVisible = false;
                 UpdateArrowGuide();
                 return;
             }
@@ -504,6 +542,7 @@ namespace tdg_dash_studio.Views
             if (selected.Page != _viewModel.Editor.CurrentPage)
             {
                 SelectionFrameControl.IsVisible = false;
+                BarTImageFrameControl.IsVisible = false;
                 UpdateArrowGuide();
                 return;
             }
@@ -513,9 +552,10 @@ namespace tdg_dash_studio.Views
             Canvas.SetLeft(SelectionFrameControl, bounds.X);
             Canvas.SetTop(SelectionFrameControl, bounds.Y);
 
-            var canResize = (selected.Anchor == ElementAnchor.TopLeft ||
-                             selected is ArrowElement) &&
-                            selected is not IAutoSizedElement;
+            var canResize = selected is ArrowElement ||
+                            selected is RectangleElement ||
+                            selected is ImageElement ||
+                            selected is PictogramElement;
             var canRotate = selected is IRotatable;
             SelectionFrameControl.UpdateCapabilities(canResize, canRotate);
 
@@ -529,7 +569,58 @@ namespace tdg_dash_studio.Views
                 GetDisplayRotation(selected),
                 pivotLocal);
 
+            UpdateBarTImageFrame();
             UpdateArrowGuide();
+        }
+
+        /// <summary>
+        /// Показывает рамку редактирования картинки BAR_T.
+        /// </summary>
+        private void UpdateBarTImageFrame()
+        {
+            if (_viewModel?.SelectedElement is not BarTElement barT ||
+                barT.ImageWidth <= 0 ||
+                barT.ImageHeight <= 0 ||
+                barT.Page != _viewModel.Editor.CurrentPage)
+            {
+                BarTImageFrameControl.IsVisible = false;
+                return;
+            }
+
+            var (left, top) = GetBarTImageTopLeft(barT);
+
+            BarTImageFrameControl.IsVisible = true;
+            Canvas.SetLeft(BarTImageFrameControl, left);
+            Canvas.SetTop(BarTImageFrameControl, top);
+            BarTImageFrameControl.UpdateCapabilities(true, true);
+            BarTImageFrameControl.UpdatePosition(
+                barT.ImageWidth,
+                barT.ImageHeight,
+                barT.ImageRotation);
+        }
+
+        /// <summary>
+        /// Левый верхний угол неотрисованной картинки BAR_T на холсте.
+        /// </summary>
+        private static (double Left, double Top) GetBarTImageTopLeft(BarTElement barT)
+        {
+            double progress = BarTPreviewService.GetProgress(barT);
+            double range = Math.Max(0, barT.Range);
+            double travel = progress * range;
+
+            var (boundsWidth, boundsHeight) = barT.GetImageBounds();
+            if (boundsWidth <= 0 || boundsHeight <= 0)
+            {
+                boundsWidth = barT.ImageWidth;
+                boundsHeight = barT.ImageHeight;
+            }
+
+            double offsetX = (boundsWidth - barT.ImageWidth) / 2.0;
+            double offsetY = (boundsHeight - barT.ImageHeight) / 2.0;
+
+            return (
+                barT.X + (barT.Orientation == BarOrientation.Horizontal ? travel : 0) + offsetX,
+                barT.Y + (barT.Orientation == BarOrientation.Vertical ? travel : 0) + offsetY);
         }
 
         /// <summary>
@@ -1086,6 +1177,187 @@ namespace tdg_dash_studio.Views
         }
 
         /// <summary>
+        /// Подписывается на маркеры рамки картинки BAR_T.
+        /// </summary>
+        private void SubscribeToBarTImageFrame()
+        {
+            foreach (var handle in BarTImageFrameControl.Handles)
+            {
+                handle.PointerPressed += OnBarTImageResizeHandlePressed;
+                handle.PointerMoved += OnBarTImageResizeHandleMoved;
+                handle.PointerReleased += OnBarTImageResizeHandleReleased;
+            }
+
+            var rotateHandle = BarTImageFrameControl.RotateHandle;
+            if (rotateHandle != null)
+            {
+                rotateHandle.PointerPressed += OnBarTImageRotateHandlePressed;
+                rotateHandle.PointerMoved += OnBarTImageRotateHandleMoved;
+                rotateHandle.PointerReleased += OnBarTImageRotateHandleReleased;
+            }
+        }
+
+        private void OnBarTImageResizeHandlePressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (sender is not Border handle) return;
+            if (_viewModel?.SelectedElement is not BarTElement barT) return;
+            if (!e.GetCurrentPoint(ElementsCanvas).Properties.IsLeftButtonPressed) return;
+            if (handle.Tag is not int handleIndex) return;
+
+            _barTImageResizeHandleIndex = handleIndex;
+            _barTImageResizeStartMouse = e.GetPosition(ElementsCanvas);
+            _barTImageStartWidth = barT.ImageWidth;
+            _barTImageStartHeight = barT.ImageHeight;
+            _barTImageStartRotation = barT.ImageRotation;
+
+            e.Pointer.Capture(handle);
+            e.Handled = true;
+        }
+
+        private void OnBarTImageResizeHandleMoved(object? sender, PointerEventArgs e)
+        {
+            if (_barTImageResizeHandleIndex < 0) return;
+            if (_viewModel?.SelectedElement is not BarTElement barT) return;
+            if (!e.GetCurrentPoint(ElementsCanvas).Properties.IsLeftButtonPressed) return;
+
+            var currentMouse = e.GetPosition(ElementsCanvas);
+            double deltaX = currentMouse.X - _barTImageResizeStartMouse.X;
+            double deltaY = currentMouse.Y - _barTImageResizeStartMouse.Y;
+
+            double theta = barT.ImageRotation * Math.PI / 180.0;
+            double cos = Math.Cos(theta);
+            double sin = Math.Sin(theta);
+
+            double localDeltaX = deltaX * cos + deltaY * sin;
+            double localDeltaY = -deltaX * sin + deltaY * cos;
+
+            var (sx, sy) = GetResizeDirection(_barTImageResizeHandleIndex);
+
+            const double minSize = 4.0;
+            double newWidth = Math.Max(minSize, _barTImageStartWidth + sx * localDeltaX);
+            double newHeight = Math.Max(minSize, _barTImageStartHeight + sy * localDeltaY);
+
+            barT.ImageWidth = newWidth;
+            barT.ImageHeight = newHeight;
+
+            e.Handled = true;
+        }
+
+        private void OnBarTImageResizeHandleReleased(object? sender, PointerReleasedEventArgs e)
+        {
+            if (_barTImageResizeHandleIndex < 0 ||
+                _viewModel?.SelectedElement is not BarTElement barT)
+            {
+                return;
+            }
+
+            double widthDelta = Math.Abs(barT.ImageWidth - _barTImageStartWidth);
+            double heightDelta = Math.Abs(barT.ImageHeight - _barTImageStartHeight);
+
+            if (widthDelta > 0.5 || heightDelta > 0.5)
+            {
+                var command = new Services.Commands.TransformBarTImage(
+                    barT,
+                    _barTImageStartWidth,
+                    _barTImageStartHeight,
+                    _barTImageStartRotation,
+                    barT.ImageWidth,
+                    barT.ImageHeight,
+                    barT.ImageRotation);
+
+                _viewModel.Project.History.Execute(command);
+            }
+
+            _barTImageResizeHandleIndex = -1;
+            e.Pointer.Capture(null);
+            e.Handled = true;
+        }
+
+        private void OnBarTImageRotateHandlePressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (sender is not Border handle) return;
+            if (_viewModel?.SelectedElement is not BarTElement barT) return;
+            if (!e.GetCurrentPoint(ElementsCanvas).Properties.IsLeftButtonPressed) return;
+
+            _isBarTImageRotating = true;
+            _barTImageStartWidth = barT.ImageWidth;
+            _barTImageStartHeight = barT.ImageHeight;
+            _barTImageRotateStartAngle = barT.ImageRotation;
+            _barTImageRotateCenter = GetBarTImageCenter(barT);
+            _barTImageRotateStartPointerAngle = GetAngleFromCenter(
+                _barTImageRotateCenter,
+                e.GetPosition(ElementsCanvas));
+
+            e.Pointer.Capture(handle);
+            e.Handled = true;
+        }
+
+        private void OnBarTImageRotateHandleMoved(object? sender, PointerEventArgs e)
+        {
+            if (!_isBarTImageRotating ||
+                _viewModel?.SelectedElement is not BarTElement barT)
+            {
+                return;
+            }
+
+            if (!e.GetCurrentPoint(ElementsCanvas).Properties.IsLeftButtonPressed) return;
+
+            double pointerAngle = GetAngleFromCenter(
+                _barTImageRotateCenter,
+                e.GetPosition(ElementsCanvas));
+            double delta = NormalizeAngleDelta(pointerAngle - _barTImageRotateStartPointerAngle);
+            double newRotation = NormalizeRotation(_barTImageRotateStartAngle + delta);
+
+            barT.ImageRotation = Math.Round(newRotation, 1);
+            e.Handled = true;
+        }
+
+        private void OnBarTImageRotateHandleReleased(object? sender, PointerReleasedEventArgs e)
+        {
+            if (!_isBarTImageRotating ||
+                _viewModel?.SelectedElement is not BarTElement barT)
+            {
+                return;
+            }
+
+            double delta = Math.Abs(barT.ImageRotation - _barTImageRotateStartAngle);
+            if (delta > 180) delta = 360 - delta;
+
+            if (delta > 0.5)
+            {
+                var command = new Services.Commands.TransformBarTImage(
+                    barT,
+                    _barTImageStartWidth,
+                    _barTImageStartHeight,
+                    _barTImageRotateStartAngle,
+                    barT.ImageWidth,
+                    barT.ImageHeight,
+                    barT.ImageRotation);
+
+                _viewModel.Project.History.Execute(command);
+            }
+
+            _isBarTImageRotating = false;
+            e.Pointer.Capture(null);
+            e.Handled = true;
+        }
+
+        private static Point GetBarTImageCenter(BarTElement barT)
+        {
+            var (left, top) = GetBarTImageTopLeft(barT);
+            return new Point(
+                left + barT.ImageWidth / 2.0,
+                top + barT.ImageHeight / 2.0);
+        }
+
+        private static double GetAngleFromCenter(Point center, Point pointer)
+        {
+            double dx = pointer.X - center.X;
+            double dy = pointer.Y - center.Y;
+            return Math.Atan2(dy, dx) * (180.0 / Math.PI) + 90.0;
+        }
+
+        /// <summary>
         /// Начало поворота элемента.
         /// </summary>
         private void OnRotateHandlePressed(object? sender, PointerPressedEventArgs e)
@@ -1206,6 +1478,97 @@ namespace tdg_dash_studio.Views
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
             };
+        }
+
+        /// <summary>
+        /// Создаёт визуальное представление BAR_T: картинка, перемещаемая
+        /// по диапазону и, при необходимости, перекрашенная.
+        /// </summary>
+        private Control CreateBarTVisual(BarTElement element)
+        {
+            var asset = _viewModel?.Assets.FindImageById(element.ImageAssetId);
+
+            if (asset?.PreviewImage is not { } bitmap)
+            {
+                return new TextBlock
+                {
+                    Text = "Нет изображения",
+                    Foreground = Brushes.Gray,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+            }
+
+            var colorAsset = _viewModel?.Assets.FindColorById(element.ColorAssetId);
+            Control imageVisual;
+            double imageWidth = element.ImageWidth > 0
+                ? element.ImageWidth
+                : bitmap.Size.Width;
+            double imageHeight = element.ImageHeight > 0
+                ? element.ImageHeight
+                : bitmap.Size.Height;
+
+            if (element.ReColor && colorAsset?.Brush is { } brush)
+            {
+                imageVisual = new Border
+                {
+                    Width = imageWidth,
+                    Height = imageHeight,
+                    Background = brush,
+                    OpacityMask = new ImageBrush
+                    {
+                        Source = bitmap,
+                        Stretch = Stretch.Fill
+                    },
+                    IsHitTestVisible = false
+                };
+            }
+            else
+            {
+                imageVisual = new Image
+                {
+                    Source = bitmap,
+                    Width = imageWidth,
+                    Height = imageHeight,
+                    Stretch = Stretch.Fill,
+                    IsHitTestVisible = false
+                };
+            }
+
+            imageVisual.RenderTransform = new RotateTransform(element.ImageRotation);
+            imageVisual.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
+
+            double progress = BarTPreviewService.GetProgress(element);
+            double range = Math.Max(0, element.Range);
+
+            var (boundsWidth, boundsHeight) = element.GetImageBounds();
+            if (boundsWidth <= 0 || boundsHeight <= 0)
+            {
+                boundsWidth = imageWidth;
+                boundsHeight = imageHeight;
+            }
+
+            double offsetX = (boundsWidth - imageWidth) / 2.0;
+            double offsetY = (boundsHeight - imageHeight) / 2.0;
+
+            var canvas = new Canvas
+            {
+                Width = element.Width,
+                Height = element.Height,
+                IsHitTestVisible = false
+            };
+
+            double travel = progress * range;
+
+            Canvas.SetLeft(
+                imageVisual,
+                (element.Orientation == BarOrientation.Horizontal ? travel : 0) + offsetX);
+            Canvas.SetTop(
+                imageVisual,
+                (element.Orientation == BarOrientation.Vertical ? travel : 0) + offsetY);
+
+            canvas.Children.Add(imageVisual);
+            return canvas;
         }
 
         /// <summary>

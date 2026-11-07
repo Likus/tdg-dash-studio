@@ -96,6 +96,9 @@ namespace tdg_dash_studio.ViewModels
                     OnPropertyChanged(nameof(IsDigitSelected));
                     OnPropertyChanged(nameof(IsArrowSelected));
                     OnPropertyChanged(nameof(SelectedArrowPreviewEnabled));
+                    OnPropertyChanged(nameof(IsBarTSelected));
+                    OnPropertyChanged(nameof(SelectedBarTOrientationIndex));
+                    OnPropertyChanged(nameof(SelectedBarTReColor));
                     OnPropertyChanged(nameof(IsGradientMode));
                     OnPropertyChanged(nameof(SelectedElementImage));
                     OnPropertyChanged(nameof(SelectedElementColor));
@@ -131,6 +134,12 @@ namespace tdg_dash_studio.ViewModels
 
             if (e.PropertyName == nameof(ArrowElement.ShowSignalPreview))
                 OnPropertyChanged(nameof(SelectedArrowPreviewEnabled));
+
+            if (e.PropertyName == nameof(BarTElement.Orientation))
+                OnPropertyChanged(nameof(SelectedBarTOrientationIndex));
+
+            if (e.PropertyName == nameof(BarTElement.ReColor))
+                OnPropertyChanged(nameof(SelectedBarTReColor));
 
             if (element is not RectangleElement rectangle) return;
 
@@ -179,6 +188,79 @@ namespace tdg_dash_studio.ViewModels
         public bool IsPictogramSelected => SelectedElement?.Type == ElementType.Pictogram;
         public bool IsDigitSelected => SelectedElement?.Type == ElementType.Digit;
         public bool IsArrowSelected => SelectedElement?.Type == ElementType.Arrow;
+        public bool IsBarTSelected => SelectedElement?.Type == ElementType.BarT;
+
+        /// <summary>
+        /// Варианты ориентации BAR_T.
+        /// </summary>
+        public string[] BarTOrientationOptions { get; } =
+        {
+            "Горизонтально",
+            "Вертикально"
+        };
+
+        /// <summary>
+        /// Выбранная ориентация BAR_T.
+        /// </summary>
+        public int SelectedBarTOrientationIndex
+        {
+            get => SelectedElement is BarTElement bar
+                ? (int)bar.Orientation
+                : 0;
+            set
+            {
+                if (SelectedElement is not BarTElement bar ||
+                    value < 0 ||
+                    value >= BarTOrientationOptions.Length)
+                {
+                    return;
+                }
+
+                var newOrientation = (BarOrientation)value;
+                if (bar.Orientation == newOrientation)
+                    return;
+
+                var command = new ChangeProperty<BarOrientation>(
+                    bar,
+                    (el, v) =>
+                    {
+                        var target = (BarTElement)el;
+                        target.Orientation = v;
+                    },
+                    bar.Orientation,
+                    newOrientation,
+                    nameof(BarTElement.Orientation));
+
+                _history.Execute(command);
+                OnPropertyChanged(nameof(SelectedBarTOrientationIndex));
+            }
+        }
+
+        /// <summary>
+        /// Применять ли перекраску BAR_T.
+        /// </summary>
+        public bool SelectedBarTReColor
+        {
+            get => SelectedElement is BarTElement bar && bar.ReColor;
+            set
+            {
+                if (SelectedElement is not BarTElement bar ||
+                    bar.ReColor == value)
+                {
+                    return;
+                }
+
+                var command = new ChangeProperty<bool>(
+                    bar,
+                    (el, v) => ((BarTElement)el).ReColor = v,
+                    bar.ReColor,
+                    value,
+                    nameof(BarTElement.ReColor));
+
+                _history.Execute(command);
+                OnPropertyChanged(nameof(SelectedBarTReColor));
+            }
+        }
 
         /// <summary>
         /// Добавлять ли сигнальный поворот к предпросмотру стрелки.
@@ -232,24 +314,38 @@ namespace tdg_dash_studio.ViewModels
             if (oldId == newId)
                 return;
 
+            var size = asset?.PreviewImage?.Size;
+
+            if (SelectedElement is BarTElement barT)
+            {
+                var barTCommand = new ChangeBarTImage(
+                    barT,
+                    oldId,
+                    newId,
+                    size?.Width ?? 0,
+                    size?.Height ?? 0);
+
+                _history.Execute(barTCommand);
+                OnPropertyChanged(nameof(SelectedElementImage));
+                return;
+            }
+
             double? naturalWidth = null;
             double? naturalHeight = null;
             double? naturalPivotX = null;
             double? naturalPivotY = null;
 
-            if (!string.IsNullOrEmpty(newId) && string.IsNullOrEmpty(oldId))
+            if (size is { } bitmapSize &&
+                !string.IsNullOrEmpty(newId) &&
+                string.IsNullOrEmpty(oldId))
             {
-                var size = asset?.PreviewImage?.Size;
-                if (size is { } bitmapSize)
-                {
-                    naturalWidth = bitmapSize.Width;
-                    naturalHeight = bitmapSize.Height;
+                naturalWidth = bitmapSize.Width;
+                naturalHeight = bitmapSize.Height;
 
-                    if (SelectedElement is ArrowElement)
-                    {
-                        naturalPivotX = bitmapSize.Width / 2.0;
-                        naturalPivotY = bitmapSize.Height / 2.0;
-                    }
+                if (SelectedElement is ArrowElement)
+                {
+                    naturalPivotX = bitmapSize.Width / 2.0;
+                    naturalPivotY = bitmapSize.Height / 2.0;
                 }
             }
 
@@ -801,6 +897,19 @@ namespace tdg_dash_studio.ViewModels
                         return true;
                     }
 
+                    if (SelectedElement is BarTElement barTElement)
+                    {
+                        var command = new ChangeProperty<string>(
+                            barTElement,
+                            (el, value) => ((BarTElement)el).Input = value,
+                            barTElement.Input,
+                            rawValue,
+                            "Input");
+
+                        _history.Execute(command);
+                        return true;
+                    }
+
                     return false;
                 }
 
@@ -926,9 +1035,6 @@ namespace tdg_dash_studio.ViewModels
                 case nameof(ArrowElement.FirstInput):
                 case nameof(ArrowElement.LastInput):
                 {
-                    if (SelectedElement is not ArrowElement arrow)
-                        return false;
-
                     if (!TryParseFinite(rawValue, 1_000_000, out double inputValue))
                     {
                         _notificationService.ShowError("Значение входа должно быть числом от -1000000 до 1000000");
@@ -936,43 +1042,169 @@ namespace tdg_dash_studio.ViewModels
                     }
 
                     bool isFirst = propertyName == nameof(ArrowElement.FirstInput);
-                    double old = isFirst ? arrow.FirstInput : arrow.LastInput;
 
-                    var command = new ChangeProperty<double>(
-                        arrow,
-                        (el, v) =>
-                        {
-                            var target = (ArrowElement)el;
-                            if (isFirst)
-                                target.FirstInput = v;
-                            else
-                                target.LastInput = v;
-                        },
-                        old,
-                        inputValue,
-                        propertyName);
+                    if (SelectedElement is ArrowElement arrow)
+                    {
+                        double old = isFirst ? arrow.FirstInput : arrow.LastInput;
 
-                    _history.Execute(command);
-                    return true;
+                        var command = new ChangeProperty<double>(
+                            arrow,
+                            (el, v) =>
+                            {
+                                var target = (ArrowElement)el;
+                                if (isFirst)
+                                    target.FirstInput = v;
+                                else
+                                    target.LastInput = v;
+                            },
+                            old,
+                            inputValue,
+                            propertyName);
+
+                        _history.Execute(command);
+                        return true;
+                    }
+
+                    if (SelectedElement is BarTElement barT)
+                    {
+                        double old = isFirst ? barT.FirstInput : barT.LastInput;
+
+                        var command = new ChangeProperty<double>(
+                            barT,
+                            (el, v) =>
+                            {
+                                var target = (BarTElement)el;
+                                if (isFirst)
+                                    target.FirstInput = v;
+                                else
+                                    target.LastInput = v;
+                            },
+                            old,
+                            inputValue,
+                            propertyName);
+
+                        _history.Execute(command);
+                        return true;
+                    }
+
+                    return false;
                 }
 
                 case nameof(ArrowElement.PreviewInput):
                 {
-                    if (SelectedElement is not ArrowElement arrow)
-                        return false;
-
                     if (!TryParseFinite(rawValue, 1_000_000, out double previewInput))
                     {
                         _notificationService.ShowError("Тестовый вход должен быть числом от -1000000 до 1000000");
                         return false;
                     }
 
+                    if (SelectedElement is ArrowElement arrow)
+                    {
+                        var command = new ChangeProperty<double>(
+                            arrow,
+                            (el, v) => ((ArrowElement)el).PreviewInput = v,
+                            arrow.PreviewInput,
+                            previewInput,
+                            "PreviewInput");
+                        _history.Execute(command);
+                        return true;
+                    }
+
+                    if (SelectedElement is BarTElement barT)
+                    {
+                        var command = new ChangeProperty<double>(
+                            barT,
+                            (el, v) => ((BarTElement)el).PreviewInput = v,
+                            barT.PreviewInput,
+                            previewInput,
+                            "PreviewInput");
+                        _history.Execute(command);
+                        return true;
+                    }
+
+                    return false;
+                }
+
+                case nameof(BarTElement.Range):
+                {
+                    if (SelectedElement is not BarTElement barT)
+                        return false;
+
+                    if (!TryParseFinite(rawValue, 100_000, out double range) || range < 0)
+                    {
+                        _notificationService.ShowError("Диапазон должен быть числом от 0 до 100000");
+                        return false;
+                    }
+
                     var command = new ChangeProperty<double>(
-                        arrow,
-                        (el, v) => ((ArrowElement)el).PreviewInput = v,
-                        arrow.PreviewInput,
-                        previewInput,
-                        "PreviewInput");
+                        barT,
+                        (el, v) =>
+                        {
+                            var target = (BarTElement)el;
+                            target.Range = v;
+                        },
+                        barT.Range,
+                        range,
+                        nameof(BarTElement.Range));
+
+                    _history.Execute(command);
+                    return true;
+                }
+
+                case nameof(BarTElement.ImageWidth):
+                case nameof(BarTElement.ImageHeight):
+                {
+                    if (SelectedElement is not BarTElement barT)
+                        return false;
+
+                    if (!TryParseFinite(rawValue, 100_000, out double sizeValue) || sizeValue <= 0)
+                    {
+                        _notificationService.ShowError("Размер изображения должен быть числом больше нуля");
+                        return false;
+                    }
+
+                    bool isWidth = propertyName == nameof(BarTElement.ImageWidth);
+                    double old = isWidth ? barT.ImageWidth : barT.ImageHeight;
+
+                    var command = new ChangeProperty<double>(
+                        barT,
+                        (el, v) =>
+                        {
+                            var target = (BarTElement)el;
+                            if (isWidth)
+                                target.ImageWidth = v;
+                            else
+                                target.ImageHeight = v;
+                        },
+                        old,
+                        sizeValue,
+                        propertyName);
+
+                    _history.Execute(command);
+                    return true;
+                }
+
+                case nameof(BarTElement.ImageRotation):
+                {
+                    if (SelectedElement is not BarTElement barT)
+                        return false;
+
+                    if (!TryParseFinite(rawValue, 100_000, out double imageRotation))
+                    {
+                        _notificationService.ShowError("Поворот изображения должен быть числом");
+                        return false;
+                    }
+
+                    imageRotation %= 360;
+                    if (imageRotation < 0) imageRotation += 360;
+
+                    var command = new ChangeProperty<double>(
+                        barT,
+                        (el, v) => ((BarTElement)el).ImageRotation = v,
+                        barT.ImageRotation,
+                        imageRotation,
+                        nameof(BarTElement.ImageRotation));
+
                     _history.Execute(command);
                     return true;
                 }
@@ -1058,6 +1290,7 @@ namespace tdg_dash_studio.ViewModels
                 ElementType.Text => new TextElement(),
                 ElementType.Digit => new DigitElement(),
                 ElementType.Arrow => new ArrowElement(),
+                ElementType.BarT => new BarTElement(),
                 _ => throw new InvalidOperationException($"Тип {type} ещё не реализован.")
             };
 

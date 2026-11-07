@@ -188,6 +188,7 @@ namespace tdg_dash_studio.Services.Export
                     TextElement text => BuildText(context, text),
                     DigitElement digit => BuildDigit(context, digit),
                     ArrowElement arrow => BuildArrow(context, arrow),
+                    BarTElement barT => BuildBarT(context, barT),
                     RectangleElement rectangle => BuildRectangle(context, rectangle),
                     ImageElement image => BuildImage(context, image),
                     PictogramElement pictogram => BuildPictogram(context, pictogram),
@@ -428,6 +429,113 @@ namespace tdg_dash_studio.Services.Export
 
             int bakedIndex = context.AddBakedPivotImage(baked, element.Id);
             return (bakedIndex, baked.PivotX, baked.PivotY);
+        }
+
+        private string? BuildBarT(ExportContext context, BarTElement element)
+        {
+            var asset = context.RequireImage(element.ImageAssetId, element);
+            if (asset is null)
+                return null;
+
+            if (!AreFinite(
+                    element.Range,
+                    element.FirstInput,
+                    element.LastInput,
+                    element.ImageWidth,
+                    element.ImageHeight,
+                    element.ImageRotation) ||
+                element.Range < 0 ||
+                element.ImageWidth < 0 ||
+                element.ImageHeight < 0)
+            {
+                context.Fail(element, "диапазон, размеры и углы должны быть корректными числами.");
+                return null;
+            }
+
+            int imageIndex = AddBarTImage(context, element, asset);
+
+            ColorAsset? color = null;
+            if (element.ReColor)
+            {
+                color = context.RequireColor(element.ColorAssetId, element);
+                if (color is null)
+                    return null;
+            }
+
+            if (string.IsNullOrWhiteSpace(element.Input))
+                context.Warnings.Add($"{Describe(element)}: не задан INPUT.");
+
+            var builder = StartCommand(
+                "BAR_T",
+                element,
+                RoundToInt(element.X),
+                RoundToInt(element.Y));
+
+            builder.Append("|TYPE:")
+                .Append(element.Orientation == BarOrientation.Vertical ? "V" : "H");
+            builder.Append("|W:").Append(RoundToInt(element.Range));
+            builder.Append("|IMAGE:").Append(imageIndex);
+            builder.Append("|FIRST_INPUT:").Append(FormatNumber(element.FirstInput));
+            builder.Append("|LAST_INPUT:").Append(FormatNumber(element.LastInput));
+            builder.Append("|INPUT:").Append(element.Input ?? "");
+
+            if (color is not null)
+                builder.Append("|COLOUR:").Append(context.AddColor(color));
+
+            return FinishCommand(builder, element);
+        }
+
+        /// <summary>
+        /// Добавляет картинку BAR_T в System/. Если размер и поворот
+        /// совпадают с исходником, PNG копируется как есть; иначе
+        /// картинка масштабируется и поворачивается в новый PNG.
+        /// </summary>
+        private int AddBarTImage(ExportContext context, BarTElement element, ImageAsset asset)
+        {
+            if (string.IsNullOrWhiteSpace(asset.FullPath) || !File.Exists(asset.FullPath))
+                throw new FileNotFoundException(
+                    $"файл изображения не найден: \"{asset.FileName}\".",
+                    asset.FullPath);
+
+            using var codec = SKCodec.Create(asset.FullPath)
+                ?? throw new InvalidOperationException(
+                    $"не удалось прочитать изображение \"{asset.FileName}\".");
+
+            int targetWidth = Math.Max(1, RoundToInt(
+                element.ImageWidth > 0 ? element.ImageWidth : codec.Info.Width));
+            int targetHeight = Math.Max(1, RoundToInt(
+                element.ImageHeight > 0 ? element.ImageHeight : codec.Info.Height));
+
+            bool isPng = string.Equals(
+                Path.GetExtension(asset.FullPath),
+                ".png",
+                StringComparison.OrdinalIgnoreCase);
+
+            bool sameSize = codec.Info.Width == targetWidth &&
+                            codec.Info.Height == targetHeight;
+
+            if (isPng && sameSize && IsZeroRotation(element.ImageRotation))
+            {
+                byte[] data = File.ReadAllBytes(asset.FullPath);
+                return context.AddImage(
+                    $"barT:{asset.Id}",
+                    $"{asset.Id}.png",
+                    data);
+            }
+
+            var baked = _baking.Bake(
+                asset.FullPath,
+                0,
+                0,
+                targetWidth,
+                targetHeight,
+                element.ImageRotation,
+                $"barT:{asset.Id}:{targetWidth}x{targetHeight}:{element.ImageRotation:0.###}",
+                cropToCanvas: false);
+
+            return context.AddBakedImage(
+                baked,
+                element.Id);
         }
 
         private string? BuildRectangle(ExportContext context, RectangleElement element)        {

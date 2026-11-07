@@ -73,6 +73,9 @@ namespace tdg_dash_studio.ViewModels
                     case nameof(EditorViewModel.IsDigitSelected):
                     case nameof(EditorViewModel.IsArrowSelected):
                     case nameof(EditorViewModel.SelectedArrowPreviewEnabled):
+                    case nameof(EditorViewModel.IsBarTSelected):
+                    case nameof(EditorViewModel.SelectedBarTOrientationIndex):
+                    case nameof(EditorViewModel.SelectedBarTReColor):
                     case nameof(EditorViewModel.SelectedElementImage):
                     case nameof(EditorViewModel.SelectedElementColor):
                     case nameof(EditorViewModel.SelectedElementFont):
@@ -148,6 +151,18 @@ namespace tdg_dash_studio.ViewModels
         {
             get => EditorVM.SelectedArrowPreviewEnabled;
             set => EditorVM.SelectedArrowPreviewEnabled = value;
+        }
+        public bool IsBarTSelected => EditorVM.IsBarTSelected;
+        public string[] BarTOrientationOptions => EditorVM.BarTOrientationOptions;
+        public int SelectedBarTOrientationIndex
+        {
+            get => EditorVM.SelectedBarTOrientationIndex;
+            set => EditorVM.SelectedBarTOrientationIndex = value;
+        }
+        public bool SelectedBarTReColor
+        {
+            get => EditorVM.SelectedBarTReColor;
+            set => EditorVM.SelectedBarTReColor = value;
         }
         public ImageAsset? SelectedElementImage
         {

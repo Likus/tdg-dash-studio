@@ -431,6 +431,150 @@
                               IsChecked="{Binding SelectedArrowPreviewEnabled, Mode=TwoWay}"/>
                 </StackPanel>
 
+                <StackPanel Spacing="12" IsVisible="{Binding IsBarTSelected}">
+                    <TextBlock Text="Свойства бара (T)" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
+
+                    <TextBlock Text="Картинка перемещается вдоль диапазона. Для горизонтали — по X, для вертикали — по Y."
+                               Foreground="#888888"
+                               FontSize="11"
+                               TextWrapping="Wrap"/>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Изображение" Foreground="#AAAAAA" FontSize="11"/>
+                        <ComboBox ItemsSource="{Binding Images}"
+                                  SelectedItem="{Binding SelectedElementImage, Mode=TwoWay}"
+                                  Background="#1E1E1E"
+                                  Foreground="White"
+                                  BorderBrush="#3F3F46">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:ImageAsset">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Image Source="{Binding PreviewImage}"
+                                               Width="32"
+                                               Height="32"
+                                               Stretch="Uniform"/>
+                                        <TextBlock Text="{Binding FileName}"
+                                                   Foreground="White"
+                                                   VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <StackPanel Grid.Column="0" Spacing="4">
+                            <TextBlock Text="Ширина картинки" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBox x:Name="BarTImageWidthBox"
+                                     Background="#1E1E1E"
+                                     Foreground="White"
+                                     BorderBrush="#3F3F46"
+                                     TextAlignment="Right"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="4">
+                            <TextBlock Text="Высота картинки" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBox x:Name="BarTImageHeightBox"
+                                     Background="#1E1E1E"
+                                     Foreground="White"
+                                     BorderBrush="#3F3F46"
+                                     TextAlignment="Right"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Поворот картинки (°)" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBox x:Name="BarTImageRotationBox"
+                                 Background="#1E1E1E"
+                                 Foreground="White"
+                                 BorderBrush="#3F3F46"
+                                 TextAlignment="Right"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Тип" Foreground="#AAAAAA" FontSize="11"/>
+                        <ComboBox ItemsSource="{Binding BarTOrientationOptions}"
+                                  SelectedIndex="{Binding SelectedBarTOrientationIndex, Mode=TwoWay}"
+                                  Background="#1E1E1E"
+                                  Foreground="White"
+                                  BorderBrush="#3F3F46"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Диапазон (W)" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBox x:Name="BarTRangeBox"
+                                 Background="#1E1E1E"
+                                 Foreground="White"
+                                 BorderBrush="#3F3F46"
+                                 TextAlignment="Right"/>
+                    </StackPanel>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <StackPanel Grid.Column="0" Spacing="4">
+                            <TextBlock Text="Первый вход" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBox x:Name="BarTFirstInputBox"
+                                     Background="#1E1E1E"
+                                     Foreground="White"
+                                     BorderBrush="#3F3F46"
+                                     TextAlignment="Right"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="4">
+                            <TextBlock Text="Последний вход" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBox x:Name="BarTLastInputBox"
+                                     Background="#1E1E1E"
+                                     Foreground="White"
+                                     BorderBrush="#3F3F46"
+                                     TextAlignment="Right"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="INPUT" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBox x:Name="BarTInputBox"
+                                 Background="#1E1E1E"
+                                 Foreground="White"
+                                 BorderBrush="#3F3F46"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Тестовый вход" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBox x:Name="BarTPreviewInputBox"
+                                 Background="#1E1E1E"
+                                 Foreground="White"
+                                 BorderBrush="#3F3F46"
+                                 TextAlignment="Right"/>
+                    </StackPanel>
+
+                    <CheckBox x:Name="BarTReColorCheckBox"
+                              Content="Re Color"
+                              Foreground="#AAAAAA"
+                              IsChecked="{Binding SelectedBarTReColor, Mode=TwoWay}"/>
+
+                    <StackPanel Spacing="4" IsEnabled="{Binding SelectedBarTReColor}">
+                        <TextBlock Text="Цвет" Foreground="#AAAAAA" FontSize="11"/>
+                        <ComboBox ItemsSource="{Binding Colors}"
+                                  SelectedItem="{Binding SelectedElementColor, Mode=TwoWay}"
+                                  Background="#1E1E1E"
+                                  Foreground="White"
+                                  BorderBrush="#3F3F46">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:ColorAsset">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Border Width="20"
+                                                Height="20"
+                                                Background="{Binding Brush}"
+                                                BorderBrush="#3F3F46"
+                                                BorderThickness="1"
+                                                CornerRadius="2"/>
+                                        <TextBlock Text="{Binding Name}"
+                                                   Foreground="White"
+                                                   VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+                </StackPanel>
+
                 <StackPanel Spacing="12" IsVisible="{Binding IsImageSelected}">
                     <TextBlock Text="Свойства изображения" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
 

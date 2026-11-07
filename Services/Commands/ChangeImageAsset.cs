@@ -68,7 +68,8 @@ namespace tdg_dash_studio.Services.Commands
             _newHeight = _resize ? naturalHeight!.Value : _oldHeight;
 
             _pivotElement = element as IPivotElement;
-            _setPivot = _resize &&
+            _setPivot = string.IsNullOrEmpty(_oldId) &&
+                        !string.IsNullOrEmpty(_newId) &&
                         _pivotElement is not null &&
                         pivotX.HasValue &&
                         pivotY.HasValue;
