@@ -6,7 +6,7 @@
 // Отменяет изменение по Escape (не снимая выделение).
 // 
 // Автор: Likus
-// 05.11.2026
+// 07.11.2026
 // ============================================================================
 
 using System;
@@ -29,7 +29,7 @@ namespace tdg_dash_studio.Views.Components
         {
             InitializeComponent();
 
-            foreach (var textBox in new[] { NameBox, XBox, YBox, WidthBox, HeightBox, RotationBox, TextContentBox, FontSizeBox, DigitFontSizeBox, DigitDpsBox, DigitInputBox, DigitPreviewBox })
+            foreach (var textBox in new[] { NameBox, XBox, YBox, WidthBox, HeightBox, RotationBox, TextContentBox, FontSizeBox, DigitFontSizeBox, DigitDpsBox, DigitInputBox, DigitPreviewBox, ArrowXcBox, ArrowYcBox, ArrowFirstAngleBox, ArrowLastAngleBox, ArrowFirstInputBox, ArrowLastInputBox, ArrowInputBox, ArrowPreviewInputBox })
             {
                 if (textBox != null)
                 {
@@ -134,6 +134,16 @@ namespace tdg_dash_studio.Views.Components
                 case nameof(DigitElement.Input):
                 case nameof(DigitElement.PreviewValue):
                     UpdateDigitFields();
+                    UpdateArrowFields();
+                    break;
+                case nameof(ArrowElement.Xc):
+                case nameof(ArrowElement.Yc):
+                case nameof(ArrowElement.FirstAngle):
+                case nameof(ArrowElement.LastAngle):
+                case nameof(ArrowElement.FirstInput):
+                case nameof(ArrowElement.LastInput):
+                case nameof(ArrowElement.PreviewInput):
+                    UpdateArrowFields();
                     break;
                 case nameof(IRotatable.Rotation):
                     if (el is IRotatable rotatable &&
@@ -171,11 +181,15 @@ namespace tdg_dash_studio.Views.Components
             TextContentBox.IsEnabled = el is TextElement;
             UpdateFontSizeField();
             UpdateDigitFields();
+            UpdateArrowFields();
             RotationBox.Text = el is IRotatable rotatable
                 ? rotatable.Rotation.ToString("0.#")
                 : "0";
             RotationPanel.IsVisible = el is IRotatable;
             RotationBox.IsEnabled = el is IRotatable;
+            RotationLabel.Text = el is ArrowElement
+                ? "Базовый поворот (°)"
+                : "Поворот (°)";
         }
 
         /// <summary>
@@ -236,6 +250,34 @@ namespace tdg_dash_studio.Views.Components
             DigitPreviewBox.Text = digit.PreviewValue.ToString("0.####", CultureInfo.InvariantCulture);
         }
 
+        /// <summary>
+        /// Показывает поля ARROW.
+        /// </summary>
+        private void UpdateArrowFields()
+        {
+            if (_vm?.SelectedElement is not ArrowElement arrow)
+            {
+                ArrowXcBox.Text = "";
+                ArrowYcBox.Text = "";
+                ArrowFirstAngleBox.Text = "";
+                ArrowLastAngleBox.Text = "";
+                ArrowFirstInputBox.Text = "";
+                ArrowLastInputBox.Text = "";
+                ArrowInputBox.Text = "";
+                ArrowPreviewInputBox.Text = "";
+                return;
+            }
+
+            ArrowXcBox.Text = arrow.Xc.ToString("0.##", CultureInfo.InvariantCulture);
+            ArrowYcBox.Text = arrow.Yc.ToString("0.##", CultureInfo.InvariantCulture);
+            ArrowFirstAngleBox.Text = arrow.FirstAngle.ToString("0.###", CultureInfo.InvariantCulture);
+            ArrowLastAngleBox.Text = arrow.LastAngle.ToString("0.###", CultureInfo.InvariantCulture);
+            ArrowFirstInputBox.Text = arrow.FirstInput.ToString("0.###", CultureInfo.InvariantCulture);
+            ArrowLastInputBox.Text = arrow.LastInput.ToString("0.###", CultureInfo.InvariantCulture);
+            ArrowInputBox.Text = arrow.Input;
+            ArrowPreviewInputBox.Text = arrow.PreviewInput.ToString("0.###", CultureInfo.InvariantCulture);
+        }
+
         private void TextBox_KeyDown(object? sender, KeyEventArgs e)
         {
             if (sender is not TextBox tb) return;
@@ -278,8 +320,15 @@ namespace tdg_dash_studio.Views.Components
                 "FontSizeBox" => "FontSize",
                 "DigitFontSizeBox" => "FontSize",
                 "DigitDpsBox" => "Dps",
-                "DigitInputBox" => "Input",
+                "DigitInputBox" or "ArrowInputBox" => "Input",
                 "DigitPreviewBox" => "PreviewValue",
+                "ArrowXcBox" => "Xc",
+                "ArrowYcBox" => "Yc",
+                "ArrowFirstAngleBox" => "FirstAngle",
+                "ArrowLastAngleBox" => "LastAngle",
+                "ArrowFirstInputBox" => "FirstInput",
+                "ArrowLastInputBox" => "LastInput",
+                "ArrowPreviewInputBox" => "PreviewInput",
                 _ => throw new InvalidOperationException()
             };
 

@@ -65,7 +65,7 @@
                 </Grid>
 
                 <StackPanel x:Name="RotationPanel" Spacing="4">
-                    <TextBlock Text="Поворот (°)" Foreground="#AAAAAA" FontSize="12"/>
+                    <TextBlock x:Name="RotationLabel" Text="Поворот (°)" Foreground="#AAAAAA" FontSize="12"/>
                     <TextBox x:Name="RotationBox" 
                             Background="#1E1E1E" 
                             Foreground="White" 
@@ -314,6 +314,121 @@
                                  BorderBrush="#3F3F46"
                                  TextAlignment="Right"/>
                     </StackPanel>
+                </StackPanel>
+
+                <StackPanel Spacing="12" IsVisible="{Binding IsArrowSelected}">
+                    <TextBlock Text="Свойства стрелки" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
+
+                    <TextBlock Text="X/Y — точка вращения на холсте, XC/YC — она же внутри изображения. Маркер точки вращения можно тащить по картинке; наконечник линии на холсте задаёт тестовый вход."
+                               Foreground="#888888"
+                               FontSize="11"
+                               TextWrapping="Wrap"/>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Изображение" Foreground="#AAAAAA" FontSize="11"/>
+                        <ComboBox ItemsSource="{Binding Images}"
+                                  SelectedItem="{Binding SelectedElementImage, Mode=TwoWay}"
+                                  Background="#1E1E1E"
+                                  Foreground="White"
+                                  BorderBrush="#3F3F46">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:ImageAsset">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Image Source="{Binding PreviewImage}"
+                                               Width="32"
+                                               Height="32"
+                                               Stretch="Uniform"/>
+                                        <TextBlock Text="{Binding FileName}"
+                                                   Foreground="White"
+                                                   VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+
+                    <Button Content="Размер по изображению"
+                            Click="OnFitImageSizeClick"
+                            HorizontalAlignment="Stretch"/>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <StackPanel Grid.Column="0" Spacing="4">
+                            <TextBlock Text="XC (смещение)" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBox x:Name="ArrowXcBox"
+                                     Background="#1E1E1E"
+                                     Foreground="White"
+                                     BorderBrush="#3F3F46"
+                                     TextAlignment="Right"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="4">
+                            <TextBlock Text="YC (смещение)" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBox x:Name="ArrowYcBox"
+                                     Background="#1E1E1E"
+                                     Foreground="White"
+                                     BorderBrush="#3F3F46"
+                                     TextAlignment="Right"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <StackPanel Grid.Column="0" Spacing="4">
+                            <TextBlock Text="Первый угол" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBox x:Name="ArrowFirstAngleBox"
+                                     Background="#1E1E1E"
+                                     Foreground="White"
+                                     BorderBrush="#3F3F46"
+                                     TextAlignment="Right"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="4">
+                            <TextBlock Text="Последний угол" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBox x:Name="ArrowLastAngleBox"
+                                     Background="#1E1E1E"
+                                     Foreground="White"
+                                     BorderBrush="#3F3F46"
+                                     TextAlignment="Right"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <StackPanel Grid.Column="0" Spacing="4">
+                            <TextBlock Text="Первый вход" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBox x:Name="ArrowFirstInputBox"
+                                     Background="#1E1E1E"
+                                     Foreground="White"
+                                     BorderBrush="#3F3F46"
+                                     TextAlignment="Right"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="4">
+                            <TextBlock Text="Последний вход" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBox x:Name="ArrowLastInputBox"
+                                     Background="#1E1E1E"
+                                     Foreground="White"
+                                     BorderBrush="#3F3F46"
+                                     TextAlignment="Right"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="INPUT" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBox x:Name="ArrowInputBox"
+                                 Background="#1E1E1E"
+                                 Foreground="White"
+                                 BorderBrush="#3F3F46"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Тестовый вход" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBox x:Name="ArrowPreviewInputBox"
+                                 Background="#1E1E1E"
+                                 Foreground="White"
+                                 BorderBrush="#3F3F46"
+                                 TextAlignment="Right"/>
+                    </StackPanel>
+
+                    <CheckBox x:Name="ArrowPreviewCheckBox"
+                              Content="Показывать сигнальный поворот"
+                              Foreground="#AAAAAA"
+                              IsChecked="{Binding SelectedArrowPreviewEnabled, Mode=TwoWay}"/>
                 </StackPanel>
 
                 <StackPanel Spacing="12" IsVisible="{Binding IsImageSelected}">

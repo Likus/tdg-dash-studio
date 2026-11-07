@@ -5,7 +5,7 @@
 // Подписывается на изменения EditorState и обновляет визуальное представление.
 // 
 // Автор: Likus
-// 05.11.2026
+// 07.11.2026
 // ============================================================================
 
 using System;
@@ -14,6 +14,7 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -42,14 +43,42 @@ namespace tdg_dash_studio.Views
         private double _resizeStartY;
         private double _resizeStartWidth;
         private double _resizeStartHeight;
+        private double _resizeStartBoundsX;
+        private double _resizeStartBoundsY;
+        private double _resizeStartXc;
+        private double _resizeStartYc;
         private bool _isRotating = false;
         private double _rotateStartAngle;
+        private double _rotateStartPointerAngle;
+
+        private readonly Line _arrowBaseGuide = new();
+        private readonly Line _arrowDirectionLine = new();
+        private readonly Line _arrowDirectionHeadLeft = new();
+        private readonly Line _arrowDirectionHeadRight = new();
+        private readonly Ellipse _arrowPivotMarker = new();
+        private readonly Ellipse _arrowTipHandle = new();
+
+        private bool _isDraggingPivot;
+        private Point _pivotDragStartMouse;
+        private double _pivotDragStartX;
+        private double _pivotDragStartY;
+        private double _pivotDragStartXc;
+        private double _pivotDragStartYc;
+
+        private bool _isDraggingArrowTip;
+        private double _arrowTipStartPreviewInput;
+        private bool _arrowTipStartShowPreview;
+        private bool _arrowTipChanged;
 
         public CanvasView()
         {
             InitializeComponent();
 
+            CreateArrowGuide();
+
             ElementsCanvas.PointerPressed += OnCanvasClicked;
+            ElementsCanvas.PointerMoved += OnCanvasPointerMoved;
+            ElementsCanvas.PointerReleased += OnCanvasPointerReleased;
             SubscribeToResizeHandles();
             SubscribeToRotateHandle();
 
@@ -66,6 +95,85 @@ namespace tdg_dash_studio.Views
         }
 
         /// <summary>
+        /// Создаёт техническую графику ARROW: направляющую «вверх»,
+        /// линию текущего направления, точку вращения и наконечник.
+        /// </summary>
+        private void CreateArrowGuide()
+        {
+            var guideBrush = new SolidColorBrush(Color.Parse("#8A9BAE"));
+            var directionBrush = new SolidColorBrush(Color.Parse("#4FC3F7"));
+
+            _arrowBaseGuide.Stroke = guideBrush;
+            _arrowBaseGuide.StrokeThickness = 1.2;
+            _arrowBaseGuide.Opacity = 0.55;
+
+            foreach (var line in new[] { _arrowDirectionLine, _arrowDirectionHeadLeft, _arrowDirectionHeadRight })
+            {
+                line.Stroke = directionBrush;
+                line.StrokeThickness = 1.8;
+                line.Opacity = 0.95;
+            }
+
+            foreach (var line in new[] { _arrowBaseGuide, _arrowDirectionLine, _arrowDirectionHeadLeft, _arrowDirectionHeadRight })
+                line.IsHitTestVisible = false;
+
+            _arrowPivotMarker.Width = 12;
+            _arrowPivotMarker.Height = 12;
+            _arrowPivotMarker.Stroke = directionBrush;
+            _arrowPivotMarker.StrokeThickness = 1.6;
+            _arrowPivotMarker.Fill = new SolidColorBrush(Color.Parse("#334FC3F7"));
+            _arrowPivotMarker.IsHitTestVisible = true;
+            _arrowPivotMarker.Cursor = new Cursor(StandardCursorType.SizeAll);
+
+            _arrowTipHandle.Width = 16;
+            _arrowTipHandle.Height = 16;
+            _arrowTipHandle.Stroke = directionBrush;
+            _arrowTipHandle.StrokeThickness = 1.6;
+            _arrowTipHandle.Fill = new SolidColorBrush(Color.Parse("#554FC3F7"));
+            _arrowTipHandle.IsHitTestVisible = true;
+            _arrowTipHandle.Cursor = new Cursor(StandardCursorType.Hand);
+
+            _arrowPivotMarker.PointerPressed += OnArrowPivotPressed;
+            _arrowTipHandle.PointerPressed += OnArrowTipPressed;
+
+            SetArrowGuideVisibility(false);
+        }
+
+        /// <summary>
+        /// Добавляет техническую графику ARROW поверх элементов и рамки.
+        /// </summary>
+        private void AddArrowGuideToCanvas()
+        {
+            var controls = new Control[]
+            {
+                _arrowBaseGuide,
+                _arrowDirectionLine,
+                _arrowDirectionHeadLeft,
+                _arrowDirectionHeadRight,
+                _arrowPivotMarker,
+                _arrowTipHandle
+            };
+
+            foreach (var control in controls)
+                ElementsCanvas.Children.Remove(control);
+
+            foreach (var control in controls)
+                ElementsCanvas.Children.Add(control);
+
+            SetArrowGuideVisibility(false);
+        }
+
+        private void SetArrowGuideVisibility(bool visible)
+        {
+            _arrowBaseGuide.IsVisible = visible;
+            _arrowDirectionLine.IsVisible = visible;
+            _arrowDirectionHeadLeft.IsVisible = visible;
+            _arrowDirectionHeadRight.IsVisible = visible;
+            _arrowPivotMarker.IsVisible = visible;
+            _arrowTipHandle.IsVisible = visible;
+        }
+
+        /// <summary>
         /// Обработчик клика по пустому месту холста.
         /// Сбрасывает выделение, если клик произошёл по самому Canvas (а не по элементу или маркеру).
         /// </summary>
@@ -75,7 +183,48 @@ namespace tdg_dash_studio.Views
             
             if (e.Source == ElementsCanvas)
             {
+                if (_viewModel.SelectedElement is ArrowElement arrow &&
+                    TryBeginArrowHandleDrag(arrow, e.GetPosition(ElementsCanvas), e))
+                {
+                    return;
+                }
+
                 _viewModel.SelectedElement = null;
+                e.Handled = true;
+            }
+        }
+
+        /// <summary>
+        /// Перетаскивание точки вращения или наконечника на уровне холста.
+        /// Работает, даже если техническая графика не получила событие мыши.
+        /// </summary>
+        private void OnCanvasPointerMoved(object? sender, PointerEventArgs e)
+        {
+            if (_isDraggingPivot)
+            {
+                UpdatePivotDrag(e);
+                e.Handled = true;
+            }
+            else if (_isDraggingArrowTip)
+            {
+                UpdateArrowTipDrag(e);
+                e.Handled = true;
+            }
+        }
+
+        /// <summary>
+        /// Завершение перетаскивания технической ручки на уровне холста.
+        /// </summary>
+        private void OnCanvasPointerReleased(object? sender, PointerReleasedEventArgs e)
+        {
+            if (_isDraggingPivot)
+            {
+                FinishPivotDrag(e);
+                e.Handled = true;
+            }
+            else if (_isDraggingArrowTip)
+            {
+                FinishArrowTipDrag(e);
                 e.Handled = true;
             }
         }
@@ -150,6 +299,7 @@ namespace tdg_dash_studio.Views
 
             ElementsCanvas.Children.Remove(SelectionFrameControl);
             ElementsCanvas.Children.Add(SelectionFrameControl);
+            AddArrowGuideToCanvas();
 
             UpdateSelectionFrame();
         }
@@ -169,14 +319,15 @@ namespace tdg_dash_studio.Views
             Canvas.SetLeft(visual, bounds.X);
             Canvas.SetTop(visual, bounds.Y);
 
-            visual.RenderTransform = new RotateTransform(GetRotation(element));
-            visual.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
+            visual.RenderTransform = new RotateTransform(GetDisplayRotation(element));
+            visual.RenderTransformOrigin = GetRotationOrigin(element);
 
             if (visual.Child is TextBlock text &&
                 element is not ImageElement &&
                 element is not PictogramElement &&
                 element is not TextElement &&
-                element is not DigitElement)
+                element is not DigitElement &&
+                element is not ArrowElement)
             {
                 text.Text = element.Name;
             }
@@ -185,6 +336,12 @@ namespace tdg_dash_studio.Views
                 e.PropertyName == nameof(ImageElement.ImageAssetId))
             {
                 visual.Child = CreateImageVisual(imageElement);
+            }
+
+            if (element is ArrowElement arrowElement &&
+                e.PropertyName == nameof(ArrowElement.ImageAssetId))
+            {
+                visual.Child = CreateArrowVisual(arrowElement);
             }
 
             if (element is PictogramElement pictogram &&
@@ -271,6 +428,11 @@ namespace tdg_dash_studio.Views
                 border.Background = Brushes.Transparent;
                 border.Child = CreateDigitVisual(digitElement);
             }
+            else if (element is ArrowElement arrowElement)
+            {
+                border.Background = Brushes.Transparent;
+                border.Child = CreateArrowVisual(arrowElement);
+            }
             else
             {
                 border.Background = new SolidColorBrush(Color.Parse("#4A90E2"));
@@ -288,8 +450,8 @@ namespace tdg_dash_studio.Views
             Canvas.SetLeft(border, bounds.X);
             Canvas.SetTop(border, bounds.Y);
 
-            border.RenderTransform = new RotateTransform(GetRotation(element));
-            border.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
+            border.RenderTransform = new RotateTransform(GetDisplayRotation(element));
+            border.RenderTransformOrigin = GetRotationOrigin(element);
 
             border.PointerPressed += (sender, e) => OnElementPointerPressed(element, border, e);
             border.PointerMoved += (sender, e) => OnElementDragMoved(e);
@@ -305,6 +467,13 @@ namespace tdg_dash_studio.Views
         {
             if (_viewModel == null) return;
             if (!e.GetCurrentPoint(ElementsCanvas).Properties.IsLeftButtonPressed) return;
+
+            if (element is ArrowElement arrow &&
+                _viewModel.SelectedElement == arrow &&
+                TryBeginArrowHandleDrag(arrow, e.GetPosition(ElementsCanvas), e))
+            {
+                return;
+            }
 
             _viewModel.SelectedElement = element;
 
@@ -326,6 +495,7 @@ namespace tdg_dash_studio.Views
             if (_viewModel?.SelectedElement == null)
             {
                 SelectionFrameControl.IsVisible = false;
+                UpdateArrowGuide();
                 return;
             }
 
@@ -334,6 +504,7 @@ namespace tdg_dash_studio.Views
             if (selected.Page != _viewModel.Editor.CurrentPage)
             {
                 SelectionFrameControl.IsVisible = false;
+                UpdateArrowGuide();
                 return;
             }
 
@@ -342,12 +513,279 @@ namespace tdg_dash_studio.Views
             Canvas.SetLeft(SelectionFrameControl, bounds.X);
             Canvas.SetTop(SelectionFrameControl, bounds.Y);
 
-            var canResize = selected.Anchor == ElementAnchor.TopLeft &&
+            var canResize = (selected.Anchor == ElementAnchor.TopLeft ||
+                             selected is ArrowElement) &&
                             selected is not IAutoSizedElement;
             var canRotate = selected is IRotatable;
             SelectionFrameControl.UpdateCapabilities(canResize, canRotate);
 
-            SelectionFrameControl.UpdatePosition(bounds.Width, bounds.Height, GetRotation(selected));
+            Point? pivotLocal = selected is ArrowElement arrow
+                ? new Point(arrow.Xc, arrow.Yc)
+                : null;
+
+            SelectionFrameControl.UpdatePosition(
+                bounds.Width,
+                bounds.Height,
+                GetDisplayRotation(selected),
+                pivotLocal);
+
+            UpdateArrowGuide();
+        }
+
+        /// <summary>
+        /// Показывает направляющую и точку вращения для выделенной стрелки.
+        /// </summary>
+        private void UpdateArrowGuide()
+        {
+            if (_viewModel?.SelectedElement is not ArrowElement arrow ||
+                arrow.Page != _viewModel.Editor.CurrentPage)
+            {
+                SetArrowGuideVisibility(false);
+                return;
+            }
+
+            SetArrowGuideVisibility(true);
+
+            double pivotX = arrow.X;
+            double pivotY = arrow.Y;
+            double baseLength = Math.Clamp(arrow.Height * 0.9, 60, 180);
+            double directionLength = Math.Clamp(baseLength + 40, 100, 220);
+
+            _arrowBaseGuide.StartPoint = new Point(pivotX, pivotY);
+            _arrowBaseGuide.EndPoint = new Point(pivotX, pivotY - baseLength);
+
+            double signalAngle = ArrowPreviewService.GetSignalAngle(arrow);
+            double angleRadians = signalAngle * Math.PI / 180.0;
+            double dirX = Math.Sin(angleRadians);
+            double dirY = -Math.Cos(angleRadians);
+
+            double tipX = pivotX + dirX * directionLength;
+            double tipY = pivotY + dirY * directionLength;
+
+            _arrowDirectionLine.StartPoint = new Point(pivotX, pivotY);
+            _arrowDirectionLine.EndPoint = new Point(tipX, tipY);
+
+            double perpX = -dirY;
+            double perpY = dirX;
+            const double headLength = 10;
+            const double headWidth = 5;
+
+            _arrowDirectionHeadLeft.StartPoint = new Point(tipX, tipY);
+            _arrowDirectionHeadLeft.EndPoint = new Point(
+                tipX - dirX * headLength + perpX * headWidth,
+                tipY - dirY * headLength + perpY * headWidth);
+
+            _arrowDirectionHeadRight.StartPoint = new Point(tipX, tipY);
+            _arrowDirectionHeadRight.EndPoint = new Point(
+                tipX - dirX * headLength - perpX * headWidth,
+                tipY - dirY * headLength - perpY * headWidth);
+
+            Canvas.SetLeft(_arrowPivotMarker, pivotX - _arrowPivotMarker.Width / 2.0);
+            Canvas.SetTop(_arrowPivotMarker, pivotY - _arrowPivotMarker.Height / 2.0);
+
+            Canvas.SetLeft(_arrowTipHandle, tipX - _arrowTipHandle.Width / 2.0);
+            Canvas.SetTop(_arrowTipHandle, tipY - _arrowTipHandle.Height / 2.0);
+        }
+
+        /// <summary>
+        /// Начало перетаскивания точки вращения стрелки.
+        /// </summary>
+        private void OnArrowPivotPressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (_viewModel?.SelectedElement is not ArrowElement arrow) return;
+            if (!e.GetCurrentPoint(ElementsCanvas).Properties.IsLeftButtonPressed) return;
+
+            StartPivotDrag(arrow, e.GetPosition(ElementsCanvas), e);
+        }
+
+        /// <summary>
+        /// Начало перетаскивания наконечника: тестовый вход стрелки.
+        /// </summary>
+        private void OnArrowTipPressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (_viewModel?.SelectedElement is not ArrowElement arrow) return;
+            if (!e.GetCurrentPoint(ElementsCanvas).Properties.IsLeftButtonPressed) return;
+
+            StartArrowTipDrag(arrow, e);
+        }
+
+        /// <summary>
+        /// Проверяет попадание в точку вращения или наконечник и начинает drag.
+        /// Используется как запасной путь, если техническая графика не получила
+        /// событие мыши напрямую.
+        /// </summary>
+        private bool TryBeginArrowHandleDrag(
+            ArrowElement arrow,
+            Point pointer,
+            PointerPressedEventArgs e)
+        {
+            if (!e.GetCurrentPoint(ElementsCanvas).Properties.IsLeftButtonPressed)
+                return false;
+
+            var pivot = new Point(arrow.X, arrow.Y);
+            if (Distance(pointer, pivot) <= 10)
+            {
+                StartPivotDrag(arrow, pointer, e);
+                return true;
+            }
+
+            if (Distance(pointer, GetArrowTipPoint(arrow)) <= 12)
+            {
+                StartArrowTipDrag(arrow, e);
+                return true;
+            }
+
+            return false;
+        }
+
+        private void StartPivotDrag(ArrowElement arrow, Point pointer, PointerEventArgs e)
+        {
+            _isDraggingPivot = true;
+            _pivotDragStartMouse = pointer;
+            _pivotDragStartX = arrow.X;
+            _pivotDragStartY = arrow.Y;
+            _pivotDragStartXc = arrow.Xc;
+            _pivotDragStartYc = arrow.Yc;
+
+            e.Pointer.Capture(ElementsCanvas);
+            e.Handled = true;
+        }
+
+        private void StartArrowTipDrag(ArrowElement arrow, PointerEventArgs e)
+        {
+            _isDraggingArrowTip = true;
+            _arrowTipStartPreviewInput = arrow.PreviewInput;
+            _arrowTipStartShowPreview = arrow.ShowSignalPreview;
+            _arrowTipChanged = false;
+
+            e.Pointer.Capture(ElementsCanvas);
+            e.Handled = true;
+        }
+
+        private void UpdatePivotDrag(PointerEventArgs e)
+        {
+            if (_viewModel?.SelectedElement is not ArrowElement arrow)
+                return;
+
+            var currentMouse = e.GetPosition(ElementsCanvas);
+            double dx = currentMouse.X - _pivotDragStartMouse.X;
+            double dy = currentMouse.Y - _pivotDragStartMouse.Y;
+
+            // Двигаем точку вращения внутри картинки, а не сам элемент:
+            // левый верхний угол изображения остаётся на месте.
+            arrow.Xc = _pivotDragStartXc + dx;
+            arrow.Yc = _pivotDragStartYc + dy;
+            arrow.X = _pivotDragStartX + dx;
+            arrow.Y = _pivotDragStartY + dy;
+        }
+
+        private void FinishPivotDrag(PointerReleasedEventArgs e)
+        {
+            if (_viewModel?.SelectedElement is ArrowElement arrow)
+            {
+                double dx = Math.Abs(arrow.Xc - _pivotDragStartXc);
+                double dy = Math.Abs(arrow.Yc - _pivotDragStartYc);
+
+                if (dx > 0.5 || dy > 0.5)
+                {
+                    var command = new Services.Commands.MoveArrowPivot(
+                        arrow,
+                        _pivotDragStartX,
+                        _pivotDragStartY,
+                        _pivotDragStartXc,
+                        _pivotDragStartYc,
+                        arrow.X,
+                        arrow.Y,
+                        arrow.Xc,
+                        arrow.Yc);
+
+                    _viewModel.Project.History.Execute(command);
+                }
+            }
+
+            _isDraggingPivot = false;
+            e.Pointer.Capture(null);
+        }
+
+        private void UpdateArrowTipDrag(PointerEventArgs e)
+        {
+            if (_viewModel?.SelectedElement is not ArrowElement arrow)
+                return;
+
+            double pointerAngle = GetPointerAngle(arrow, e.GetPosition(ElementsCanvas));
+            double signalAngle = GetSignalAngleForPointer(arrow, pointerAngle);
+            double previewInput = SignalAngleToPreviewInput(arrow, signalAngle);
+
+            arrow.PreviewInput = previewInput;
+            arrow.ShowSignalPreview = true;
+
+            _arrowTipChanged = true;
+        }
+
+        private void FinishArrowTipDrag(PointerReleasedEventArgs e)
+        {
+            if (_viewModel?.SelectedElement is ArrowElement arrow && _arrowTipChanged)
+            {
+                var command = new Services.Commands.SetArrowPreview(
+                    arrow,
+                    _arrowTipStartShowPreview,
+                    arrow.ShowSignalPreview,
+                    _arrowTipStartPreviewInput,
+                    arrow.PreviewInput);
+
+                _viewModel.Project.History.Execute(command);
+            }
+
+            _isDraggingArrowTip = false;
+            e.Pointer.Capture(null);
+        }
+
+        private static Point GetArrowTipPoint(ArrowElement arrow)
+        {
+            double baseLength = Math.Clamp(arrow.Height * 0.9, 60, 180);
+            double directionLength = Math.Clamp(baseLength + 40, 100, 220);
+            double angleRadians = ArrowPreviewService.GetSignalAngle(arrow) * Math.PI / 180.0;
+
+            return new Point(
+                arrow.X + Math.Sin(angleRadians) * directionLength,
+                arrow.Y - Math.Cos(angleRadians) * directionLength);
+        }
+
+        private static double Distance(Point a, Point b)
+        {
+            double dx = a.X - b.X;
+            double dy = a.Y - b.Y;
+            return Math.Sqrt(dx * dx + dy * dy);
+        }
+
+        /// <summary>
+        /// Сигнальный угол, соответствующий положению указателя.
+        /// </summary>
+        private static double GetSignalAngleForPointer(ArrowElement arrow, double pointerAngle)
+        {
+            double middleAngle = (arrow.FirstAngle + arrow.LastAngle) / 2.0;
+            double signalAngle = pointerAngle;
+
+            while (signalAngle - middleAngle > 180.0) signalAngle -= 360.0;
+            while (signalAngle - middleAngle < -180.0) signalAngle += 360.0;
+
+            return signalAngle;
+        }
+
+        /// <summary>
+        /// Переводит сигнальный угол в тестовый вход по диапазону.
+        /// </summary>
+        private static double SignalAngleToPreviewInput(ArrowElement arrow, double signalAngle)
+        {
+            double angleRange = arrow.LastAngle - arrow.FirstAngle;
+            if (Math.Abs(angleRange) < 1e-9)
+                return arrow.FirstInput;
+
+            double t = (signalAngle - arrow.FirstAngle) / angleRange;
+            t = Math.Clamp(t, 0.0, 1.0);
+
+            double input = arrow.FirstInput + (arrow.LastInput - arrow.FirstInput) * t;
+            return Math.Round(input, 3);
         }
 
         /// <summary>
@@ -425,6 +863,16 @@ namespace tdg_dash_studio.Views
             _resizeStartWidth = element.Width;
             _resizeStartHeight = element.Height;
 
+            var startBounds = ElementGeometry.GetBounds(element);
+            _resizeStartBoundsX = startBounds.X;
+            _resizeStartBoundsY = startBounds.Y;
+
+            if (element is ArrowElement arrow)
+            {
+                _resizeStartXc = arrow.Xc;
+                _resizeStartYc = arrow.Yc;
+            }
+
             e.Pointer.Capture(handle);
             
             
@@ -445,9 +893,15 @@ namespace tdg_dash_studio.Views
             var deltaY = currentMouse.Y - _resizeStartMouse.Y;
 
             var element = _viewModel.SelectedElement;
+            if (element is ArrowElement arrowElement)
+            {
+                UpdateArrowResize(arrowElement, currentMouse);
+                return;
+            }
+
             if (element.Anchor != ElementAnchor.TopLeft) return;
 
-            double theta = GetRotation(element) * Math.PI / 180.0;
+            double theta = GetDisplayRotation(element) * Math.PI / 180.0;
             double cos = Math.Cos(theta);
             double sin = Math.Sin(theta);
 
@@ -489,6 +943,77 @@ namespace tdg_dash_studio.Views
         }
 
         /// <summary>
+        /// Изменение размера стрелки. Рамка вращается вокруг точки вращения,
+        /// поэтому противоположный маркер удерживается в мировых координатах
+        /// отдельно от логики статических элементов.
+        /// </summary>
+        private void UpdateArrowResize(ArrowElement arrow, Point currentMouse)
+        {
+            double deltaX = currentMouse.X - _resizeStartMouse.X;
+            double deltaY = currentMouse.Y - _resizeStartMouse.Y;
+
+            double theta = GetDisplayRotation(arrow) * Math.PI / 180.0;
+            double cos = Math.Cos(theta);
+            double sin = Math.Sin(theta);
+
+            double localDeltaX = deltaX * cos + deltaY * sin;
+            double localDeltaY = -deltaX * sin + deltaY * cos;
+
+            var (sx, sy) = GetResizeDirection(_resizeHandleIndex);
+
+            const double minSize = 10.0;
+            double newWidth = Math.Max(minSize, _resizeStartWidth + sx * localDeltaX);
+            double newHeight = Math.Max(minSize, _resizeStartHeight + sy * localDeltaY);
+
+            double fractionX = _resizeStartWidth > 0
+                ? _resizeStartXc / _resizeStartWidth
+                : 0.5;
+            double fractionY = _resizeStartHeight > 0
+                ? _resizeStartYc / _resizeStartHeight
+                : 0.5;
+
+            double anchorLocalX = sx > 0
+                ? 0
+                : (sx < 0 ? _resizeStartWidth : _resizeStartWidth / 2.0);
+            double anchorLocalY = sy > 0
+                ? 0
+                : (sy < 0 ? _resizeStartHeight : _resizeStartHeight / 2.0);
+
+            double anchorOffsetX = anchorLocalX - _resizeStartXc;
+            double anchorOffsetY = anchorLocalY - _resizeStartYc;
+
+            double anchorWorldX = _resizeStartBoundsX + _resizeStartXc +
+                                  anchorOffsetX * cos - anchorOffsetY * sin;
+            double anchorWorldY = _resizeStartBoundsY + _resizeStartYc +
+                                  anchorOffsetX * sin + anchorOffsetY * cos;
+
+            double newXc = fractionX * newWidth;
+            double newYc = fractionY * newHeight;
+
+            double newAnchorLocalX = sx > 0
+                ? 0
+                : (sx < 0 ? newWidth : newWidth / 2.0);
+            double newAnchorLocalY = sy > 0
+                ? 0
+                : (sy < 0 ? newHeight : newHeight / 2.0);
+
+            double newAnchorOffsetX = newAnchorLocalX - newXc;
+            double newAnchorOffsetY = newAnchorLocalY - newYc;
+
+            double newLeft = anchorWorldX - newXc -
+                             (newAnchorOffsetX * cos - newAnchorOffsetY * sin);
+            double newTop = anchorWorldY - newYc -
+                            (newAnchorOffsetX * sin + newAnchorOffsetY * cos);
+
+            arrow.Width = newWidth;
+            arrow.Height = newHeight;
+            arrow.Xc = newXc;
+            arrow.Yc = newYc;
+            arrow.X = newLeft + newXc;
+            arrow.Y = newTop + newYc;
+        }
+
+        /// <summary>
         /// Направление изменения размера для маркера.
         /// Sx: -1 — левая сторона, 0 — ширина не меняется, 1 — правая.
         /// Sy: -1 — верхняя сторона, 0 — высота не меняется, 1 — нижняя.
@@ -522,10 +1047,24 @@ namespace tdg_dash_studio.Views
 
             if (dx > 0.5 || dy > 0.5 || dw > 0.5 || dh > 0.5)
             {
+                double? oldXc = null;
+                double? oldYc = null;
+                double? newXc = null;
+                double? newYc = null;
+
+                if (element is ArrowElement arrow)
+                {
+                    oldXc = _resizeStartXc;
+                    oldYc = _resizeStartYc;
+                    newXc = arrow.Xc;
+                    newYc = arrow.Yc;
+                }
+
                 var command = new Services.Commands.ResizeElement(
                     element,
                     _resizeStartX, _resizeStartY, _resizeStartWidth, _resizeStartHeight,
-                    element.X, element.Y, element.Width, element.Height
+                    element.X, element.Y, element.Width, element.Height,
+                    oldXc, oldYc, newXc, newYc
                 );
 
                 _viewModel.Project.History.Execute(command);
@@ -556,6 +1095,9 @@ namespace tdg_dash_studio.Views
 
             _isRotating = true;
             _rotateStartAngle = rotatable.Rotation;
+            _rotateStartPointerAngle = GetPointerAngle(
+                _viewModel.SelectedElement!,
+                e.GetPosition(ElementsCanvas));
 
             if (sender is Border handle)
             {
@@ -574,18 +1116,14 @@ namespace tdg_dash_studio.Views
             if (!e.GetCurrentPoint(ElementsCanvas).Properties.IsLeftButtonPressed) return;
 
             var element = _viewModel.SelectedElement;
-            
-            double centerX = element.X + element.Width / 2.0;
-            double centerY = element.Y + element.Height / 2.0;
+            double currentPointerAngle = GetPointerAngle(
+                element!,
+                e.GetPosition(ElementsCanvas));
 
-            var currentMouse = e.GetPosition(ElementsCanvas);
-            double dx = currentMouse.X - centerX;
-            double dy = currentMouse.Y - centerY;
+            double delta = NormalizeAngleDelta(currentPointerAngle - _rotateStartPointerAngle);
+            double newRotation = NormalizeRotation(_rotateStartAngle + delta);
 
-            double angleRadians = Math.Atan2(dy, dx);
-            double angleDegrees = angleRadians * (180.0 / Math.PI) + 90.0;
-
-            rotatable.Rotation = Math.Round(angleDegrees, 1);
+            rotatable.Rotation = Math.Round(newRotation, 1);
         }
 
         /// <summary>
@@ -622,6 +1160,32 @@ namespace tdg_dash_studio.Views
         /// Создаёт визуальное представление изображения.
         /// </summary>
         private Control CreateImageVisual(ImageElement element)
+        {
+            var asset = _viewModel?.Assets.FindImageById(element.ImageAssetId);
+
+            if (asset?.PreviewImage is { } bitmap)
+            {
+                return new Image
+                {
+                    Source = bitmap,
+                    Stretch = Stretch.Fill,
+                    IsHitTestVisible = false
+                };
+            }
+
+            return new TextBlock
+            {
+                Text = "Нет изображения",
+                Foreground = Brushes.Gray,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+        }
+
+        /// <summary>
+        /// Создаёт визуальное представление изображения стрелки.
+        /// </summary>
+        private Control CreateArrowVisual(ArrowElement element)
         {
             var asset = _viewModel?.Assets.FindImageById(element.ImageAssetId);
 
@@ -779,10 +1343,74 @@ namespace tdg_dash_studio.Views
         }
 
         /// <summary>
-        /// Возвращает угол поворота элемента или 0, если тип не поддерживает поворот.
+        /// Возвращает угол отображения элемента с учётом сигнального
+        /// предпросмотра ARROW.
         /// </summary>
-        private static double GetRotation(Element element) =>
-            element is IRotatable rotatable ? rotatable.Rotation : 0;
+        private static double GetDisplayRotation(Element element) => element switch
+        {
+            ArrowElement arrow => ArrowPreviewService.GetDisplayAngle(arrow),
+            IRotatable rotatable => rotatable.Rotation,
+            _ => 0
+        };
+
+        /// <summary>
+        /// Точка, вокруг которой вращается элемент.
+        /// У ARROW это X/Y на холсте; у остальных — центр рамки.
+        /// </summary>
+        private static Point GetRotationCenter(Element element)
+        {
+            if (element.Anchor == ElementAnchor.Pivot)
+                return new Point(element.X, element.Y);
+
+            return new Point(
+                element.X + element.Width / 2.0,
+                element.Y + element.Height / 2.0);
+        }
+
+        /// <summary>
+        /// Угол указателя относительно точки вращения, отсчитанный от
+        /// вертикали вверх по часовой стрелке.
+        /// </summary>
+        private static double GetPointerAngle(Element element, Point pointer)
+        {
+            var center = GetRotationCenter(element);
+            double dx = pointer.X - center.X;
+            double dy = pointer.Y - center.Y;
+
+            return Math.Atan2(dy, dx) * (180.0 / Math.PI) + 90.0;
+        }
+
+        private static double NormalizeAngleDelta(double delta)
+        {
+            while (delta > 180.0) delta -= 360.0;
+            while (delta <= -180.0) delta += 360.0;
+            return delta;
+        }
+
+        private static double NormalizeRotation(double rotation)
+        {
+            double result = rotation % 360.0;
+            if (result < 0) result += 360.0;
+            return result;
+        }
+
+        /// <summary>
+        /// Возвращает точку вращения внутри рамки элемента.
+        /// </summary>
+        private static RelativePoint GetRotationOrigin(Element element)
+        {
+            if (element is ArrowElement arrow &&
+                arrow.Width > 0 &&
+                arrow.Height > 0)
+            {
+                return new RelativePoint(
+                    arrow.Xc / arrow.Width,
+                    arrow.Yc / arrow.Height,
+                    RelativeUnit.Relative);
+            }
+
+            return new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
+        }
 
         /// <summary>
         /// Получает кисть (Brush) для заливки прямоугольника на основе его свойств.

@@ -4,7 +4,7 @@
 // Реестр типов элементов.
 // 
 // Автор: Likus
-// 05.11.2026
+// 07.11.2026
 // ============================================================================
 
 using System.Collections.Generic;
@@ -72,7 +72,17 @@ namespace tdg_dash_studio.Services
                 RotationPolicy = RotationPolicy.Baked
             });
 
-            Register(new ElementTypeDescriptor { Type = ElementType.Arrow, DisplayName = "Стрелка", Icon = "➡️", RequiresImage = true, RotationPolicy = RotationPolicy.BakedBasePlusSignal });
+            Register(new ElementTypeDescriptor
+            {
+                Type = ElementType.Arrow,
+                DisplayName = "Стрелка",
+                Icon = "➡️",
+                IsImplemented = true,
+                DefaultWidth = 100,
+                DefaultHeight = 100,
+                RequiresImage = true,
+                RotationPolicy = RotationPolicy.BakedBasePlusSignal
+            });
             Register(new ElementTypeDescriptor { Type = ElementType.BarT, DisplayName = "Бар (T)", Icon = "▬", RequiresImage = true });
             Register(new ElementTypeDescriptor { Type = ElementType.BarL, DisplayName = "Бар (L)", Icon = "☰", RequiresImage = true });
             Register(new ElementTypeDescriptor { Type = ElementType.BarS, DisplayName = "Бар (S)", Icon = "◔", RequiresColor = true, RotationPolicy = RotationPolicy.AnglesOnly });

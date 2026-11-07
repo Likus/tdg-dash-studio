@@ -4,7 +4,7 @@
 // Управляет выделением элементов, их свойствами и манипуляциями на холсте.
 // 
 // Автор: Likus
-// 05.11.2026
+// 07.11.2026
 // ============================================================================
 
 using System;
@@ -94,6 +94,8 @@ namespace tdg_dash_studio.ViewModels
                     OnPropertyChanged(nameof(IsImageSelected));
                     OnPropertyChanged(nameof(IsPictogramSelected));
                     OnPropertyChanged(nameof(IsDigitSelected));
+                    OnPropertyChanged(nameof(IsArrowSelected));
+                    OnPropertyChanged(nameof(SelectedArrowPreviewEnabled));
                     OnPropertyChanged(nameof(IsGradientMode));
                     OnPropertyChanged(nameof(SelectedElementImage));
                     OnPropertyChanged(nameof(SelectedElementColor));
@@ -126,6 +128,9 @@ namespace tdg_dash_studio.ViewModels
 
             if (e.PropertyName == nameof(DigitElement.Format))
                 OnPropertyChanged(nameof(SelectedDigitFormatIndex));
+
+            if (e.PropertyName == nameof(ArrowElement.ShowSignalPreview))
+                OnPropertyChanged(nameof(SelectedArrowPreviewEnabled));
 
             if (element is not RectangleElement rectangle) return;
 
@@ -173,6 +178,33 @@ namespace tdg_dash_studio.ViewModels
         public bool IsImageSelected => SelectedElement?.Type == ElementType.Image;
         public bool IsPictogramSelected => SelectedElement?.Type == ElementType.Pictogram;
         public bool IsDigitSelected => SelectedElement?.Type == ElementType.Digit;
+        public bool IsArrowSelected => SelectedElement?.Type == ElementType.Arrow;
+
+        /// <summary>
+        /// Добавлять ли сигнальный поворот к предпросмотру стрелки.
+        /// </summary>
+        public bool SelectedArrowPreviewEnabled
+        {
+            get => SelectedElement is ArrowElement arrow && arrow.ShowSignalPreview;
+            set
+            {
+                if (SelectedElement is not ArrowElement arrow ||
+                    arrow.ShowSignalPreview == value)
+                {
+                    return;
+                }
+
+                var command = new ChangeProperty<bool>(
+                    arrow,
+                    (el, v) => ((ArrowElement)el).ShowSignalPreview = v,
+                    arrow.ShowSignalPreview,
+                    value,
+                    nameof(ArrowElement.ShowSignalPreview));
+
+                _history.Execute(command);
+                OnPropertyChanged(nameof(SelectedArrowPreviewEnabled));
+            }
+        }
 
         /// <summary>
         /// Выбранное изображение текущего элемента.
@@ -202,6 +234,8 @@ namespace tdg_dash_studio.ViewModels
 
             double? naturalWidth = null;
             double? naturalHeight = null;
+            double? naturalPivotX = null;
+            double? naturalPivotY = null;
 
             if (!string.IsNullOrEmpty(newId) && string.IsNullOrEmpty(oldId))
             {
@@ -210,6 +244,12 @@ namespace tdg_dash_studio.ViewModels
                 {
                     naturalWidth = bitmapSize.Width;
                     naturalHeight = bitmapSize.Height;
+
+                    if (SelectedElement is ArrowElement)
+                    {
+                        naturalPivotX = bitmapSize.Width / 2.0;
+                        naturalPivotY = bitmapSize.Height / 2.0;
+                    }
                 }
             }
 
@@ -218,7 +258,9 @@ namespace tdg_dash_studio.ViewModels
                 oldId,
                 newId,
                 naturalWidth,
-                naturalHeight);
+                naturalHeight,
+                naturalPivotX,
+                naturalPivotY);
 
             _history.Execute(command);
             OnPropertyChanged(nameof(SelectedElementImage));
@@ -244,10 +286,27 @@ namespace tdg_dash_studio.ViewModels
                 return;
             }
 
+            double? oldXc = null;
+            double? oldYc = null;
+            double? newXc = null;
+            double? newYc = null;
+
+            if (element is ArrowElement arrow)
+            {
+                double fractionX = element.Width > 0 ? arrow.Xc / element.Width : 0.5;
+                double fractionY = element.Height > 0 ? arrow.Yc / element.Height : 0.5;
+
+                oldXc = arrow.Xc;
+                oldYc = arrow.Yc;
+                newXc = fractionX * bitmapSize.Width;
+                newYc = fractionY * bitmapSize.Height;
+            }
+
             var command = new ResizeElement(
                 element,
                 element.X, element.Y, element.Width, element.Height,
-                element.X, element.Y, bitmapSize.Width, bitmapSize.Height);
+                element.X, element.Y, bitmapSize.Width, bitmapSize.Height,
+                oldXc, oldYc, newXc, newYc);
 
             _history.Execute(command);
         }
@@ -716,18 +775,33 @@ namespace tdg_dash_studio.ViewModels
 
                 case nameof(DigitElement.Input):
                 {
-                    if (SelectedElement is not DigitElement digitElement)
-                        return false;
+                    if (SelectedElement is DigitElement digitElement)
+                    {
+                        var command = new ChangeProperty<string>(
+                            digitElement,
+                            (el, value) => ((DigitElement)el).Input = value,
+                            digitElement.Input,
+                            rawValue,
+                            "Input");
 
-                    var command = new ChangeProperty<string>(
-                        digitElement,
-                        (el, value) => ((DigitElement)el).Input = value,
-                        digitElement.Input,
-                        rawValue,
-                        "Input");
+                        _history.Execute(command);
+                        return true;
+                    }
 
-                    _history.Execute(command);
-                    return true;
+                    if (SelectedElement is ArrowElement arrowElement)
+                    {
+                        var command = new ChangeProperty<string>(
+                            arrowElement,
+                            (el, value) => ((ArrowElement)el).Input = value,
+                            arrowElement.Input,
+                            rawValue,
+                            "Input");
+
+                        _history.Execute(command);
+                        return true;
+                    }
+
+                    return false;
                 }
 
                 case nameof(DigitElement.PreviewValue):
@@ -782,9 +856,143 @@ namespace tdg_dash_studio.ViewModels
                     _notificationService.ShowError("Угол поворота должен быть числом");
                     return false;
 
+                case nameof(ArrowElement.Xc):
+                {
+                    if (SelectedElement is not ArrowElement arrow)
+                        return false;
+
+                    if (!TryParseFinite(rawValue, 100_000, out double xc))
+                    {
+                        _notificationService.ShowError("X точки вращения должен быть числом от -100000 до 100000");
+                        return false;
+                    }
+
+                    var command = new ChangeProperty<double>(
+                        arrow, (el, v) => ((ArrowElement)el).Xc = v, arrow.Xc, xc, "Xc");
+                    _history.Execute(command);
+                    return true;
+                }
+
+                case nameof(ArrowElement.Yc):
+                {
+                    if (SelectedElement is not ArrowElement arrow)
+                        return false;
+
+                    if (!TryParseFinite(rawValue, 100_000, out double yc))
+                    {
+                        _notificationService.ShowError("Y точки вращения должен быть числом от -100000 до 100000");
+                        return false;
+                    }
+
+                    var command = new ChangeProperty<double>(
+                        arrow, (el, v) => ((ArrowElement)el).Yc = v, arrow.Yc, yc, "Yc");
+                    _history.Execute(command);
+                    return true;
+                }
+
+                case nameof(ArrowElement.FirstAngle):
+                case nameof(ArrowElement.LastAngle):
+                {
+                    if (SelectedElement is not ArrowElement arrow)
+                        return false;
+
+                    if (!TryParseFinite(rawValue, 100_000, out double angle))
+                    {
+                        _notificationService.ShowError("Угол должен быть числом от -100000 до 100000");
+                        return false;
+                    }
+
+                    bool isFirst = propertyName == nameof(ArrowElement.FirstAngle);
+                    double old = isFirst ? arrow.FirstAngle : arrow.LastAngle;
+
+                    var command = new ChangeProperty<double>(
+                        arrow,
+                        (el, v) =>
+                        {
+                            var target = (ArrowElement)el;
+                            if (isFirst)
+                                target.FirstAngle = v;
+                            else
+                                target.LastAngle = v;
+                        },
+                        old,
+                        angle,
+                        propertyName);
+
+                    _history.Execute(command);
+                    return true;
+                }
+
+                case nameof(ArrowElement.FirstInput):
+                case nameof(ArrowElement.LastInput):
+                {
+                    if (SelectedElement is not ArrowElement arrow)
+                        return false;
+
+                    if (!TryParseFinite(rawValue, 1_000_000, out double inputValue))
+                    {
+                        _notificationService.ShowError("Значение входа должно быть числом от -1000000 до 1000000");
+                        return false;
+                    }
+
+                    bool isFirst = propertyName == nameof(ArrowElement.FirstInput);
+                    double old = isFirst ? arrow.FirstInput : arrow.LastInput;
+
+                    var command = new ChangeProperty<double>(
+                        arrow,
+                        (el, v) =>
+                        {
+                            var target = (ArrowElement)el;
+                            if (isFirst)
+                                target.FirstInput = v;
+                            else
+                                target.LastInput = v;
+                        },
+                        old,
+                        inputValue,
+                        propertyName);
+
+                    _history.Execute(command);
+                    return true;
+                }
+
+                case nameof(ArrowElement.PreviewInput):
+                {
+                    if (SelectedElement is not ArrowElement arrow)
+                        return false;
+
+                    if (!TryParseFinite(rawValue, 1_000_000, out double previewInput))
+                    {
+                        _notificationService.ShowError("Тестовый вход должен быть числом от -1000000 до 1000000");
+                        return false;
+                    }
+
+                    var command = new ChangeProperty<double>(
+                        arrow,
+                        (el, v) => ((ArrowElement)el).PreviewInput = v,
+                        arrow.PreviewInput,
+                        previewInput,
+                        "PreviewInput");
+                    _history.Execute(command);
+                    return true;
+                }
+
                 default:
                     return false;
             }
+        }
+
+        /// <summary>
+        /// Разбирает число и проверяет, что оно конечное и не выходит за лимит.
+        /// </summary>
+        private static bool TryParseFinite(string rawValue, double limit, out double value)
+        {
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+
+            return double.TryParse(rawValue, System.Globalization.NumberStyles.Any, culture, out value) &&
+                   !double.IsNaN(value) &&
+                   !double.IsInfinity(value) &&
+                   Math.Abs(value) <= limit;
         }
 
         public void MoveElementUp()
@@ -849,6 +1057,7 @@ namespace tdg_dash_studio.ViewModels
                 ElementType.Pictogram => new PictogramElement(),
                 ElementType.Text => new TextElement(),
                 ElementType.Digit => new DigitElement(),
+                ElementType.Arrow => new ArrowElement(),
                 _ => throw new InvalidOperationException($"Тип {type} ещё не реализован.")
             };
 
@@ -865,6 +1074,12 @@ namespace tdg_dash_studio.ViewModels
             {
                 rectangle.FillMode = RectangleFillMode.Solid;
                 rectangle.ColorAssetId = "";
+            }
+
+            if (newElement is ArrowElement arrow)
+            {
+                arrow.Xc = arrow.Width / 2.0;
+                arrow.Yc = arrow.Height / 2.0;
             }
 
             var command = new AddElement(_editor, newElement);

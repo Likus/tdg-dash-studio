@@ -5,7 +5,7 @@
 // Отображает рамку с 8 маркерами ресайза и 1 маркером поворота.
 // 
 // Автор: Likus
-// 04.11.2026
+// 07.11.2026
 // ============================================================================
 
 using System;
@@ -53,13 +53,32 @@ namespace tdg_dash_studio.Views.Components
         /// Обновляет размер и поворот рамки выделения.
         /// Позиция (X, Y) задаётся извне через Canvas.SetLeft / Canvas.SetTop для самого UserControl.
         /// </summary>
-        public void UpdatePosition(double width, double height, double rotation)
+        /// <param name="pivotLocal">
+        /// Точка вращения внутри рамки (например, XC/YC у ARROW).
+        /// Если не задана, вращение идёт вокруг центра рамки.
+        /// </param>
+        public void UpdatePosition(
+            double width,
+            double height,
+            double rotation,
+            Point? pivotLocal = null)
         {
             this.Width = width;
             this.Height = height;
 
             this.RenderTransform = new RotateTransform(rotation);
-            this.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
+
+            if (pivotLocal is { } pivot && width > 0 && height > 0)
+            {
+                this.RenderTransformOrigin = new RelativePoint(
+                    pivot.X / width,
+                    pivot.Y / height,
+                    RelativeUnit.Relative);
+            }
+            else
+            {
+                this.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
+            }
 
             FrameBorder.Width = width;
             FrameBorder.Height = height;

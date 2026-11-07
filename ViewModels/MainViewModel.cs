@@ -5,7 +5,7 @@
 // Создаёт и связывает специализированные ViewModel.
 // 
 // Автор: Likus
-// 05.11.2026
+// 07.11.2026
 // ============================================================================
 
 using System;
@@ -71,6 +71,8 @@ namespace tdg_dash_studio.ViewModels
                     case nameof(EditorViewModel.IsImageSelected):
                     case nameof(EditorViewModel.IsPictogramSelected):
                     case nameof(EditorViewModel.IsDigitSelected):
+                    case nameof(EditorViewModel.IsArrowSelected):
+                    case nameof(EditorViewModel.SelectedArrowPreviewEnabled):
                     case nameof(EditorViewModel.SelectedElementImage):
                     case nameof(EditorViewModel.SelectedElementColor):
                     case nameof(EditorViewModel.SelectedElementFont):
@@ -141,6 +143,12 @@ namespace tdg_dash_studio.ViewModels
         public bool IsImageSelected => EditorVM.IsImageSelected;
         public bool IsPictogramSelected => EditorVM.IsPictogramSelected;
         public bool IsDigitSelected => EditorVM.IsDigitSelected;
+        public bool IsArrowSelected => EditorVM.IsArrowSelected;
+        public bool SelectedArrowPreviewEnabled
+        {
+            get => EditorVM.SelectedArrowPreviewEnabled;
+            set => EditorVM.SelectedArrowPreviewEnabled = value;
+        }
         public ImageAsset? SelectedElementImage
         {
             get => EditorVM.SelectedElementImage;

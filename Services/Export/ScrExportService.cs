@@ -3,10 +3,11 @@
 // ============================================================================
 // Экспорт проекта в нативный формат Dash7: scr.txt + папка System/.
 // Статические элементы экспортируются нативно, если это возможно;
-// размер, поворот и TEXT запекаются в PNG.
+// размер и поворот статических типов запекаются в PNG,
+// ARROW нормализуется поворотом вокруг точки вращения.
 // 
 // Автор: Likus
-// 05.11.2026
+// 07.11.2026
 // ============================================================================
 
 using System;
@@ -186,6 +187,7 @@ namespace tdg_dash_studio.Services.Export
                 {
                     TextElement text => BuildText(context, text),
                     DigitElement digit => BuildDigit(context, digit),
+                    ArrowElement arrow => BuildArrow(context, arrow),
                     RectangleElement rectangle => BuildRectangle(context, rectangle),
                     ImageElement image => BuildImage(context, image),
                     PictogramElement pictogram => BuildPictogram(context, pictogram),
@@ -315,6 +317,117 @@ namespace tdg_dash_studio.Services.Export
             builder.Append("|DPS:").Append(Math.Clamp(element.Dps, 0, 10));
 
             return FinishCommand(builder, element);
+        }
+
+        private string? BuildArrow(ExportContext context, ArrowElement element)
+        {
+            var asset = context.RequireImage(element.ImageAssetId, element);
+            if (asset is null)
+                return null;
+
+            if (element.Width <= 0 || element.Height <= 0)
+            {
+                context.Fail(element, "ширина и высота должны быть больше нуля.");
+                return null;
+            }
+
+            if (!AreFinite(
+                    element.Xc,
+                    element.Yc,
+                    element.FirstAngle,
+                    element.LastAngle,
+                    element.FirstInput,
+                    element.LastInput,
+                    element.Rotation))
+            {
+                context.Fail(element, "углы и диапазон входа должны быть конечными числами.");
+                return null;
+            }
+
+            var reference = BuildArrowImageReference(context, element, asset);
+            if (reference is null)
+                return null;
+
+            if (string.IsNullOrWhiteSpace(element.Input))
+                context.Warnings.Add($"{Describe(element)}: не задан INPUT.");
+
+            var builder = StartCommand(
+                "ARROW",
+                element,
+                RoundToInt(element.X),
+                RoundToInt(element.Y));
+
+            builder.Append("|IMAGE:").Append(reference.Value.Index);
+            builder.Append("|XC:").Append(reference.Value.Xc);
+            builder.Append("|YC:").Append(reference.Value.Yc);
+            builder.Append("|FIRST_ANGLE:").Append(FormatNumber(element.FirstAngle));
+            builder.Append("|LAST_ANGLE:").Append(FormatNumber(element.LastAngle));
+            builder.Append("|FIRST_INPUT:").Append(FormatNumber(element.FirstInput));
+            builder.Append("|LAST_INPUT:").Append(FormatNumber(element.LastInput));
+            builder.Append("|INPUT:").Append(element.Input ?? "");
+
+            return FinishCommand(builder, element);
+        }
+
+        /// <summary>
+        /// Готовит PNG стрелки. Если базового поворота нет и картинка уже
+        /// нужного размера, используется оригинал; иначе изображение
+        /// поворачивается вокруг точки вращения и сохраняется как PNG.
+        /// </summary>
+        private (int Index, int Xc, int Yc)? BuildArrowImageReference(
+            ExportContext context,
+            ArrowElement element,
+            ImageAsset asset)
+        {
+            if (string.IsNullOrWhiteSpace(asset.FullPath) || !File.Exists(asset.FullPath))
+            {
+                context.Fail(element, $"файл изображения не найден: \"{asset.FileName}\".");
+                return null;
+            }
+
+            int roundedWidth = Math.Max(1, RoundToInt(element.Width));
+            int roundedHeight = Math.Max(1, RoundToInt(element.Height));
+            bool isPng = string.Equals(
+                Path.GetExtension(asset.FullPath),
+                ".png",
+                StringComparison.OrdinalIgnoreCase);
+
+            bool sameSize = false;
+            if (isPng)
+            {
+                using var codec = SKCodec.Create(asset.FullPath);
+                if (codec is not null)
+                {
+                    sameSize = codec.Info.Width == roundedWidth &&
+                               codec.Info.Height == roundedHeight;
+                }
+            }
+
+            if (isPng && sameSize && IsZeroRotation(element.Rotation))
+            {
+                byte[] data = File.ReadAllBytes(asset.FullPath);
+                int nativeIndex = context.AddImage(
+                    $"asset:{asset.Id}",
+                    $"{asset.Id}.png",
+                    data);
+
+                return (
+                    nativeIndex,
+                    RoundToInt(element.Xc),
+                    RoundToInt(element.Yc));
+            }
+
+            var baked = _baking.BakeAroundPivot(
+                asset.FullPath,
+                element.Width,
+                element.Height,
+                element.Xc,
+                element.Yc,
+                element.Rotation,
+                $"arrow:{asset.Id}");
+
+            int bakedIndex = context.AddBakedPivotImage(baked, element.Id);
+            return (bakedIndex, baked.PivotX, baked.PivotY);
         }
 
         private string? BuildRectangle(ExportContext context, RectangleElement element)        {
@@ -520,6 +633,20 @@ namespace tdg_dash_studio.Services.Export
             return normalized < 0.01 || normalized > 359.99;
         }
 
+        private static bool AreFinite(params double[] values)
+        {
+            foreach (double value in values)
+            {
+                if (double.IsNaN(value) || double.IsInfinity(value))
+                    return false;
+            }
+
+            return true;
+        }
+
+        private static string FormatNumber(double value) =>
+            value.ToString("0.000000", CultureInfo.InvariantCulture);
+
         private static int RoundToInt(double value) =>
             (int)Math.Round(value, MidpointRounding.AwayFromZero);
 
@@ -679,6 +806,19 @@ namespace tdg_dash_studio.Services.Export
             }
 
             public int AddBakedImage(BakedImage baked, string fallbackId)
+            {
+                string keySource = string.IsNullOrEmpty(baked.CacheKey)
+                    ? fallbackId
+                    : baked.CacheKey;
+
+                string key = $"bake:{keySource}";
+                string shortKey = keySource.Length >= 16 ? keySource[..16] : keySource;
+                string fileName = $"bake_{shortKey}.png";
+
+                return AddImage(key, fileName, baked.Data);
+            }
+
+            public int AddBakedPivotImage(BakedPivotImage baked, string fallbackId)
             {
                 string keySource = string.IsNullOrEmpty(baked.CacheKey)
                     ? fallbackId
