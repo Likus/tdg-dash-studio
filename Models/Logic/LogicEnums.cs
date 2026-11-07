@@ -27,7 +27,10 @@ namespace tdg_dash_studio.Models.Logic
         ElementSink,
 
         /// <summary>Системная переменная дисплея DASH_*.</summary>
-        Dash
+        Dash,
+
+        /// <summary>Цифровой вход дисплея DI.1–DI.5.</summary>
+        Di
     }
 
     /// <summary>

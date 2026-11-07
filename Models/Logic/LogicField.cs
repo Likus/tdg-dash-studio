@@ -8,6 +8,7 @@
 // ============================================================================
 
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace tdg_dash_studio.Models.Logic
 {
@@ -44,7 +45,9 @@ namespace tdg_dash_studio.Models.Logic
 
         /// <summary>
         /// Логическое значение поля.
+        /// Не сохраняется в проект: это вычисляемое представление Value.
         /// </summary>
+        [JsonIgnore]
         public bool BoolValue
         {
             get => Value == "1" ||

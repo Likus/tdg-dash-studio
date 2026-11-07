@@ -36,6 +36,12 @@ namespace tdg_dash_studio.Models.Logic
         /// <summary>Ключ поля канала ADC.</summary>
         public const string AdcChannelFieldKey = "channel";
 
+        /// <summary>Ключ поля канала цифрового входа DI.</summary>
+        public const string DiChannelFieldKey = "channel";
+
+        /// <summary>Количество цифровых входов DI.</summary>
+        public const int DiChannelCount = 5;
+
         /// <summary>Ключ поля системной переменной DASH_*.</summary>
         public const string DashSignalFieldKey = "signal";
 
@@ -365,12 +371,13 @@ namespace tdg_dash_studio.Models.Logic
             target == LogicValueType.Any;
 
         /// <summary>
-        /// Является ли нода входным источником HI/LO/ADC.
+        /// Является ли нода входным источником HI/LO/ADC/DI.
         /// </summary>
         public static bool IsInputSource(LogicNode node) =>
             node.Kind is LogicNodeKind.ConstantTrue
                 or LogicNodeKind.ConstantFalse
-                or LogicNodeKind.Adc;
+                or LogicNodeKind.Adc
+                or LogicNodeKind.Di;
 
         /// <summary>
         /// Канал ADC (1–8). Если поле некорректно, возвращает 1.
@@ -380,11 +387,50 @@ namespace tdg_dash_studio.Models.Logic
             var field = node.Fields.FirstOrDefault(item =>
                 item.Key == AdcChannelFieldKey);
 
-            return int.TryParse(field?.Value, out int channel) &&
+            if (int.TryParse(field?.Value, out int channel) &&
+                channel >= 1 &&
+                channel <= 8)
+            {
+                return channel;
+            }
+
+            return TryParseChannelFromTitle(node.Title, "ADC.", 8) ?? 1;
+        }
+
+        /// <summary>
+        /// Канал цифрового входа DI (1–5). Если поле некорректно, возвращает 1.
+        /// </summary>
+        public static int GetDiChannel(LogicNode node)
+        {
+            var field = node.Fields.FirstOrDefault(item =>
+                item.Key == DiChannelFieldKey);
+
+            if (int.TryParse(field?.Value, out int channel) &&
+                channel >= 1 &&
+                channel <= DiChannelCount)
+            {
+                return channel;
+            }
+
+            return TryParseChannelFromTitle(node.Title, "DI.", DiChannelCount) ?? 1;
+        }
+
+        private static int? TryParseChannelFromTitle(
+            string? title,
+            string prefix,
+            int maxChannel)
+        {
+            if (string.IsNullOrWhiteSpace(title) ||
+                !title.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            return int.TryParse(title.Substring(prefix.Length), out int channel) &&
                    channel >= 1 &&
-                   channel <= 8
+                   channel <= maxChannel
                 ? channel
-                : 1;
+                : null;
         }
 
         /// <summary>
@@ -395,7 +441,13 @@ namespace tdg_dash_studio.Models.Logic
             var field = node.Fields.FirstOrDefault(item =>
                 item.Key == DashSignalFieldKey);
 
-            return DashSignalCatalog.Normalize(field?.Value ?? node.Title);
+            if (DashSignalCatalog.IsKnown(field?.Value))
+                return DashSignalCatalog.Normalize(field!.Value);
+
+            if (DashSignalCatalog.IsKnown(node.Title))
+                return DashSignalCatalog.Normalize(node.Title);
+
+            return DashSignalCatalog.DefaultSignal;
         }
 
         /// <summary>
@@ -632,11 +684,7 @@ namespace tdg_dash_studio.Models.Logic
                         if (node.IsFixed)
                             continue;
 
-                        if (node.Kind == LogicNodeKind.Adc)
-                            node.Title = $"ADC.{GetAdcChannel(node)}";
-                        else if (node.Kind == LogicNodeKind.Dash)
-                            node.Title = GetDashSignal(node);
-
+                        NormalizeNodeSettings(node);
                         Nodes.Add(node);
                     }
                 }
@@ -782,6 +830,9 @@ namespace tdg_dash_studio.Models.Logic
             if (kind == LogicNodeKind.Dash)
                 return CreateDashNode(x, y, DashSignalCatalog.DefaultSignal);
 
+            if (kind == LogicNodeKind.Di)
+                return CreateDiNode(x, y, 1);
+
             if (kind == LogicNodeKind.Adc)
             {
                 var adc = new LogicNode
@@ -880,6 +931,129 @@ namespace tdg_dash_studio.Models.Logic
             });
 
             return node;
+        }
+
+        /// <summary>
+        /// Создаёт ноду цифрового входа DI.1–DI.5.
+        /// Это только вход: у ноды есть выход, но нет порта назначения.
+        /// </summary>
+        private static LogicNode CreateDiNode(double x, double y, int channel)
+        {
+            int normalized = channel >= 1 && channel <= DiChannelCount
+                ? channel
+                : 1;
+
+            var node = new LogicNode
+            {
+                Kind = LogicNodeKind.Di,
+                Title = $"DI.{normalized}",
+                X = x,
+                Y = y,
+                IsFixed = false,
+                Outputs =
+                {
+                    new LogicPort
+                    {
+                        Id = ValuePortId,
+                        Name = "",
+                        ValueType = LogicValueType.Logical
+                    }
+                }
+            };
+
+            node.Fields.Add(new LogicField
+            {
+                Key = DiChannelFieldKey,
+                Label = "Канал",
+                FieldType = LogicFieldType.Enum,
+                Value = normalized.ToString(),
+                Options = Enumerable.Range(1, DiChannelCount)
+                    .Select(value => value.ToString())
+                    .ToList()
+            });
+
+            return node;
+        }
+
+        /// <summary>
+        /// Восстанавливает подписи и поля входных нод после загрузки.
+        /// Заодно исправляет старые проекты, где BoolValue перезаписывал
+        /// значение enum-поля при десериализации.
+        /// </summary>
+        private static void NormalizeNodeSettings(LogicNode node)
+        {
+            switch (node.Kind)
+            {
+                case LogicNodeKind.Adc:
+                {
+                    int channel = GetAdcChannel(node);
+                    node.Title = $"ADC.{channel}";
+                    EnsureEnumField(
+                        node,
+                        AdcChannelFieldKey,
+                        "Канал",
+                        channel.ToString(),
+                        Enumerable.Range(1, 8)
+                            .Select(value => value.ToString())
+                            .ToList());
+                    break;
+                }
+
+                case LogicNodeKind.Di:
+                {
+                    int channel = GetDiChannel(node);
+                    node.Title = $"DI.{channel}";
+                    EnsureEnumField(
+                        node,
+                        DiChannelFieldKey,
+                        "Канал",
+                        channel.ToString(),
+                        Enumerable.Range(1, DiChannelCount)
+                            .Select(value => value.ToString())
+                            .ToList());
+                    break;
+                }
+
+                case LogicNodeKind.Dash:
+                {
+                    string signal = GetDashSignal(node);
+                    node.Title = signal;
+                    EnsureEnumField(
+                        node,
+                        DashSignalFieldKey,
+                        "Сигнал",
+                        signal,
+                        DashSignalCatalog.Names.ToList());
+                    break;
+                }
+            }
+        }
+
+        private static void EnsureEnumField(
+            LogicNode node,
+            string key,
+            string label,
+            string value,
+            List<string> options)
+        {
+            var field = node.Fields.FirstOrDefault(item => item.Key == key);
+
+            if (field is null)
+            {
+                field = new LogicField
+                {
+                    Key = key,
+                    Label = label,
+                    FieldType = LogicFieldType.Enum,
+                    Options = options
+                };
+                node.Fields.Add(field);
+            }
+
+            field.Value = value;
+
+            if (field.Options.Count == 0)
+                field.Options = options;
         }
 
         private void InitializeDefaultsForElement(Element element, LogicNode sink)
@@ -1069,6 +1243,7 @@ namespace tdg_dash_studio.Models.Logic
             LogicNodeKind.ConstantTrue => "HI",
             LogicNodeKind.ConstantFalse => "LO",
             LogicNodeKind.Adc => $"ADC.{GetAdcChannel(source)}",
+            LogicNodeKind.Di => $"DI.{GetDiChannel(source)}",
             LogicNodeKind.Dash => GetDashSignal(source),
             _ => source.Title
         };
