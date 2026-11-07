@@ -2,9 +2,9 @@
 // LogicTextGenerator.cs
 // ============================================================================
 // Генерация нативного текста логики для блока после GREND;.
-// На данном этапе промежуточных нод нет, поэтому генератор выдаёт пустой
-// блок. Каркас уже разложен по типам нод: строки появятся вместе с CAN,
-// AXIS, CONVERT, COMPARE, AND/OR/NOT, TIM, CHECK_BIT и COUNTER.
+// Сейчас генерируются назначения системных переменных DASH_*.
+// Каркас разложен по типам нод: строки для CAN, AXIS, CONVERT, COMPARE,
+// AND/OR/NOT, TIM, CHECK_BIT и COUNTER появятся вместе с этими нодами.
 // 
 // Автор: Likus
 // 07.11.2026
@@ -36,9 +36,21 @@ namespace tdg_dash_studio.Services.Export
 
             var lines = new List<string>();
 
+            foreach (var signal in logic.Nodes
+                         .Where(node => node.Kind == LogicNodeKind.Dash)
+                         .Select(LogicState.GetDashSignal)
+                         .Distinct()
+                         .OrderBy(name => name, StringComparer.OrdinalIgnoreCase))
+            {
+                string? expression = logic.GetDashWriterExpression(signal);
+                if (expression is not null)
+                    lines.Add($"{signal}={expression};");
+            }
+
             foreach (var node in logic.Nodes
                          .Where(node => !node.IsFixed)
                          .Where(node => !LogicState.IsInputSource(node))
+                         .Where(node => node.Kind != LogicNodeKind.Dash)
                          .OrderBy(node => node.Kind)
                          .ThenBy(node => node.Title, StringComparer.OrdinalIgnoreCase))
             {
@@ -67,12 +79,40 @@ namespace tdg_dash_studio.Services.Export
             var lines = Generate(logic);
             if (lines.Count == 0)
             {
-                builder.AppendLine("// Промежуточных нод нет — блок пуст.");
+                builder.AppendLine("// Назначений логики нет — блок пуст.");
             }
             else
             {
                 foreach (var line in lines)
                     builder.AppendLine(line);
+            }
+
+            builder.AppendLine();
+            builder.AppendLine("DASH-переменные");
+            builder.AppendLine("===============");
+
+            var dashGroups = logic.Nodes
+                .Where(node => node.Kind == LogicNodeKind.Dash)
+                .Select(node => LogicState.GetDashSignal(node))
+                .Distinct()
+                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (dashGroups.Count == 0)
+            {
+                builder.AppendLine("// DASH-нод нет.");
+            }
+            else
+            {
+                foreach (var signal in dashGroups)
+                {
+                    int count = logic.CountDashInstances(signal);
+                    string? expression = logic.GetDashWriterExpression(signal);
+
+                    builder.AppendLine(expression is null
+                        ? $"{signal}: {count} экз., значение от дисплея"
+                        : $"{signal}: {count} экз., задаёт {expression}");
+                }
             }
 
             builder.AppendLine();
@@ -142,19 +182,11 @@ namespace tdg_dash_studio.Services.Export
                 : logic.FindNode(connection.SourceNodeId);
 
             if (source is not null)
-                return DescribeSource(source);
+                return LogicState.GetSourceExpression(source);
 
             string value = (fallback ?? "").Trim();
             return value.Length == 0 ? emptyValue : value;
         }
-
-        private static string DescribeSource(LogicNode source) => source.Kind switch
-        {
-            LogicNodeKind.ConstantTrue => "HI",
-            LogicNodeKind.ConstantFalse => "LO",
-            LogicNodeKind.Adc => $"ADC.{LogicState.GetAdcChannel(source)}",
-            _ => source.Title
-        };
 
         /// <summary>
         /// Строка нативного текста для одной промежуточной ноды.

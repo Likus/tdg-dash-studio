@@ -33,26 +33,36 @@ namespace tdg_dash_studio.Views
     {
         private const double NodeWidth = 200;
         private const double InputNodeWidth = 140;
-        private const double InputNodeHeight = 20;
+        private const double InputNodeHeight = 22;
         private const double HeaderHeight = 34;
-        private const double PortSpacing = 24;
+        private const double PortSpacing = 44;
         private const double NodePadding = 10;
         private const double SnapDistance = 40;
-        private const double SinkSpacing = 110;
+        private const double SinkSpacing = 160;
+        private const double DashPortOffset = 26;
+        private const double DashNodeHeight = 54;
+        private const double PortSize = 14;
 
         private static readonly IBrush NodeBackground = new SolidColorBrush(Color.Parse("#252B33"));
-        private static readonly IBrush SinkBackground = new SolidColorBrush(Color.Parse("#1E2A3A"));
-        private static readonly IBrush TrueBackground = new SolidColorBrush(Color.Parse("#1E3A2A"));
-        private static readonly IBrush FalseBackground = new SolidColorBrush(Color.Parse("#2A2A2A"));
-        private static readonly IBrush NodeBorder = new SolidColorBrush(Color.Parse("#3F3F46"));
-        private static readonly IBrush SinkBorder = new SolidColorBrush(Color.Parse("#4A90E2"));
+        private static readonly IBrush SinkBackground = new SolidColorBrush(Color.Parse("#17313B"));
+        private static readonly IBrush TrueBackground = new SolidColorBrush(Color.Parse("#173D2A"));
+        private static readonly IBrush FalseBackground = new SolidColorBrush(Color.Parse("#3A2323"));
+        private static readonly IBrush DashBackground = new SolidColorBrush(Color.Parse("#332457"));
+        private static readonly IBrush SharedBackground = new SolidColorBrush(Color.Parse("#41306B"));
+        private static readonly IBrush AdcBackground = new SolidColorBrush(Color.Parse("#1B2C45"));
+        private static readonly IBrush NodeBorder = new SolidColorBrush(Color.Parse("#5A5A66"));
+        private static readonly IBrush SinkBorder = new SolidColorBrush(Color.Parse("#39C6D6"));
         private static readonly IBrush TrueBorder = new SolidColorBrush(Color.Parse("#3CCB7F"));
-        private static readonly IBrush FalseBorder = new SolidColorBrush(Color.Parse("#888888"));
+        private static readonly IBrush FalseBorder = new SolidColorBrush(Color.Parse("#E06C6C"));
+        private static readonly IBrush DashBorder = new SolidColorBrush(Color.Parse("#B58BFF"));
+        private static readonly IBrush SharedBorder = new SolidColorBrush(Color.Parse("#E0C8FF"));
+        private static readonly IBrush AdcBorder = new SolidColorBrush(Color.Parse("#4A90E2"));
         private static readonly IBrush SelectedBorder = new SolidColorBrush(Color.Parse("#FFD166"));
-        private static readonly IBrush PortNormal = new SolidColorBrush(Color.Parse("#4A90E2"));
-        private static readonly IBrush PortTrue = new SolidColorBrush(Color.Parse("#3CCB7F"));
-        private static readonly IBrush PortFalse = new SolidColorBrush(Color.Parse("#888888"));
-        private static readonly IBrush PortCompatible = new SolidColorBrush(Color.Parse("#3CCB7F"));
+        private static readonly IBrush PortLogical = new SolidColorBrush(Color.Parse("#3CCB7F"));
+        private static readonly IBrush PortNumeric = new SolidColorBrush(Color.Parse("#4A90E2"));
+        private static readonly IBrush PortText = new SolidColorBrush(Color.Parse("#E0A458"));
+        private static readonly IBrush PortAny = new SolidColorBrush(Color.Parse("#A8A8B4"));
+        private static readonly IBrush PortCompatible = new SolidColorBrush(Color.Parse("#7CF0B0"));
         private static readonly IBrush MutedText = new SolidColorBrush(Color.Parse("#AAAAAA"));
 
         private readonly MainViewModel _vm;
@@ -117,7 +127,8 @@ namespace tdg_dash_studio.Views
                      {
                          LogicNodeKind.ConstantTrue,
                          LogicNodeKind.ConstantFalse,
-                         LogicNodeKind.Adc
+                         LogicNodeKind.Adc,
+                         LogicNodeKind.Dash
                      })
             {
                 InputPalettePanel.Children.Add(CreatePaletteItem(kind));
@@ -130,6 +141,7 @@ namespace tdg_dash_studio.Views
             {
                 LogicNodeKind.ConstantTrue => ("HI", "true"),
                 LogicNodeKind.ConstantFalse => ("LO", "false"),
+                LogicNodeKind.Dash => ("DASH", "системная переменная"),
                 _ => ("ADC", "канал 1…8")
             };
 
@@ -162,12 +174,12 @@ namespace tdg_dash_studio.Views
 
             var plug = new Border
             {
-                Width = 12,
-                Height = 12,
-                CornerRadius = new CornerRadius(6),
+                Width = 14,
+                Height = 14,
+                CornerRadius = new CornerRadius(7),
                 Background = GetPortBrush(kind),
                 BorderBrush = Brushes.White,
-                BorderThickness = new Thickness(1),
+                BorderThickness = new Thickness(2),
                 VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
             };
             Grid.SetColumn(plug, 1);
@@ -226,8 +238,6 @@ namespace tdg_dash_studio.Views
                 sinks[i].Y = 80 + i * SinkSpacing;
             }
 
-            LayoutAttachedSources(sinks);
-
             int autoIndex = 0;
             foreach (var node in _vm.Logic.Nodes.Where(node => !node.IsFixed && !IsAttached(node)))
             {
@@ -240,6 +250,8 @@ namespace tdg_dash_studio.Views
                 autoIndex++;
             }
 
+            LayoutGraphSources(sinks);
+
             foreach (var node in _vm.Logic.Nodes)
                 CreateNodeVisual(node);
 
@@ -247,35 +259,54 @@ namespace tdg_dash_studio.Views
             UpdateTextPreview();
         }
 
-        private void LayoutAttachedSources(IReadOnlyList<LogicNode> sinks)
+        /// <summary>
+        /// Раскладывает источники слева от приёмников по цепочке.
+        /// DASH и будущие промежуточные ноды тоже могут принимать вход,
+        /// поэтому обход идёт рекурсивно.
+        /// </summary>
+        private void LayoutGraphSources(IReadOnlyList<LogicNode> sinks)
         {
+            var visited = new HashSet<string>();
+
             foreach (var sink in sinks)
+                LayoutSourcesFor(sink, visited);
+
+            foreach (var node in _vm.Logic.Nodes)
+                LayoutSourcesFor(node, visited);
+        }
+
+        private void LayoutSourcesFor(LogicNode target, HashSet<string> visited)
+        {
+            if (!visited.Add(target.Id))
+                return;
+
+            foreach (var connection in _vm.Logic.Connections
+                         .Where(item => item.TargetNodeId == target.Id))
             {
-                foreach (var connection in _vm.Logic.Connections
-                             .Where(item => item.TargetNodeId == sink.Id))
+                var source = _vm.Logic.FindNode(connection.SourceNodeId);
+                if (source is null)
+                    continue;
+
+                int index = target.Inputs.FindIndex(port =>
+                    port.Id == connection.TargetPortId);
+
+                if (index < 0)
+                    continue;
+
+                if (IsInputChip(source))
                 {
-                    var source = _vm.Logic.FindNode(connection.SourceNodeId);
-                    if (source is null)
-                        continue;
-
-                    int index = sink.Inputs.FindIndex(port =>
-                        port.Id == connection.TargetPortId);
-
-                    if (index < 0)
-                        continue;
-
-                    if (IsInputChip(source))
-                    {
-                        source.X = sink.X - InputNodeWidth;
-                        source.Y = GetPortY(sink, index) - InputNodeHeight / 2.0;
-                    }
-                    else
-                    {
-                        source.X = sink.X - NodeWidth;
-                        source.Y = GetPortY(sink, index) -
-                                   (HeaderHeight + PortSpacing / 2.0);
-                    }
+                    source.X = Math.Max(0, target.X - InputNodeWidth);
+                    source.Y = Math.Max(0,
+                        GetPortY(target, index) - InputNodeHeight / 2.0);
                 }
+                else
+                {
+                    source.X = Math.Max(0, target.X - NodeWidth);
+                    source.Y = Math.Max(0,
+                        GetPortY(target, index) - GetOutputPortOffset(source));
+                }
+
+                LayoutSourcesFor(source, visited);
             }
         }
 
@@ -296,6 +327,7 @@ namespace tdg_dash_studio.Views
 
             double height = GetNodeHeight(node);
             bool isSelected = _selectedNode?.Id == node.Id;
+            bool isSharedPeer = IsSharedDashPeer(node);
 
             var group = new Canvas
             {
@@ -315,13 +347,51 @@ namespace tdg_dash_studio.Views
                 Text = node.Title,
                 Foreground = Brushes.White,
                 FontWeight = FontWeight.SemiBold,
-                FontSize = 12,
-                Width = NodeWidth - 20,
+                FontSize = node.Kind == LogicNodeKind.Dash ? 11 : 12,
+                Width = node.Kind == LogicNodeKind.Dash
+                    ? NodeWidth - 60
+                    : NodeWidth - 20,
                 TextTrimming = TextTrimming.CharacterEllipsis
             };
             Canvas.SetLeft(title, 10);
-            Canvas.SetTop(title, 7);
+            Canvas.SetTop(title, node.Kind == LogicNodeKind.Dash ? 2 : 7);
             body.Children.Add(title);
+
+            var accent = new Border
+            {
+                Width = 4,
+                Height = Math.Max(1, height - 10),
+                CornerRadius = new CornerRadius(2),
+                Background = GetNodeAccent(node)
+            };
+            Canvas.SetLeft(accent, 3);
+            Canvas.SetTop(accent, 5);
+            body.Children.Add(accent);
+
+            if (node.Kind == LogicNodeKind.Dash)
+            {
+                int count = _vm.Logic.CountDashInstances(LogicState.GetDashSignal(node));
+
+                var badge = new Border
+                {
+                    Background = DashBorder,
+                    CornerRadius = new CornerRadius(8),
+                    BorderBrush = Brushes.White,
+                    BorderThickness = new Thickness(1),
+                    Padding = new Thickness(6, 1, 6, 1),
+                    Child = new TextBlock
+                    {
+                        Text = $"×{count}",
+                        Foreground = Brushes.White,
+                        FontSize = 10,
+                        FontWeight = FontWeight.SemiBold
+                    }
+                };
+
+                Canvas.SetLeft(badge, NodeWidth - 48);
+                Canvas.SetTop(badge, 1);
+                body.Children.Add(badge);
+            }
 
             var subtitle = CreateSubtitle(node);
             if (subtitle is not null)
@@ -366,9 +436,16 @@ namespace tdg_dash_studio.Views
                 Width = NodeWidth,
                 Height = height,
                 CornerRadius = new CornerRadius(6),
-                Background = GetNodeBackground(node),
-                BorderBrush = isSelected ? SelectedBorder : GetNodeBorder(node),
-                BorderThickness = new Thickness(isSelected ? 2 : 1),
+                Background = isSharedPeer
+                    ? SharedBackground
+                    : GetNodeBackground(node),
+                BorderBrush = isSelected
+                    ? SelectedBorder
+                    : isSharedPeer
+                        ? SharedBorder
+                        : GetNodeBorder(node),
+                BorderThickness = new Thickness(isSelected ? 3 : 2),
+                BoxShadow = GetNodeGlow(isSelected, isSharedPeer),
                 Child = body,
                 Cursor = new Cursor(StandardCursorType.Hand)
             };
@@ -382,9 +459,9 @@ namespace tdg_dash_studio.Views
             for (int i = 0; i < node.Inputs.Count; i++)
             {
                 var port = node.Inputs[i];
-                var marker = CreatePortMarker(GetNodePortBrush(node));
-                Canvas.SetLeft(marker, -6);
-                Canvas.SetTop(marker, GetPortY(node, i) - node.Y - 6);
+                var marker = CreatePortMarker(GetPortBrush(port), isInput: true);
+                Canvas.SetLeft(marker, -PortSize / 2.0);
+                Canvas.SetTop(marker, GetPortY(node, i) - node.Y - PortSize / 2.0);
                 ToolTip.SetTip(marker, port.Name);
                 marker.PointerPressed += (_, e) => SelectNode(node, e);
                 group.Children.Add(marker);
@@ -398,9 +475,9 @@ namespace tdg_dash_studio.Views
             for (int i = 0; i < node.Outputs.Count; i++)
             {
                 var port = node.Outputs[i];
-                var marker = CreatePortMarker(GetNodePortBrush(node));
-                Canvas.SetLeft(marker, NodeWidth - 6);
-                Canvas.SetTop(marker, GetPortY(node, i) - node.Y - 6);
+                var marker = CreatePortMarker(GetPortBrush(port), isInput: false);
+                Canvas.SetLeft(marker, NodeWidth - PortSize / 2.0);
+                Canvas.SetTop(marker, GetPortY(node, i) - node.Y - PortSize / 2.0);
                 ToolTip.SetTip(marker, string.IsNullOrWhiteSpace(port.Name) ? "Выход" : port.Name);
                 marker.PointerPressed += (_, e) => SelectNode(node, e);
                 group.Children.Add(marker);
@@ -449,7 +526,8 @@ namespace tdg_dash_studio.Views
                 CornerRadius = new CornerRadius(4),
                 Background = GetNodeBackground(node),
                 BorderBrush = isSelected ? SelectedBorder : GetNodeBorder(node),
-                BorderThickness = new Thickness(isSelected ? 2 : 1),
+                BorderThickness = new Thickness(isSelected ? 3 : 2),
+                BoxShadow = GetNodeGlow(isSelected, isSharedPeer: false),
                 Child = body,
                 Cursor = new Cursor(StandardCursorType.Hand)
             };
@@ -460,9 +538,11 @@ namespace tdg_dash_studio.Views
             AttachContextMenu(border, node);
             group.Children.Add(border);
 
-            var marker = CreatePortMarker(GetNodePortBrush(node));
-            Canvas.SetLeft(marker, InputNodeWidth - 6);
-            Canvas.SetTop(marker, InputNodeHeight / 2.0 - 6);
+            var marker = CreatePortMarker(
+                node.Outputs.Count > 0 ? GetPortBrush(node.Outputs[0]) : PortAny,
+                isInput: false);
+            Canvas.SetLeft(marker, InputNodeWidth - PortSize / 2.0);
+            Canvas.SetTop(marker, InputNodeHeight / 2.0 - PortSize / 2.0);
             ToolTip.SetTip(marker, "Выход");
             marker.PointerPressed += (_, e) => OnNodePressed(node, e);
             group.Children.Add(marker);
@@ -480,6 +560,7 @@ namespace tdg_dash_studio.Views
                 LogicNodeKind.ConstantTrue => "true",
                 LogicNodeKind.ConstantFalse => "false",
                 LogicNodeKind.Adc => GetAdcSubtitle(node),
+                LogicNodeKind.Dash => GetDashSubtitle(node),
                 LogicNodeKind.ElementSink => DescribeElement(node),
                 _ => null
             };
@@ -496,7 +577,7 @@ namespace tdg_dash_studio.Views
                 TextTrimming = TextTrimming.CharacterEllipsis
             };
             Canvas.SetLeft(subtitle, 10);
-            Canvas.SetTop(subtitle, 25);
+            Canvas.SetTop(subtitle, node.Kind == LogicNodeKind.Dash ? 38 : 25);
             return subtitle;
         }
 
@@ -507,6 +588,23 @@ namespace tdg_dash_studio.Views
                 ? "Напряжение бортсети"
                 : $"Канал {channel}";
         }
+
+        private string GetDashSubtitle(LogicNode node)
+        {
+            string signal = LogicState.GetDashSignal(node);
+            int count = _vm.Logic.CountDashInstances(signal);
+            string? source = _vm.Logic.GetDashWriterExpression(signal);
+
+            return source is null
+                ? $"общая · {count} экз. · от дисплея"
+                : $"общая · {count} экз. · {source}";
+        }
+
+        private bool IsSharedDashPeer(LogicNode node) =>
+            _selectedNode is { Kind: LogicNodeKind.Dash } selected &&
+            node.Kind == LogicNodeKind.Dash &&
+            node.Id != selected.Id &&
+            LogicState.GetDashSignal(node) == LogicState.GetDashSignal(selected);
 
         private string? DescribeElement(LogicNode node)
         {
@@ -526,14 +624,16 @@ namespace tdg_dash_studio.Views
             return _vm.Editor.Elements.FirstOrDefault(element => element.Id == node.ElementId);
         }
 
-        private static Border CreatePortMarker(IBrush brush) => new()
+        private static Border CreatePortMarker(IBrush brush, bool isInput) => new()
         {
-            Width = 12,
-            Height = 12,
-            CornerRadius = new CornerRadius(6),
+            Width = PortSize,
+            Height = PortSize,
+            CornerRadius = isInput
+                ? new CornerRadius(4)
+                : new CornerRadius(PortSize / 2.0),
             Background = brush,
             BorderBrush = Brushes.White,
-            BorderThickness = new Thickness(1),
+            BorderThickness = new Thickness(2),
             Cursor = new Cursor(StandardCursorType.Hand)
         };
 
@@ -562,8 +662,18 @@ namespace tdg_dash_studio.Views
                 }
 
                 bool isSelected = _selectedNode?.Id == node.Id;
-                border.BorderBrush = isSelected ? SelectedBorder : GetNodeBorder(node);
-                border.BorderThickness = new Thickness(isSelected ? 2 : 1);
+                bool isSharedPeer = IsSharedDashPeer(node);
+
+                border.BorderBrush = isSelected
+                    ? SelectedBorder
+                    : isSharedPeer
+                        ? SharedBorder
+                        : GetNodeBorder(node);
+                border.Background = isSharedPeer
+                    ? SharedBackground
+                    : GetNodeBackground(node);
+                border.BorderThickness = new Thickness(isSelected ? 3 : 2);
+                border.BoxShadow = GetNodeGlow(isSelected, isSharedPeer);
             }
         }
 
@@ -680,6 +790,7 @@ namespace tdg_dash_studio.Views
             {
                 LogicNodeKind.ConstantTrue => "HI",
                 LogicNodeKind.ConstantFalse => "LO",
+                LogicNodeKind.Dash => "DASH",
                 _ => "ADC"
             };
 
@@ -721,11 +832,20 @@ namespace tdg_dash_studio.Views
             if (_draggedNode is not null && _draggedGroup is not null)
             {
                 var pointer = e.GetPosition(GraphCanvas);
-                _draggedNode.X = Math.Max(0, _dragStartX + pointer.X - _dragStartPointer.X);
-                _draggedNode.Y = Math.Max(0, _dragStartY + pointer.Y - _dragStartPointer.Y);
+                double newX = Math.Max(0, _dragStartX + pointer.X - _dragStartPointer.X);
+                double newY = Math.Max(0, _dragStartY + pointer.Y - _dragStartPointer.Y);
+                double dx = newX - _draggedNode.X;
+                double dy = newY - _draggedNode.Y;
+
+                _draggedNode.X = newX;
+                _draggedNode.Y = newY;
 
                 Canvas.SetLeft(_draggedGroup, _draggedNode.X);
                 Canvas.SetTop(_draggedGroup, _draggedNode.Y);
+
+                if (dx != 0 || dy != 0)
+                    MoveAttachedSources(_draggedNode, dx, dy);
+
                 UpdatePortHighlights(GetNodeValueType(_draggedNode));
                 return;
             }
@@ -734,6 +854,40 @@ namespace tdg_dash_studio.Views
             {
                 UpdatePalettePreview(e.GetPosition(GraphCanvas));
                 UpdatePortHighlights(GetKindValueType(_paletteKind));
+            }
+        }
+
+        /// <summary>
+        /// Двигает источники вместе с перетаскиваемым приёмником,
+        /// чтобы цепочка нод не распадалась до перестройки холста.
+        /// </summary>
+        private void MoveAttachedSources(
+            LogicNode target,
+            double dx,
+            double dy,
+            HashSet<string>? visited = null)
+        {
+            visited ??= new HashSet<string>();
+            if (!visited.Add(target.Id))
+                return;
+
+            foreach (var connection in _vm.Logic.Connections
+                         .Where(item => item.TargetNodeId == target.Id))
+            {
+                var source = _vm.Logic.FindNode(connection.SourceNodeId);
+                if (source is null)
+                    continue;
+
+                source.X += dx;
+                source.Y += dy;
+
+                if (_nodeGroups.TryGetValue(source.Id, out var group))
+                {
+                    Canvas.SetLeft(group, source.X);
+                    Canvas.SetTop(group, source.Y);
+                }
+
+                MoveAttachedSources(source, dx, dy, visited);
             }
         }
 
@@ -886,15 +1040,16 @@ namespace tdg_dash_studio.Views
         }
 
         /// <summary>
-        /// Ищет элемент под указателем: саму выходную ноду или
-        /// уже подключённую к ней входную ноду.
+        /// Ищет приёмник под указателем: выходную ноду элемента,
+        /// ноду DASH или уже подключённую к ним входную ноду.
         /// </summary>
         private (LogicNode? Node, LogicPort? Port) FindSinkAtPoint(
             Point point,
             LogicValueType sourceType)
         {
             foreach (var sink in _vm.Logic.Nodes
-                         .Where(node => node.Kind == LogicNodeKind.ElementSink))
+                         .Where(node => node.Kind is
+                             LogicNodeKind.ElementSink or LogicNodeKind.Dash))
             {
                 foreach (var connection in _vm.Logic.Connections
                              .Where(item => item.TargetNodeId == sink.Id))
@@ -947,7 +1102,7 @@ namespace tdg_dash_studio.Views
         }
 
         private static LogicValueType GetKindValueType(LogicNodeKind kind) =>
-            kind == LogicNodeKind.Adc
+            kind is LogicNodeKind.Adc or LogicNodeKind.Dash
                 ? LogicValueType.Numeric
                 : LogicValueType.Logical;
 
@@ -968,9 +1123,9 @@ namespace tdg_dash_studio.Views
             foreach (var item in _inputPorts)
             {
                 bool compatible = LogicState.CanConnect(sourceType, item.Port.ValueType);
-                item.Marker.Opacity = compatible ? 1.0 : 0.25;
+                item.Marker.Opacity = compatible ? 1.0 : 0.2;
                 item.Marker.BorderBrush = compatible ? PortCompatible : Brushes.White;
-                item.Marker.BorderThickness = new Thickness(compatible ? 2 : 1);
+                item.Marker.BorderThickness = new Thickness(compatible ? 3 : 1);
             }
         }
 
@@ -988,7 +1143,7 @@ namespace tdg_dash_studio.Views
             {
                 item.Marker.Opacity = 1.0;
                 item.Marker.BorderBrush = Brushes.White;
-                item.Marker.BorderThickness = new Thickness(1);
+                item.Marker.BorderThickness = new Thickness(2);
             }
         }
 
@@ -1015,6 +1170,8 @@ namespace tdg_dash_studio.Views
                 AddConnectionSummary(_selectedNode);
             else if (LogicState.IsInputSource(_selectedNode))
                 AddSourceSummary(_selectedNode);
+            else if (_selectedNode.Kind == LogicNodeKind.Dash)
+                AddDashSummary(_selectedNode);
 
             if (_selectedNode.Kind == LogicNodeKind.Adc)
             {
@@ -1108,6 +1265,33 @@ namespace tdg_dash_studio.Views
                 : $"Подключена к: {target.Title}");
         }
 
+        /// <summary>
+        /// Сводка по системной переменной: сколько экземпляров,
+        /// кто задаёт значение и куда подключён выход.
+        /// </summary>
+        private void AddDashSummary(LogicNode node)
+        {
+            string signal = LogicState.GetDashSignal(node);
+            int count = _vm.Logic.CountDashInstances(signal);
+            string? source = _vm.Logic.GetDashWriterExpression(signal);
+
+            AddInspectorText(DashSignalCatalog.GetDescription(signal));
+            AddInspectorText($"Экземпляров: {count}. Значение общее для всех.");
+            AddInspectorText(source is null
+                ? "Значение задаёт дисплей."
+                : $"Значение задаёт логика: {source}.");
+
+            var connection = _vm.Logic.Connections.FirstOrDefault(item =>
+                item.SourceNodeId == node.Id);
+
+            if (connection is not null)
+            {
+                var target = _vm.Logic.FindNode(connection.TargetNodeId);
+                if (target is not null)
+                    AddInspectorText($"Выход подключён к: {target.Title}");
+            }
+        }
+
         private void AddInspectorText(string text)
         {
             InspectorFieldsPanel.Children.Add(new TextBlock
@@ -1123,6 +1307,7 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.ConstantTrue => "Входная нода · true",
             LogicNodeKind.ConstantFalse => "Входная нода · false",
             LogicNodeKind.Adc => "Входная нода · АЦП",
+            LogicNodeKind.Dash => "Системная переменная дисплея",
             LogicNodeKind.ElementSink => "Выходная нода элемента",
             _ => node.Kind.ToString()
         };
@@ -1173,10 +1358,15 @@ namespace tdg_dash_studio.Views
 
         private Control CreateEnumEditor(LogicField field)
         {
+            var options = field.Options.ToList();
+            int selectedIndex = options.IndexOf(field.Value);
+            if (selectedIndex < 0)
+                selectedIndex = 0;
+
             var comboBox = new ComboBox
             {
-                ItemsSource = field.Options.ToList(),
-                SelectedItem = field.Value,
+                ItemsSource = options,
+                SelectedIndex = selectedIndex,
                 HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch
             };
 
@@ -1231,6 +1421,13 @@ namespace tdg_dash_studio.Views
 
         private void CommitField(LogicField field, string value)
         {
+            if (_selectedNode is { Kind: LogicNodeKind.Dash } dash &&
+                field.Key == LogicState.DashSignalFieldKey)
+            {
+                _vm.Logic.SetDashSignal(dash, value);
+                return;
+            }
+
             if (field.Value == value)
                 return;
 
@@ -1268,12 +1465,25 @@ namespace tdg_dash_studio.Views
         private static double GetNodeHeight(LogicNode node) =>
             IsInputChip(node)
                 ? InputNodeHeight
-                : HeaderHeight +
-                  Math.Max(1, Math.Max(node.Inputs.Count, node.Outputs.Count)) * PortSpacing +
-                  NodePadding;
+                : node.Kind == LogicNodeKind.Dash
+                    ? DashNodeHeight
+                    : HeaderHeight +
+                      Math.Max(1, Math.Max(node.Inputs.Count, node.Outputs.Count)) * PortSpacing +
+                      NodePadding;
 
         private static double GetPortY(LogicNode node, int index) =>
-            node.Y + HeaderHeight + index * PortSpacing + PortSpacing / 2.0;
+            node.Kind == LogicNodeKind.Dash
+                ? node.Y + DashPortOffset + index * PortSpacing
+                : node.Y + HeaderHeight + index * PortSpacing + PortSpacing / 2.0;
+
+        /// <summary>
+        /// Смещение выходного порта от верхнего края ноды-источника.
+        /// У DASH компактная шапка, поэтому он не перекрывает соседний порт.
+        /// </summary>
+        private static double GetOutputPortOffset(LogicNode node) =>
+            node.Kind == LogicNodeKind.Dash
+                ? DashPortOffset
+                : HeaderHeight + PortSpacing / 2.0;
 
         private static double Distance(Point a, Point b)
         {
@@ -1282,11 +1492,23 @@ namespace tdg_dash_studio.Views
             return Math.Sqrt(dx * dx + dy * dy);
         }
 
+        /// <summary>
+        /// Цвет порта по типу значения.
+        /// </summary>
+        private static IBrush GetPortBrush(LogicPort port) => port.ValueType switch
+        {
+            LogicValueType.Logical => PortLogical,
+            LogicValueType.Numeric => PortNumeric,
+            LogicValueType.Text => PortText,
+            _ => PortAny
+        };
+
         private static IBrush GetNodeBackground(LogicNode node) => node.Kind switch
         {
             LogicNodeKind.ConstantTrue => TrueBackground,
             LogicNodeKind.ConstantFalse => FalseBackground,
-            LogicNodeKind.Adc => SinkBackground,
+            LogicNodeKind.Adc => AdcBackground,
+            LogicNodeKind.Dash => DashBackground,
             LogicNodeKind.ElementSink => SinkBackground,
             _ => NodeBackground
         };
@@ -1295,23 +1517,56 @@ namespace tdg_dash_studio.Views
         {
             LogicNodeKind.ConstantTrue => TrueBorder,
             LogicNodeKind.ConstantFalse => FalseBorder,
-            LogicNodeKind.Adc => SinkBorder,
+            LogicNodeKind.Adc => AdcBorder,
+            LogicNodeKind.Dash => DashBorder,
             LogicNodeKind.ElementSink => SinkBorder,
             _ => NodeBorder
         };
 
-        private static IBrush GetNodePortBrush(LogicNode node) => node.Kind switch
+        private static IBrush GetNodeAccent(LogicNode node) => node.Kind switch
         {
-            LogicNodeKind.ConstantTrue => PortTrue,
-            LogicNodeKind.ConstantFalse => PortFalse,
-            _ => PortNormal
+            LogicNodeKind.ConstantTrue => PortLogical,
+            LogicNodeKind.ConstantFalse => FalseBorder,
+            LogicNodeKind.Adc => AdcBorder,
+            LogicNodeKind.Dash => DashBorder,
+            LogicNodeKind.ElementSink => SinkBorder,
+            _ => NodeBorder
         };
+
+        /// <summary>
+        /// Свечение выбранной ноды и связанных экземпляров DASH.
+        /// </summary>
+        private static BoxShadows GetNodeGlow(bool isSelected, bool isSharedPeer)
+        {
+            if (isSelected)
+            {
+                return new BoxShadows(new BoxShadow
+                {
+                    Blur = 14,
+                    Spread = 2,
+                    Color = Color.Parse("#AAFFD166")
+                });
+            }
+
+            if (isSharedPeer)
+            {
+                return new BoxShadows(new BoxShadow
+                {
+                    Blur = 10,
+                    Spread = 1,
+                    Color = Color.Parse("#66E0C8FF")
+                });
+            }
+
+            return default;
+        }
 
         private static IBrush GetBackground(LogicNodeKind kind) => kind switch
         {
             LogicNodeKind.ConstantTrue => TrueBackground,
             LogicNodeKind.ConstantFalse => FalseBackground,
-            LogicNodeKind.Adc => SinkBackground,
+            LogicNodeKind.Adc => AdcBackground,
+            LogicNodeKind.Dash => DashBackground,
             _ => NodeBackground
         };
 
@@ -1319,15 +1574,18 @@ namespace tdg_dash_studio.Views
         {
             LogicNodeKind.ConstantTrue => TrueBorder,
             LogicNodeKind.ConstantFalse => FalseBorder,
-            LogicNodeKind.Adc => SinkBorder,
+            LogicNodeKind.Adc => AdcBorder,
+            LogicNodeKind.Dash => DashBorder,
             _ => NodeBorder
         };
 
         private static IBrush GetPortBrush(LogicNodeKind kind) => kind switch
         {
-            LogicNodeKind.ConstantTrue => PortTrue,
-            LogicNodeKind.ConstantFalse => PortFalse,
-            _ => PortNormal
+            LogicNodeKind.ConstantTrue => PortLogical,
+            LogicNodeKind.ConstantFalse => PortLogical,
+            LogicNodeKind.Adc => PortNumeric,
+            LogicNodeKind.Dash => PortNumeric,
+            _ => PortAny
         };
     }
 }

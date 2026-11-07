@@ -36,6 +36,9 @@ namespace tdg_dash_studio.Models.Logic
         /// <summary>Ключ поля канала ADC.</summary>
         public const string AdcChannelFieldKey = "channel";
 
+        /// <summary>Ключ поля системной переменной DASH_*.</summary>
+        public const string DashSignalFieldKey = "signal";
+
         private readonly Dictionary<string, Element> _elementsById = new();
         private bool _suppressChanged;
         private bool _suspendReconcile;
@@ -91,6 +94,48 @@ namespace tdg_dash_studio.Models.Logic
         {
             if (node.IsFixed)
                 return false;
+
+            LogicNode? dashReplacement = null;
+
+            if (node.Kind == LogicNodeKind.Dash)
+            {
+                string signal = GetDashSignal(node);
+
+                dashReplacement = Nodes.FirstOrDefault(other =>
+                    other.Id != node.Id &&
+                    other.Kind == LogicNodeKind.Dash &&
+                    GetDashSignal(other) == signal);
+
+                var inputConnection = Connections.FirstOrDefault(connection =>
+                    connection.TargetNodeId == node.Id &&
+                    connection.TargetPortId == InputPortId);
+
+                if (dashReplacement is not null &&
+                    inputConnection is not null &&
+                    !HasConnection(dashReplacement.Id, InputPortId))
+                {
+                    inputConnection.TargetNodeId = dashReplacement.Id;
+                    inputConnection.TargetPortId = InputPortId;
+                }
+            }
+
+            if (dashReplacement is not null)
+            {
+                var outgoing = Connections
+                    .Where(connection => connection.SourceNodeId == node.Id)
+                    .ToList();
+
+                bool replacementBusy = Connections.Any(connection =>
+                    connection.SourceNodeId == dashReplacement.Id);
+
+                if (!replacementBusy &&
+                    outgoing.Count > 0 &&
+                    dashReplacement.Outputs.Count > 0)
+                {
+                    outgoing[0].SourceNodeId = dashReplacement.Id;
+                    outgoing[0].SourcePortId = dashReplacement.Outputs[0].Id;
+                }
+            }
 
             foreach (var connection in Connections
                          .Where(item => item.SourceNodeId == node.Id)
@@ -185,7 +230,7 @@ namespace tdg_dash_studio.Models.Logic
             LogicNode target,
             LogicPort targetPort)
         {
-            if (target.Kind != LogicNodeKind.ElementSink)
+            if (target.Kind is not (LogicNodeKind.ElementSink or LogicNodeKind.Dash))
                 return;
 
             if (!source.Outputs.Contains(sourcePort) ||
@@ -195,6 +240,16 @@ namespace tdg_dash_studio.Models.Logic
             }
 
             if (!CanConnect(sourcePort.ValueType, targetPort.ValueType))
+                return;
+
+            if (target.Kind == LogicNodeKind.Dash &&
+                source.Kind == LogicNodeKind.Dash &&
+                GetDashSignal(source) == GetDashSignal(target))
+            {
+                return;
+            }
+
+            if (WouldCreateCycle(source, target))
                 return;
 
             var oldTargetConnections = Connections
@@ -213,6 +268,32 @@ namespace tdg_dash_studio.Models.Logic
             foreach (var connection in oldTargetConnections)
                 Connections.Remove(connection);
 
+            if (target.Kind == LogicNodeKind.Dash)
+            {
+                string signal = GetDashSignal(target);
+
+                var otherWriters = Connections
+                    .Where(connection =>
+                    {
+                        if (connection.TargetPortId != InputPortId)
+                            return false;
+
+                        var otherTarget = FindNode(connection.TargetNodeId);
+                        return otherTarget is { Kind: LogicNodeKind.Dash } &&
+                               GetDashSignal(otherTarget) == signal;
+                    })
+                    .ToList();
+
+                oldSources.AddRange(otherWriters
+                    .Select(connection => FindNode(connection.SourceNodeId))
+                    .Where(node => node is not null)
+                    .Cast<LogicNode>()
+                    .Distinct());
+
+                foreach (var connection in otherWriters)
+                    Connections.Remove(connection);
+            }
+
             var sourceConnections = Connections
                 .Where(connection =>
                     connection.SourceNodeId == source.Id &&
@@ -230,7 +311,7 @@ namespace tdg_dash_studio.Models.Logic
                 TargetPortId = targetPort.Id
             });
 
-            foreach (var oldSource in oldSources)
+            foreach (var oldSource in oldSources.Distinct())
             {
                 if (oldSource.Id == source.Id)
                     continue;
@@ -243,6 +324,36 @@ namespace tdg_dash_studio.Models.Logic
             }
 
             NotifyChanged();
+        }
+
+        /// <summary>
+        /// Проверяет, не создаст ли новое ребро source → target цикл.
+        /// </summary>
+        private bool WouldCreateCycle(LogicNode source, LogicNode target)
+        {
+            var stack = new Stack<LogicNode>();
+            var visited = new HashSet<string>();
+            stack.Push(target);
+
+            while (stack.Count > 0)
+            {
+                var node = stack.Pop();
+                if (!visited.Add(node.Id))
+                    continue;
+
+                if (node.Id == source.Id)
+                    return true;
+
+                foreach (var connection in Connections.Where(item =>
+                             item.SourceNodeId == node.Id))
+                {
+                    var next = FindNode(connection.TargetNodeId);
+                    if (next is not null)
+                        stack.Push(next);
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -274,6 +385,142 @@ namespace tdg_dash_studio.Models.Logic
                    channel <= 8
                 ? channel
                 : 1;
+        }
+
+        /// <summary>
+        /// Системная переменная DASH_* ноды.
+        /// </summary>
+        public static string GetDashSignal(LogicNode node)
+        {
+            var field = node.Fields.FirstOrDefault(item =>
+                item.Key == DashSignalFieldKey);
+
+            return DashSignalCatalog.Normalize(field?.Value ?? node.Title);
+        }
+
+        /// <summary>
+        /// Меняет системную переменную ноды. Экземпляры одной переменной
+        /// делят значение, поэтому вторая запись в ту же переменную
+        /// не создаётся: приоритет остаётся у уже назначенного источника.
+        /// </summary>
+        public void SetDashSignal(LogicNode node, string signal)
+        {
+            if (node.Kind != LogicNodeKind.Dash)
+                return;
+
+            string normalized = DashSignalCatalog.Normalize(signal);
+            string current = GetDashSignal(node);
+            if (current == normalized)
+                return;
+
+            if (HasConnection(node.Id, InputPortId))
+            {
+                var oldReplacement = Nodes.FirstOrDefault(other =>
+                    other.Id != node.Id &&
+                    other.Kind == LogicNodeKind.Dash &&
+                    GetDashSignal(other) == current &&
+                    !HasConnection(other.Id, InputPortId));
+
+                var connection = Connections.FirstOrDefault(item =>
+                    item.TargetNodeId == node.Id &&
+                    item.TargetPortId == InputPortId);
+
+                if (oldReplacement is not null && connection is not null)
+                {
+                    connection.TargetNodeId = oldReplacement.Id;
+                    connection.TargetPortId = InputPortId;
+                }
+            }
+
+            var field = node.Fields.FirstOrDefault(item =>
+                item.Key == DashSignalFieldKey);
+
+            if (field is null)
+            {
+                field = new LogicField
+                {
+                    Key = DashSignalFieldKey,
+                    Label = "Сигнал",
+                    FieldType = LogicFieldType.Enum,
+                    Options = DashSignalCatalog.Names.ToList()
+                };
+                node.Fields.Add(field);
+            }
+
+            field.Value = normalized;
+            node.Title = normalized;
+
+            bool hasExistingWriter = Nodes.Any(other =>
+                other.Id != node.Id &&
+                other.Kind == LogicNodeKind.Dash &&
+                GetDashSignal(other) == normalized &&
+                HasConnection(other.Id, InputPortId));
+
+            if (hasExistingWriter)
+                DetachInputConnection(node);
+
+            NotifyChanged();
+        }
+
+        /// <summary>
+        /// Количество экземпляров переменной DASH_*.
+        /// </summary>
+        public int CountDashInstances(string signal)
+        {
+            string normalized = DashSignalCatalog.Normalize(signal);
+            return Nodes.Count(node =>
+                node.Kind == LogicNodeKind.Dash &&
+                GetDashSignal(node) == normalized);
+        }
+
+        /// <summary>
+        /// Источник, назначенный переменной DASH_*, или null.
+        /// </summary>
+        public LogicNode? FindDashWriter(string signal)
+        {
+            string normalized = DashSignalCatalog.Normalize(signal);
+
+            var writer = Nodes.FirstOrDefault(node =>
+                node.Kind == LogicNodeKind.Dash &&
+                GetDashSignal(node) == normalized &&
+                HasConnection(node.Id, InputPortId));
+
+            if (writer is null)
+                return null;
+
+            var connection = Connections.First(connection =>
+                connection.TargetNodeId == writer.Id &&
+                connection.TargetPortId == InputPortId);
+
+            return FindNode(connection.SourceNodeId);
+        }
+
+        /// <summary>
+        /// Выражение, которым логика задаёт переменную DASH_*.
+        /// </summary>
+        public string? GetDashWriterExpression(string signal) =>
+            FindDashWriter(signal) is { } source
+                ? GetSourceExpression(source)
+                : null;
+
+        private void DetachInputConnection(LogicNode node)
+        {
+            var connection = Connections.FirstOrDefault(item =>
+                item.TargetNodeId == node.Id &&
+                item.TargetPortId == InputPortId);
+
+            if (connection is null)
+                return;
+
+            Connections.Remove(connection);
+
+            var source = FindNode(connection.SourceNodeId);
+            if (source is not null &&
+                IsInputSource(source) &&
+                !Connections.Any(item => item.SourceNodeId == source.Id))
+            {
+                Nodes.Remove(source);
+            }
         }
 
         /// <summary>
@@ -387,6 +634,8 @@ namespace tdg_dash_studio.Models.Logic
 
                         if (node.Kind == LogicNodeKind.Adc)
                             node.Title = $"ADC.{GetAdcChannel(node)}";
+                        else if (node.Kind == LogicNodeKind.Dash)
+                            node.Title = GetDashSignal(node);
 
                         Nodes.Add(node);
                     }
@@ -530,6 +779,9 @@ namespace tdg_dash_studio.Models.Logic
             double y,
             int adcChannel)
         {
+            if (kind == LogicNodeKind.Dash)
+                return CreateDashNode(x, y, DashSignalCatalog.DefaultSignal);
+
             if (kind == LogicNodeKind.Adc)
             {
                 var adc = new LogicNode
@@ -581,6 +833,53 @@ namespace tdg_dash_studio.Models.Logic
                     }
                 }
             };
+        }
+
+        /// <summary>
+        /// Создаёт ноду системной переменной DASH_*.
+        /// У неё есть вход для назначения значения и выход для чтения.
+        /// </summary>
+        private static LogicNode CreateDashNode(double x, double y, string signal)
+        {
+            string normalized = DashSignalCatalog.Normalize(signal);
+
+            var node = new LogicNode
+            {
+                Kind = LogicNodeKind.Dash,
+                Title = normalized,
+                X = x,
+                Y = y,
+                IsFixed = false,
+                Inputs =
+                {
+                    new LogicPort
+                    {
+                        Id = InputPortId,
+                        Name = "Задать",
+                        ValueType = LogicValueType.Numeric
+                    }
+                },
+                Outputs =
+                {
+                    new LogicPort
+                    {
+                        Id = ValuePortId,
+                        Name = "",
+                        ValueType = LogicValueType.Numeric
+                    }
+                }
+            };
+
+            node.Fields.Add(new LogicField
+            {
+                Key = DashSignalFieldKey,
+                Label = "Сигнал",
+                FieldType = LogicFieldType.Enum,
+                Value = normalized,
+                Options = DashSignalCatalog.Names.ToList()
+            });
+
+            return node;
         }
 
         private void InitializeDefaultsForElement(Element element, LogicNode sink)
@@ -675,6 +974,36 @@ namespace tdg_dash_studio.Models.Logic
             if (!CanConnect(sourcePort.ValueType, targetPort.ValueType))
                 return;
 
+            if (target.Kind == LogicNodeKind.Dash)
+            {
+                if (source.Kind == LogicNodeKind.Dash &&
+                    GetDashSignal(source) == GetDashSignal(target))
+                {
+                    return;
+                }
+            }
+
+            if (WouldCreateCycle(source, target))
+                return;
+
+            if (target.Kind == LogicNodeKind.Dash)
+            {
+                string signal = GetDashSignal(target);
+
+                bool duplicateWriter = Connections.Any(existing =>
+                {
+                    if (existing.TargetPortId != InputPortId)
+                        return false;
+
+                    var otherTarget = FindNode(existing.TargetNodeId);
+                    return otherTarget is { Kind: LogicNodeKind.Dash } &&
+                           GetDashSignal(otherTarget) == signal;
+                });
+
+                if (duplicateWriter)
+                    return;
+            }
+
             bool duplicateTarget = Connections.Any(existing =>
                 existing.TargetNodeId == connection.TargetNodeId &&
                 existing.TargetPortId == connection.TargetPortId);
@@ -732,11 +1061,15 @@ namespace tdg_dash_studio.Models.Logic
             }
         }
 
-        private static string GetSourceExpression(LogicNode source) => source.Kind switch
+        /// <summary>
+        /// Выражение, которым нода-источник записывается в нативный текст.
+        /// </summary>
+        public static string GetSourceExpression(LogicNode source) => source.Kind switch
         {
             LogicNodeKind.ConstantTrue => "HI",
             LogicNodeKind.ConstantFalse => "LO",
             LogicNodeKind.Adc => $"ADC.{GetAdcChannel(source)}",
+            LogicNodeKind.Dash => GetDashSignal(source),
             _ => source.Title
         };
 

@@ -24,7 +24,10 @@ namespace tdg_dash_studio.Models.Logic
         Adc,
 
         /// <summary>Выходная нода графического элемента.</summary>
-        ElementSink
+        ElementSink,
+
+        /// <summary>Системная переменная дисплея DASH_*.</summary>
+        Dash
     }
 
     /// <summary>

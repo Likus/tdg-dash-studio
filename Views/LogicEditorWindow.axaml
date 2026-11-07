@@ -24,7 +24,7 @@
                            Foreground="#888888"
                            VerticalAlignment="Center"
                            Margin="16,0,0,0"/>
-                <TextBlock Text="ПКМ по ноде — дублировать или удалить."
+                <TextBlock Text="DASH — общая переменная: все экземпляры одного типа читают и пишут одно значение."
                            Foreground="#888888"
                            VerticalAlignment="Center"
                            Margin="16,0,0,0"/>
@@ -38,22 +38,62 @@
                     Padding="8"
                     BorderBrush="#3F3F46"
                     BorderThickness="0,0,1,0">
-                <Grid RowDefinitions="Auto,Auto,*">
+                <Grid RowDefinitions="Auto,Auto,*,Auto">
                     <TextBlock Grid.Row="0"
-                               Text="Входные ноды"
+                               Text="Ноды сигналов"
                                Foreground="White"
                                FontWeight="Bold"
                                Margin="0,0,0,8"/>
                     <TextBlock Grid.Row="1"
-                               Text="Перетащите на холст."
+                               Text="Перетащите на холст. ПКМ по ноде — меню."
                                Foreground="#888888"
                                FontSize="11"
+                               TextWrapping="Wrap"
                                Margin="0,0,0,8"/>
                     <ScrollViewer Grid.Row="2"
                                   HorizontalScrollBarVisibility="Disabled"
                                   VerticalScrollBarVisibility="Auto">
                         <StackPanel x:Name="InputPalettePanel" Spacing="8"/>
                     </ScrollViewer>
+
+                    <StackPanel Grid.Row="3"
+                                Spacing="5"
+                                Margin="0,10,0,0">
+                        <TextBlock Text="Типы портов"
+                                   Foreground="White"
+                                   FontWeight="Bold"
+                                   FontSize="11"
+                                   Margin="0,0,0,2"/>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Border Width="12" Height="12" CornerRadius="3"
+                                    Background="#3CCB7F"
+                                    BorderBrush="White" BorderThickness="1"/>
+                            <TextBlock Text="bool" Foreground="#AAAAAA" FontSize="11"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Border Width="12" Height="12" CornerRadius="3"
+                                    Background="#4A90E2"
+                                    BorderBrush="White" BorderThickness="1"/>
+                            <TextBlock Text="число" Foreground="#AAAAAA" FontSize="11"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Border Width="12" Height="12" CornerRadius="3"
+                                    Background="#E0A458"
+                                    BorderBrush="White" BorderThickness="1"/>
+                            <TextBlock Text="текст" Foreground="#AAAAAA" FontSize="11"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Border Width="12" Height="12" CornerRadius="3"
+                                    Background="#A8A8B4"
+                                    BorderBrush="White" BorderThickness="1"/>
+                            <TextBlock Text="любой" Foreground="#AAAAAA" FontSize="11"/>
+                        </StackPanel>
+                        <TextBlock Text="Вход — квадрат, выход — круг."
+                                   Foreground="#888888"
+                                   FontSize="10"
+                                   TextWrapping="Wrap"
+                                   Margin="0,4,0,0"/>
+                    </StackPanel>
                 </Grid>
             </Border>
 
