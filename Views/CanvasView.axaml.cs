@@ -403,6 +403,21 @@ namespace tdg_dash_studio.Views
                 visual.Child = CreateBarLVisual(barLElement);
             }
 
+            if (element is BarSElement barSElement &&
+                (e.PropertyName == nameof(BarSElement.BarType) ||
+                 e.PropertyName == nameof(BarSElement.FirstAngle) ||
+                 e.PropertyName == nameof(BarSElement.LastAngle) ||
+                 e.PropertyName == nameof(BarSElement.Color1AssetId) ||
+                 e.PropertyName == nameof(BarSElement.Color2AssetId) ||
+                 e.PropertyName == nameof(BarSElement.PreviewInput) ||
+                 e.PropertyName == nameof(BarSElement.FirstInput) ||
+                 e.PropertyName == nameof(BarSElement.LastInput) ||
+                 e.PropertyName == nameof(Element.Width) ||
+                 e.PropertyName == nameof(Element.Height)))
+            {
+                visual.Child = CreateBarSVisual(barSElement);
+            }
+
             if (element is PictogramElement pictogram &&
                 (e.PropertyName == nameof(PictogramElement.ImageAssetId) ||
                  e.PropertyName == nameof(PictogramElement.ColorAssetId)))
@@ -455,10 +470,12 @@ namespace tdg_dash_studio.Views
         /// </summary>
         private Border CreateElementVisual(Element element)
         {
+            var bounds = ElementGeometry.GetBounds(element);
+
             var border = new Border
             {
-                Width = element.Width,
-                Height = element.Height,
+                Width = bounds.Width,
+                Height = bounds.Height,
                 BorderBrush = new SolidColorBrush(Color.Parse("#2E5C8A")),
                 BorderThickness = new Thickness(1),
             };
@@ -502,6 +519,11 @@ namespace tdg_dash_studio.Views
                 border.Background = Brushes.Transparent;
                 border.Child = CreateBarLVisual(barLElement);
             }
+            else if (element is BarSElement barSElement)
+            {
+                border.Background = Brushes.Transparent;
+                border.Child = CreateBarSVisual(barSElement);
+            }
             else
             {
                 border.Background = new SolidColorBrush(Color.Parse("#4A90E2"));
@@ -515,10 +537,8 @@ namespace tdg_dash_studio.Views
                 };
             }
 
-            var bounds = ElementGeometry.GetBounds(element);
             Canvas.SetLeft(border, bounds.X);
             Canvas.SetTop(border, bounds.Y);
-
             border.RenderTransform = new RotateTransform(GetDisplayRotation(element));
             border.RenderTransformOrigin = GetRotationOrigin(element);
 
@@ -1814,6 +1834,179 @@ namespace tdg_dash_studio.Views
             }
 
             return canvas;
+        }
+
+        /// <summary>
+        /// Создаёт визуальное представление BAR_S: дугу или полосу,
+        /// заполненную по прогрессу тестового входа.
+        /// COLOUR1 — заполненная часть, COLOUR2 — незаполненная.
+        /// </summary>
+        private Control CreateBarSVisual(BarSElement element)
+        {
+            IBrush color1 = _viewModel?.Assets.FindColorById(element.Color1AssetId)?.Brush
+                ?? new SolidColorBrush(Color.Parse("#4A90E2"));
+            IBrush color2 = _viewModel?.Assets.FindColorById(element.Color2AssetId)?.Brush
+                ?? new SolidColorBrush(Color.Parse("#3A3A3A"));
+
+            double thickness = Math.Max(1, element.Width);
+            double size = Math.Max(1, element.Height);
+            double progress = RangePreviewService.GetProgress(element);
+
+            if (element.BarType == BarType.Circular)
+            {
+                double outerRadius = size + thickness / 2.0;
+                double canvasSize = outerRadius * 2.0;
+                double center = outerRadius;
+
+                var canvas = new Canvas
+                {
+                    Width = canvasSize,
+                    Height = canvasSize,
+                    IsHitTestVisible = false
+                };
+
+                double sweep = Math.Clamp(
+                    element.LastAngle - element.FirstAngle,
+                    -359.999,
+                    359.999);
+                if (Math.Abs(sweep) >= 0.01)
+                {
+                    canvas.Children.Add(CreateArcVisual(
+                        center, center, size, element.FirstAngle, sweep,
+                        thickness, color2));
+
+                    double valueSweep = sweep * progress;
+                    if (Math.Abs(valueSweep) >= 0.01)
+                    {
+                        canvas.Children.Add(CreateArcVisual(
+                            center, center, size, element.FirstAngle, valueSweep,
+                            thickness, color1));
+                    }
+                }
+
+                return canvas;
+            }
+
+            if (element.BarType == BarType.Horizontal)
+            {
+                var canvas = new Canvas
+                {
+                    Width = size,
+                    Height = thickness,
+                    IsHitTestVisible = false
+                };
+
+                canvas.Children.Add(new Rectangle
+                {
+                    Width = size,
+                    Height = thickness,
+                    Fill = color2,
+                    IsHitTestVisible = false
+                });
+
+                if (progress > 0)
+                {
+                    canvas.Children.Add(new Rectangle
+                    {
+                        Width = size * progress,
+                        Height = thickness,
+                        Fill = color1,
+                        IsHitTestVisible = false
+                    });
+                }
+
+                return canvas;
+            }
+
+            var vertical = new Canvas
+            {
+                Width = thickness,
+                Height = size,
+                IsHitTestVisible = false
+            };
+
+            vertical.Children.Add(new Rectangle
+            {
+                Width = thickness,
+                Height = size,
+                Fill = color2,
+                IsHitTestVisible = false
+            });
+
+            if (progress > 0)
+            {
+                double fillHeight = size * progress;
+                var fill = new Rectangle
+                {
+                    Width = thickness,
+                    Height = fillHeight,
+                    Fill = color1,
+                    IsHitTestVisible = false
+                };
+
+                Canvas.SetTop(fill, size - fillHeight);
+                vertical.Children.Add(fill);
+            }
+
+            return vertical;
+        }
+
+        /// <summary>
+        /// Создаёт дугу как обводку окружности. Угол 0 — вверх,
+        /// положительное направление — по часовой стрелке.
+        /// </summary>
+        private static Path CreateArcVisual(
+            double centerX,
+            double centerY,
+            double radius,
+            double startAngle,
+            double sweep,
+            double thickness,
+            IBrush brush)
+        {
+            var figure = new PathFigure
+            {
+                StartPoint = PointOnCircle(centerX, centerY, radius, startAngle),
+                IsClosed = false,
+                IsFilled = false
+            };
+
+            figure.Segments!.Add(new ArcSegment
+            {
+                Point = PointOnCircle(centerX, centerY, radius, startAngle + sweep),
+                Size = new Size(radius, radius),
+                IsLargeArc = Math.Abs(sweep) > 180.0,
+                SweepDirection = sweep >= 0
+                    ? SweepDirection.Clockwise
+                    : SweepDirection.CounterClockwise
+            });
+
+            var geometry = new PathGeometry();
+            geometry.Figures!.Add(figure);
+
+            return new Path
+            {
+                Data = geometry,
+                Stroke = brush,
+                StrokeThickness = thickness,
+                StrokeLineCap = PenLineCap.Flat,
+                IsHitTestVisible = false
+            };
+        }
+
+        /// <summary>
+        /// Точка на окружности для угла, отсчитанного вверх по часовой стрелке.
+        /// </summary>
+        private static Point PointOnCircle(
+            double centerX,
+            double centerY,
+            double radius,
+            double angleDegrees)
+        {
+            double radians = angleDegrees * Math.PI / 180.0;
+            return new Point(
+                centerX + Math.Sin(radians) * radius,
+                centerY - Math.Cos(radians) * radius);
         }
 
         /// <summary>

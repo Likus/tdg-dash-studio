@@ -41,5 +41,11 @@ namespace tdg_dash_studio.Services
         /// </summary>
         public static double GetProgress(BarLElement element) =>
             GetProgress(element, element.PreviewInput);
+
+        /// <summary>
+        /// Возвращает прогресс BAR_S по его тестовому входу.
+        /// </summary>
+        public static double GetProgress(BarSElement element) =>
+            GetProgress(element, element.PreviewInput);
     }
 }

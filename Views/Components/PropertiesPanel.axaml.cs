@@ -29,7 +29,7 @@ namespace tdg_dash_studio.Views.Components
         {
             InitializeComponent();
 
-            foreach (var textBox in new[] { NameBox, XBox, YBox, WidthBox, HeightBox, RotationBox, TextContentBox, FontSizeBox, DigitFontSizeBox, DigitDpsBox, DigitInputBox, DigitPreviewBox, ArrowXcBox, ArrowYcBox, ArrowFirstAngleBox, ArrowLastAngleBox, ArrowFirstInputBox, ArrowLastInputBox, ArrowInputBox, ArrowPreviewInputBox, BarTRangeBox, BarTImageWidthBox, BarTImageHeightBox, BarTImageRotationBox, BarTFirstInputBox, BarTLastInputBox, BarTInputBox, BarTPreviewInputBox, BarLFirstInputBox, BarLLastInputBox, BarLInputBox, BarLPreviewInputBox, BarLFillWidthBox, BarLFillHeightBox })
+            foreach (var textBox in new[] { NameBox, XBox, YBox, WidthBox, HeightBox, RotationBox, TextContentBox, FontSizeBox, DigitFontSizeBox, DigitDpsBox, DigitInputBox, DigitPreviewBox, ArrowXcBox, ArrowYcBox, ArrowFirstAngleBox, ArrowLastAngleBox, ArrowFirstInputBox, ArrowLastInputBox, ArrowInputBox, ArrowPreviewInputBox, BarTRangeBox, BarTImageWidthBox, BarTImageHeightBox, BarTImageRotationBox, BarTFirstInputBox, BarTLastInputBox, BarTInputBox, BarTPreviewInputBox, BarLFirstInputBox, BarLLastInputBox, BarLInputBox, BarLPreviewInputBox, BarLFillWidthBox, BarLFillHeightBox, BarSFirstAngleBox, BarSLastAngleBox, BarSFirstInputBox, BarSLastInputBox, BarSInputBox, BarSPreviewInputBox })
             {
                 if (textBox != null)
                 {
@@ -139,6 +139,7 @@ namespace tdg_dash_studio.Views.Components
                     UpdateArrowFields();
                     UpdateBarTFields();
                     UpdateBarLFields();
+                    UpdateBarSFields();
                     break;
                 case nameof(ArrowElement.Xc):
                 case nameof(ArrowElement.Yc):
@@ -150,6 +151,7 @@ namespace tdg_dash_studio.Views.Components
                     UpdateArrowFields();
                     UpdateBarTFields();
                     UpdateBarLFields();
+                    UpdateBarSFields();
                     break;
                 case nameof(BarTElement.Range):
                 case nameof(BarTElement.ImageWidth):
@@ -200,6 +202,7 @@ namespace tdg_dash_studio.Views.Components
             UpdateArrowFields();
             UpdateBarTFields();
             UpdateBarLFields();
+            UpdateBarSFields();
             RotationBox.Text = el is IRotatable rotatable
                 ? rotatable.Rotation.ToString("0.#")
                 : "0";
@@ -368,8 +371,31 @@ namespace tdg_dash_studio.Views.Components
                 : "";
         }
 
-        private void TextBox_KeyDown(object? sender, KeyEventArgs e)
+        /// <summary>
+        /// Показывает поля BAR_S.
+        /// </summary>
+        private void UpdateBarSFields()
         {
+            if (_vm?.SelectedElement is not BarSElement barS)
+            {
+                BarSFirstAngleBox.Text = "";
+                BarSLastAngleBox.Text = "";
+                BarSFirstInputBox.Text = "";
+                BarSLastInputBox.Text = "";
+                BarSInputBox.Text = "";
+                BarSPreviewInputBox.Text = "";
+                return;
+            }
+
+            BarSFirstAngleBox.Text = barS.FirstAngle.ToString("0.###", CultureInfo.InvariantCulture);
+            BarSLastAngleBox.Text = barS.LastAngle.ToString("0.###", CultureInfo.InvariantCulture);
+            BarSFirstInputBox.Text = barS.FirstInput.ToString("0.###", CultureInfo.InvariantCulture);
+            BarSLastInputBox.Text = barS.LastInput.ToString("0.###", CultureInfo.InvariantCulture);
+            BarSInputBox.Text = barS.Input;
+            BarSPreviewInputBox.Text = barS.PreviewInput.ToString("0.###", CultureInfo.InvariantCulture);
+        }
+
+        private void TextBox_KeyDown(object? sender, KeyEventArgs e)        {
             if (sender is not TextBox tb) return;
 
             if (e.Key == Key.Enter)
@@ -410,15 +436,15 @@ namespace tdg_dash_studio.Views.Components
                 "FontSizeBox" => "FontSize",
                 "DigitFontSizeBox" => "FontSize",
                 "DigitDpsBox" => "Dps",
-                "DigitInputBox" or "ArrowInputBox" or "BarTInputBox" or "BarLInputBox" => "Input",
+                "DigitInputBox" or "ArrowInputBox" or "BarTInputBox" or "BarLInputBox" or "BarSInputBox" => "Input",
                 "DigitPreviewBox" => "PreviewValue",
                 "ArrowXcBox" => "Xc",
                 "ArrowYcBox" => "Yc",
-                "ArrowFirstAngleBox" => "FirstAngle",
-                "ArrowLastAngleBox" => "LastAngle",
-                "ArrowFirstInputBox" or "BarTFirstInputBox" or "BarLFirstInputBox" => "FirstInput",
-                "ArrowLastInputBox" or "BarTLastInputBox" or "BarLLastInputBox" => "LastInput",
-                "ArrowPreviewInputBox" or "BarTPreviewInputBox" or "BarLPreviewInputBox" => "PreviewInput",
+                "ArrowFirstAngleBox" or "BarSFirstAngleBox" => "FirstAngle",
+                "ArrowLastAngleBox" or "BarSLastAngleBox" => "LastAngle",
+                "ArrowFirstInputBox" or "BarTFirstInputBox" or "BarLFirstInputBox" or "BarSFirstInputBox" => "FirstInput",
+                "ArrowLastInputBox" or "BarTLastInputBox" or "BarLLastInputBox" or "BarSLastInputBox" => "LastInput",
+                "ArrowPreviewInputBox" or "BarTPreviewInputBox" or "BarLPreviewInputBox" or "BarSPreviewInputBox" => "PreviewInput",
                 "BarTRangeBox" => "Range",
                 "BarTImageWidthBox" => "ImageWidth",
                 "BarTImageHeightBox" => "ImageHeight",

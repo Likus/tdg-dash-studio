@@ -105,7 +105,17 @@ namespace tdg_dash_studio.Services
                 RequiresImage = true,
                 RotationPolicy = RotationPolicy.None
             });
-            Register(new ElementTypeDescriptor { Type = ElementType.BarS, DisplayName = "Бар (S)", Icon = "◔", RequiresColor = true, RotationPolicy = RotationPolicy.AnglesOnly });
+            Register(new ElementTypeDescriptor
+            {
+                Type = ElementType.BarS,
+                DisplayName = "Бар (S)",
+                Icon = "◔",
+                IsImplemented = true,
+                DefaultWidth = 12,
+                DefaultHeight = 120,
+                RequiresColor = true,
+                RotationPolicy = RotationPolicy.AnglesOnly
+            });
             Register(new ElementTypeDescriptor { Type = ElementType.Digit, DisplayName = "Цифры", Icon = "🔢", IsImplemented = true, DefaultWidth = 100, DefaultHeight = 40, RequiresFont = true, RequiresColor = true, RotationPolicy = RotationPolicy.None });
             Register(new ElementTypeDescriptor { Type = ElementType.Ticks, DisplayName = "Шкала", Icon = "📏", RequiresImage = true, RequiresColor = true });
         }

@@ -190,6 +190,7 @@ namespace tdg_dash_studio.Services.Export
                     ArrowElement arrow => BuildArrow(context, arrow),
                     BarTElement barT => BuildBarT(context, barT),
                     BarLElement barL => BuildBarL(context, barL),
+                    BarSElement barS => BuildBarS(context, barS),
                     RectangleElement rectangle => BuildRectangle(context, rectangle),
                     ImageElement image => BuildImage(context, image),
                     PictogramElement pictogram => BuildPictogram(context, pictogram),
@@ -430,6 +431,61 @@ namespace tdg_dash_studio.Services.Export
 
             int bakedIndex = context.AddBakedPivotImage(baked, element.Id);
             return (bakedIndex, baked.PivotX, baked.PivotY);
+        }
+
+        /// <summary>
+        /// Собирает команду BAR_S: тип, углы, толщину, радиус/длину,
+        /// два цвета и диапазон входа.
+        /// </summary>
+        private string? BuildBarS(ExportContext context, BarSElement element)
+        {
+            if (!AreFinite(
+                    element.FirstAngle,
+                    element.LastAngle,
+                    element.FirstInput,
+                    element.LastInput,
+                    element.Width,
+                    element.Height) ||
+                element.Width <= 0 ||
+                element.Height <= 0)
+            {
+                context.Fail(element, "углы, диапазон и размеры должны быть корректными числами.");
+                return null;
+            }
+
+            var color1 = context.RequireColor(element.Color1AssetId, element);
+            var color2 = context.RequireColor(element.Color2AssetId, element);
+            if (color1 is null || color2 is null)
+                return null;
+
+            if (string.IsNullOrWhiteSpace(element.Input))
+                context.Warnings.Add($"{Describe(element)}: не задан INPUT.");
+
+            string typeCode = element.BarType switch
+            {
+                BarType.Horizontal => "H",
+                BarType.Vertical => "V",
+                _ => "C"
+            };
+
+            var builder = StartCommand(
+                "BAR_S",
+                element,
+                RoundToInt(element.X),
+                RoundToInt(element.Y));
+
+            builder.Append("|TYPE:").Append(typeCode);
+            builder.Append("|FIRST_ANGLE:").Append(FormatNumber(element.FirstAngle));
+            builder.Append("|LAST_ANGLE:").Append(FormatNumber(element.LastAngle));
+            builder.Append("|W:").Append(RoundToInt(element.Width));
+            builder.Append("|H:").Append(RoundToInt(element.Height));
+            builder.Append("|COLOUR1:").Append(context.AddColor(color1));
+            builder.Append("|COLOUR2:").Append(context.AddColor(color2));
+            builder.Append("|FIRST_INPUT:").Append(FormatNumber(element.FirstInput));
+            builder.Append("|LAST_INPUT:").Append(FormatNumber(element.LastInput));
+            builder.Append("|INPUT:").Append(element.Input ?? "");
+
+            return FinishCommand(builder, element);
         }
 
         private string? BuildBarT(ExportContext context, BarTElement element)

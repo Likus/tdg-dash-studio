@@ -103,6 +103,10 @@ namespace tdg_dash_studio.ViewModels
                     OnPropertyChanged(nameof(SelectedBarLOrientationIndex));
                     OnPropertyChanged(nameof(SelectedBarLImage1));
                     OnPropertyChanged(nameof(SelectedBarLImage2));
+                    OnPropertyChanged(nameof(IsBarSSelected));
+                    OnPropertyChanged(nameof(SelectedBarSTypeIndex));
+                    OnPropertyChanged(nameof(SelectedBarSColor1));
+                    OnPropertyChanged(nameof(SelectedBarSColor2));
                     OnPropertyChanged(nameof(IsGradientMode));
                     OnPropertyChanged(nameof(SelectedElementImage));
                     OnPropertyChanged(nameof(SelectedElementColor));
@@ -154,6 +158,15 @@ namespace tdg_dash_studio.ViewModels
             if (e.PropertyName == nameof(BarLElement.Image2AssetId))
                 OnPropertyChanged(nameof(SelectedBarLImage2));
 
+            if (e.PropertyName == nameof(BarSElement.BarType))
+                OnPropertyChanged(nameof(SelectedBarSTypeIndex));
+
+            if (e.PropertyName == nameof(BarSElement.Color1AssetId))
+                OnPropertyChanged(nameof(SelectedBarSColor1));
+
+            if (e.PropertyName == nameof(BarSElement.Color2AssetId))
+                OnPropertyChanged(nameof(SelectedBarSColor2));
+
             if (element is not RectangleElement rectangle) return;
 
             switch (e.PropertyName)
@@ -203,6 +216,7 @@ namespace tdg_dash_studio.ViewModels
         public bool IsArrowSelected => SelectedElement?.Type == ElementType.Arrow;
         public bool IsBarTSelected => SelectedElement?.Type == ElementType.BarT;
         public bool IsBarLSelected => SelectedElement?.Type == ElementType.BarL;
+        public bool IsBarSSelected => SelectedElement?.Type == ElementType.BarS;
 
         /// <summary>
         /// Варианты ориентации BAR_T.
@@ -403,6 +417,108 @@ namespace tdg_dash_studio.ViewModels
             _history.Execute(command);
             OnPropertyChanged(nameof(SelectedBarLImage1));
             OnPropertyChanged(nameof(SelectedBarLImage2));
+        }
+
+        /// <summary>
+        /// Варианты типа BAR_S.
+        /// </summary>
+        public string[] BarSTypeOptions { get; } =
+        {
+            "Горизонтально",
+            "Вертикально",
+            "Круговой"
+        };
+
+        /// <summary>
+        /// Выбранный тип BAR_S.
+        /// </summary>
+        public int SelectedBarSTypeIndex
+        {
+            get => SelectedElement is BarSElement bar
+                ? (int)bar.BarType
+                : 0;
+            set
+            {
+                if (SelectedElement is not BarSElement bar ||
+                    value < 0 ||
+                    value >= BarSTypeOptions.Length)
+                {
+                    return;
+                }
+
+                var newType = (BarType)value;
+                if (bar.BarType == newType)
+                    return;
+
+                var command = new ChangeProperty<BarType>(
+                    bar,
+                    (el, v) => ((BarSElement)el).BarType = v,
+                    bar.BarType,
+                    newType,
+                    nameof(BarSElement.BarType));
+
+                _history.Execute(command);
+                OnPropertyChanged(nameof(SelectedBarSTypeIndex));
+            }
+        }
+
+        /// <summary>
+        /// Первый цвет BAR_S — заполненная часть дуги.
+        /// </summary>
+        public ColorAsset? SelectedBarSColor1
+        {
+            get => SelectedElement is BarSElement bar &&
+                   !string.IsNullOrEmpty(bar.Color1AssetId)
+                ? _assets.FindColorById(bar.Color1AssetId)
+                : null;
+            set => AssignColorToBarS(isFirst: true, value);
+        }
+
+        /// <summary>
+        /// Второй цвет BAR_S — незаполненная часть дуги.
+        /// </summary>
+        public ColorAsset? SelectedBarSColor2
+        {
+            get => SelectedElement is BarSElement bar &&
+                   !string.IsNullOrEmpty(bar.Color2AssetId)
+                ? _assets.FindColorById(bar.Color2AssetId)
+                : null;
+            set => AssignColorToBarS(isFirst: false, value);
+        }
+
+        /// <summary>
+        /// Назначает один из двух цветов BAR_S.
+        /// </summary>
+        private void AssignColorToBarS(bool isFirst, ColorAsset? asset)
+        {
+            if (SelectedElement is not BarSElement bar)
+                return;
+
+            string oldId = isFirst ? bar.Color1AssetId : bar.Color2AssetId;
+            string newId = asset?.Id ?? "";
+
+            if (oldId == newId)
+                return;
+
+            var command = new ChangeProperty<string>(
+                bar,
+                (el, value) =>
+                {
+                    var target = (BarSElement)el;
+                    if (isFirst)
+                        target.Color1AssetId = value;
+                    else
+                        target.Color2AssetId = value;
+                },
+                oldId,
+                newId,
+                isFirst
+                    ? nameof(BarSElement.Color1AssetId)
+                    : nameof(BarSElement.Color2AssetId));
+
+            _history.Execute(command);
+            OnPropertyChanged(nameof(SelectedBarSColor1));
+            OnPropertyChanged(nameof(SelectedBarSColor2));
         }
 
         /// <summary>
@@ -1120,6 +1236,19 @@ namespace tdg_dash_studio.ViewModels
                         return true;
                     }
 
+                    if (SelectedElement is BarSElement barSElement)
+                    {
+                        var command = new ChangeProperty<string>(
+                            barSElement,
+                            (el, value) => ((BarSElement)el).Input = value,
+                            barSElement.Input,
+                            rawValue,
+                            "Input");
+
+                        _history.Execute(command);
+                        return true;
+                    }
+
                     return false;
                 }
 
@@ -1212,34 +1341,59 @@ namespace tdg_dash_studio.ViewModels
                 case nameof(ArrowElement.FirstAngle):
                 case nameof(ArrowElement.LastAngle):
                 {
-                    if (SelectedElement is not ArrowElement arrow)
-                        return false;
-
                     if (!TryParseFinite(rawValue, 100_000, out double angle))
                     {
                         _notificationService.ShowError("Угол должен быть числом от -100000 до 100000");
                         return false;
                     }
 
-                    bool isFirst = propertyName == nameof(ArrowElement.FirstAngle);
-                    double old = isFirst ? arrow.FirstAngle : arrow.LastAngle;
+                    if (SelectedElement is ArrowElement arrow)
+                    {
+                        bool isFirst = propertyName == nameof(ArrowElement.FirstAngle);
+                        double old = isFirst ? arrow.FirstAngle : arrow.LastAngle;
 
-                    var command = new ChangeProperty<double>(
-                        arrow,
-                        (el, v) =>
-                        {
-                            var target = (ArrowElement)el;
-                            if (isFirst)
-                                target.FirstAngle = v;
-                            else
-                                target.LastAngle = v;
-                        },
-                        old,
-                        angle,
-                        propertyName);
+                        var command = new ChangeProperty<double>(
+                            arrow,
+                            (el, v) =>
+                            {
+                                var target = (ArrowElement)el;
+                                if (isFirst)
+                                    target.FirstAngle = v;
+                                else
+                                    target.LastAngle = v;
+                            },
+                            old,
+                            angle,
+                            propertyName);
 
-                    _history.Execute(command);
-                    return true;
+                        _history.Execute(command);
+                        return true;
+                    }
+
+                    if (SelectedElement is BarSElement barS)
+                    {
+                        bool isFirst = propertyName == nameof(BarSElement.FirstAngle);
+                        double old = isFirst ? barS.FirstAngle : barS.LastAngle;
+
+                        var command = new ChangeProperty<double>(
+                            barS,
+                            (el, v) =>
+                            {
+                                var target = (BarSElement)el;
+                                if (isFirst)
+                                    target.FirstAngle = v;
+                                else
+                                    target.LastAngle = v;
+                            },
+                            old,
+                            angle,
+                            propertyName);
+
+                        _history.Execute(command);
+                        return true;
+                    }
+
+                    return false;
                 }
 
                 case nameof(ArrowElement.FirstInput):
@@ -1319,6 +1473,28 @@ namespace tdg_dash_studio.ViewModels
                         return true;
                     }
 
+                    if (SelectedElement is BarSElement barS)
+                    {
+                        double old = isFirst ? barS.FirstInput : barS.LastInput;
+
+                        var command = new ChangeProperty<double>(
+                            barS,
+                            (el, v) =>
+                            {
+                                var target = (BarSElement)el;
+                                if (isFirst)
+                                    target.FirstInput = v;
+                                else
+                                    target.LastInput = v;
+                            },
+                            old,
+                            inputValue,
+                            propertyName);
+
+                        _history.Execute(command);
+                        return true;
+                    }
+
                     return false;
                 }
 
@@ -1360,6 +1536,18 @@ namespace tdg_dash_studio.ViewModels
                             barL,
                             (el, v) => ((BarLElement)el).PreviewInput = v,
                             barL.PreviewInput,
+                            previewInput,
+                            "PreviewInput");
+                        _history.Execute(command);
+                        return true;
+                    }
+
+                    if (SelectedElement is BarSElement barS)
+                    {
+                        var command = new ChangeProperty<double>(
+                            barS,
+                            (el, v) => ((BarSElement)el).PreviewInput = v,
+                            barS.PreviewInput,
                             previewInput,
                             "PreviewInput");
                         _history.Execute(command);
@@ -1569,6 +1757,7 @@ namespace tdg_dash_studio.ViewModels
                 ElementType.Arrow => new ArrowElement(),
                 ElementType.BarT => new BarTElement(),
                 ElementType.BarL => new BarLElement(),
+                ElementType.BarS => new BarSElement(),
                 _ => throw new InvalidOperationException($"Тип {type} ещё не реализован.")
             };
 

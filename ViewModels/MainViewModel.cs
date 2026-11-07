@@ -80,6 +80,10 @@ namespace tdg_dash_studio.ViewModels
                     case nameof(EditorViewModel.SelectedBarLOrientationIndex):
                     case nameof(EditorViewModel.SelectedBarLImage1):
                     case nameof(EditorViewModel.SelectedBarLImage2):
+                    case nameof(EditorViewModel.IsBarSSelected):
+                    case nameof(EditorViewModel.SelectedBarSTypeIndex):
+                    case nameof(EditorViewModel.SelectedBarSColor1):
+                    case nameof(EditorViewModel.SelectedBarSColor2):
                     case nameof(EditorViewModel.SelectedElementImage):
                     case nameof(EditorViewModel.SelectedElementColor):
                     case nameof(EditorViewModel.SelectedElementFont):
@@ -184,6 +188,23 @@ namespace tdg_dash_studio.ViewModels
         {
             get => EditorVM.SelectedBarLImage2;
             set => EditorVM.SelectedBarLImage2 = value;
+        }
+        public bool IsBarSSelected => EditorVM.IsBarSSelected;
+        public string[] BarSTypeOptions => EditorVM.BarSTypeOptions;
+        public int SelectedBarSTypeIndex
+        {
+            get => EditorVM.SelectedBarSTypeIndex;
+            set => EditorVM.SelectedBarSTypeIndex = value;
+        }
+        public ColorAsset? SelectedBarSColor1
+        {
+            get => EditorVM.SelectedBarSColor1;
+            set => EditorVM.SelectedBarSColor1 = value;
+        }
+        public ColorAsset? SelectedBarSColor2
+        {
+            get => EditorVM.SelectedBarSColor2;
+            set => EditorVM.SelectedBarSColor2 = value;
         }
         public ImageAsset? SelectedElementImage
         {

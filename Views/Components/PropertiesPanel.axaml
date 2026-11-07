@@ -707,6 +707,129 @@
                     </StackPanel>
                 </StackPanel>
 
+                <StackPanel Spacing="12" IsVisible="{Binding IsBarSSelected}">
+                    <TextBlock Text="Свойства бара (S)" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
+
+                    <TextBlock Text="COLOUR1 — заполненная часть, COLOUR2 — незаполненная. Ширина — толщина; высота — радиус дуги (для кругового) или длина полосы."
+                               Foreground="#888888"
+                               FontSize="11"
+                               TextWrapping="Wrap"/>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Тип" Foreground="#AAAAAA" FontSize="11"/>
+                        <ComboBox ItemsSource="{Binding BarSTypeOptions}"
+                                  SelectedIndex="{Binding SelectedBarSTypeIndex, Mode=TwoWay}"
+                                  Background="#1E1E1E"
+                                  Foreground="White"
+                                  BorderBrush="#3F3F46"/>
+                    </StackPanel>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <StackPanel Grid.Column="0" Spacing="4">
+                            <TextBlock Text="Первый угол" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBox x:Name="BarSFirstAngleBox"
+                                     Background="#1E1E1E"
+                                     Foreground="White"
+                                     BorderBrush="#3F3F46"
+                                     TextAlignment="Right"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="4">
+                            <TextBlock Text="Последний угол" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBox x:Name="BarSLastAngleBox"
+                                     Background="#1E1E1E"
+                                     Foreground="White"
+                                     BorderBrush="#3F3F46"
+                                     TextAlignment="Right"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Цвет 1 (заполнение)" Foreground="#AAAAAA" FontSize="11"/>
+                        <ComboBox ItemsSource="{Binding Colors}"
+                                  SelectedItem="{Binding SelectedBarSColor1, Mode=TwoWay}"
+                                  Background="#1E1E1E"
+                                  Foreground="White"
+                                  BorderBrush="#3F3F46">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:ColorAsset">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Border Width="20"
+                                                Height="20"
+                                                Background="{Binding Brush}"
+                                                BorderBrush="#3F3F46"
+                                                BorderThickness="1"
+                                                CornerRadius="2"/>
+                                        <TextBlock Text="{Binding Name}"
+                                                   Foreground="White"
+                                                   VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Цвет 2 (фон)" Foreground="#AAAAAA" FontSize="11"/>
+                        <ComboBox ItemsSource="{Binding Colors}"
+                                  SelectedItem="{Binding SelectedBarSColor2, Mode=TwoWay}"
+                                  Background="#1E1E1E"
+                                  Foreground="White"
+                                  BorderBrush="#3F3F46">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:ColorAsset">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Border Width="20"
+                                                Height="20"
+                                                Background="{Binding Brush}"
+                                                BorderBrush="#3F3F46"
+                                                BorderThickness="1"
+                                                CornerRadius="2"/>
+                                        <TextBlock Text="{Binding Name}"
+                                                   Foreground="White"
+                                                   VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <StackPanel Grid.Column="0" Spacing="4">
+                            <TextBlock Text="Первый вход" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBox x:Name="BarSFirstInputBox"
+                                     Background="#1E1E1E"
+                                     Foreground="White"
+                                     BorderBrush="#3F3F46"
+                                     TextAlignment="Right"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="4">
+                            <TextBlock Text="Последний вход" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBox x:Name="BarSLastInputBox"
+                                     Background="#1E1E1E"
+                                     Foreground="White"
+                                     BorderBrush="#3F3F46"
+                                     TextAlignment="Right"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="INPUT" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBox x:Name="BarSInputBox"
+                                 Background="#1E1E1E"
+                                 Foreground="White"
+                                 BorderBrush="#3F3F46"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Тестовый вход" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBox x:Name="BarSPreviewInputBox"
+                                 Background="#1E1E1E"
+                                 Foreground="White"
+                                 BorderBrush="#3F3F46"
+                                 TextAlignment="Right"/>
+                    </StackPanel>
+                </StackPanel>
+
                 <StackPanel Spacing="12" IsVisible="{Binding IsImageSelected}">
                     <TextBlock Text="Свойства изображения" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
 
