@@ -7,31 +7,9 @@
         Background="#1E1E1E"
         WindowStartupLocation="CenterOwner">
 
-    <Grid RowDefinitions="Auto,*,Auto">
+    <Grid RowDefinitions="*,Auto">
 
-        <Border Grid.Row="0"
-                Background="#252526"
-                Padding="8"
-                BorderBrush="#3F3F46"
-                BorderThickness="0,0,0,1">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Text="Промежуточные ноды:"
-                           Foreground="#AAAAAA"
-                           VerticalAlignment="Center"/>
-                <Button Content="Пока нет нод"
-                        IsEnabled="False"/>
-                <TextBlock Text="Перетащите входную ноду на совместимый порт — он подсвечивается зелёным."
-                           Foreground="#888888"
-                           VerticalAlignment="Center"
-                           Margin="16,0,0,0"/>
-                <TextBlock Text="DASH — общая переменная: все экземпляры одного типа читают и пишут одно значение."
-                           Foreground="#888888"
-                           VerticalAlignment="Center"
-                           Margin="16,0,0,0"/>
-            </StackPanel>
-        </Border>
-
-        <Grid Grid.Row="1" ColumnDefinitions="220,*">
+        <Grid Grid.Row="0" ColumnDefinitions="220,*">
 
             <Border Grid.Column="0"
                     Background="#202020"
@@ -40,12 +18,12 @@
                     BorderThickness="0,0,1,0">
                 <Grid RowDefinitions="Auto,Auto,*,Auto">
                     <TextBlock Grid.Row="0"
-                               Text="Ноды сигналов"
+                               Text="Ноды"
                                Foreground="White"
                                FontWeight="Bold"
                                Margin="0,0,0,8"/>
                     <TextBlock Grid.Row="1"
-                               Text="Перетащите на холст. ПКМ по ноде — меню."
+                               Text="Перетащите на холст. Совместимый порт подсветится. ПКМ по ноде — меню."
                                Foreground="#888888"
                                FontSize="11"
                                TextWrapping="Wrap"
@@ -81,6 +59,16 @@
                                    FontSize="10"
                                    TextWrapping="Wrap"
                                    Margin="0,4,0,0"/>
+                        <TextBlock Text="DASH — общая переменная для всех экземпляров."
+                                   Foreground="#888888"
+                                   FontSize="10"
+                                   TextWrapping="Wrap"
+                                   Margin="0,4,0,0"/>
+                        <TextBlock Text="CAN: одинаковый номер — один канал. Его можно подключить к нескольким входам."
+                                   Foreground="#888888"
+                                   FontSize="10"
+                                   TextWrapping="Wrap"
+                                   Margin="0,4,0,0"/>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -103,7 +91,7 @@
 
         </Grid>
 
-        <TabControl Grid.Row="2"
+        <TabControl Grid.Row="1"
                     Height="240"
                     Background="#252526"
                     BorderBrush="#3F3F46"

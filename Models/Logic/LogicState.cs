@@ -5,13 +5,14 @@
 // и связи между ними.
 // 
 // Автор: Likus
-// 07.11.2026
+// 08.11.2026
 // ============================================================================
 
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using System.Linq;
 
 namespace tdg_dash_studio.Models.Logic
@@ -87,7 +88,8 @@ namespace tdg_dash_studio.Models.Logic
                 node.ElementId == elementId);
 
         /// <summary>
-        /// Создаёт входную ноду-источник и добавляет её на холст.
+        /// Создаёт ноду-источник (входную или промежуточную)
+        /// и добавляет её на холст.
         /// </summary>
         public LogicNode AddInputNode(LogicNodeKind kind, double x, double y)
         {
@@ -438,6 +440,203 @@ namespace tdg_dash_studio.Models.Logic
                    channel <= maxChannel
                 ? channel
                 : null;
+        }
+
+        /// <summary>
+        /// Номер канала CAN (1–999). Если поле некорректно,
+        /// номер восстанавливается из заголовка ноды.
+        /// </summary>
+        public static int GetCanChannel(LogicNode node)
+        {
+            var field = node.Fields.FirstOrDefault(item =>
+                item.Key == CanChannelCatalog.ChannelKey);
+
+            if (CanChannelCatalog.TryParseChannel(field?.Value, out int channel))
+                return channel;
+
+            return CanChannelCatalog.TryParseNodeName(node.Title, node.Kind, out channel)
+                ? channel
+                : 1;
+        }
+
+        /// <summary>
+        /// Включены ли расширенные поля CAN-канала.
+        /// </summary>
+        public static bool IsCanAdvanced(LogicNode node)
+        {
+            var field = node.Fields.FirstOrDefault(item =>
+                item.Key == CanChannelCatalog.AdvancedKey);
+
+            return field?.BoolValue == true;
+        }
+
+        /// <summary>
+        /// Сколько нод используют этот канал на выбранной шине.
+        /// </summary>
+        public int CountCanChannelInstances(LogicNodeKind kind, int channel) =>
+            Nodes.Count(node =>
+                node.Kind == kind &&
+                GetCanChannel(node) == channel);
+
+        /// <summary>
+        /// Следующий свободный номер канала на выбранной шине.
+        /// </summary>
+        public int NextFreeCanChannel(LogicNodeKind kind)
+        {
+            var used = Nodes
+                .Where(node => node.Kind == kind)
+                .Select(GetCanChannel)
+                .ToHashSet();
+
+            for (int channel = 1; channel <= CanChannelCatalog.MaxChannel; channel++)
+            {
+                if (!used.Contains(channel))
+                    return channel;
+            }
+
+            return CanChannelCatalog.MaxChannel;
+        }
+
+        /// <summary>
+        /// Проверяет и сохраняет поле CAN-канала. При ошибке поле
+        /// остаётся прежним, а текст ошибки возвращается в error.
+        /// </summary>
+        public bool TrySetCanField(
+            LogicNode node,
+            LogicField field,
+            string value,
+            out string error)
+        {
+            error = "";
+
+            if (!CanChannelCatalog.IsCanKind(node.Kind))
+            {
+                error = "Нода не является CAN-каналом.";
+                return false;
+            }
+
+            if (field.Key == CanChannelCatalog.ChannelKey)
+            {
+                if (!CanChannelCatalog.TryParseChannel(value, out int channel))
+                {
+                    error = $"Канал должен быть целым числом " +
+                            $"от 1 до {CanChannelCatalog.MaxChannel}.";
+                    return false;
+                }
+
+                var existing = Nodes.FirstOrDefault(other =>
+                    other.Id != node.Id &&
+                    other.Kind == node.Kind &&
+                    GetCanChannel(other) == channel);
+
+                field.Value = channel.ToString(CultureInfo.InvariantCulture);
+                node.Title = CanChannelCatalog.FormatNodeName(node.Kind, channel);
+
+                if (existing is not null)
+                    CopyCanSettings(existing, node);
+
+                NotifyChanged();
+                return true;
+            }
+
+            var definition = CanChannelCatalog.FindField(field.Key);
+            if (definition is null)
+            {
+                error = "Неизвестное поле CAN-канала.";
+                return false;
+            }
+
+            if (!CanChannelCatalog.TryNormalizeValue(
+                    definition,
+                    value,
+                    out string normalized,
+                    out error))
+            {
+                return false;
+            }
+
+            field.Value = normalized;
+            CopyCanFieldToSharedNodes(node, field.Key, normalized);
+            NotifyChanged();
+            return true;
+        }
+
+        /// <summary>
+        /// Копирует настройки CAN-канала из существующей ноды.
+        /// Номер канала не копируется: он уже задан у приёмника.
+        /// </summary>
+        private static void CopyCanSettings(LogicNode source, LogicNode target)
+        {
+            foreach (var definition in CanChannelCatalog.BaseFields
+                         .Concat(new[] { CanChannelCatalog.AdvancedField })
+                         .Concat(CanChannelCatalog.AdvancedFields))
+            {
+                string value = CanChannelCatalog.GetValue(source, definition);
+
+                if (!CanChannelCatalog.TryNormalizeValue(
+                        definition,
+                        value,
+                        out string normalized,
+                        out _))
+                {
+                    normalized = definition.DefaultValue;
+                }
+
+                var targetField = target.Fields.FirstOrDefault(field =>
+                    field.Key == definition.Key);
+
+                if (targetField is not null)
+                    targetField.Value = normalized;
+            }
+        }
+
+        /// <summary>
+        /// Повторяет значение поля во всех нодах того же канала,
+        /// чтобы экземпляры одного канала не расходились.
+        /// </summary>
+        private void CopyCanFieldToSharedNodes(
+            LogicNode node,
+            string key,
+            string value)
+        {
+            int channel = GetCanChannel(node);
+
+            foreach (var other in Nodes.Where(other =>
+                         other.Id != node.Id &&
+                         other.Kind == node.Kind &&
+                         GetCanChannel(other) == channel))
+            {
+                if (key == CanChannelCatalog.AdvancedKey)
+                {
+                    CopyCanSettings(node, other);
+                    continue;
+                }
+
+                var field = other.Fields.FirstOrDefault(item =>
+                    item.Key == key);
+
+                if (field is not null)
+                    field.Value = value;
+            }
+        }
+
+        /// <summary>
+        /// Совпадают ли настройки двух нод одного CAN-канала.
+        /// </summary>
+        public static bool HaveSameCanSettings(LogicNode left, LogicNode right)
+        {
+            foreach (var definition in CanChannelCatalog.BaseFields
+                         .Concat(new[] { CanChannelCatalog.AdvancedField })
+                         .Concat(CanChannelCatalog.AdvancedFields))
+            {
+                string leftValue = CanChannelCatalog.GetValue(left, definition);
+                string rightValue = CanChannelCatalog.GetValue(right, definition);
+
+                if (!string.Equals(leftValue, rightValue, StringComparison.Ordinal))
+                    return false;
+            }
+
+            return true;
         }
 
         /// <summary>
@@ -867,12 +1066,15 @@ namespace tdg_dash_studio.Models.Logic
             return node;
         }
 
-        private static LogicNode CreateInputNode(
+        private LogicNode CreateInputNode(
             LogicNodeKind kind,
             double x,
             double y,
             int adcChannel)
         {
+            if (CanChannelCatalog.IsCanKind(kind))
+                return CreateCanChannelNode(kind, x, y);
+
             if (kind == LogicNodeKind.Dash)
                 return CreateDashNode(x, y, DashSignalCatalog.DefaultSignal);
 
@@ -1025,6 +1227,99 @@ namespace tdg_dash_studio.Models.Logic
             });
 
             return node;
+        }
+
+        /// <summary>
+        /// Создаёт ноду приёма CAN1_CHANNEL / CAN2_CHANNEL.
+        /// Нода читает значение из кадра и имеет только числовой выход.
+        /// </summary>
+        private LogicNode CreateCanChannelNode(
+            LogicNodeKind kind,
+            double x,
+            double y)
+        {
+            int channel = NextFreeCanChannel(kind);
+
+            var node = new LogicNode
+            {
+                Kind = kind,
+                Title = CanChannelCatalog.FormatNodeName(kind, channel),
+                X = x,
+                Y = y,
+                IsFixed = false,
+                Outputs =
+                {
+                    new LogicPort
+                    {
+                        Id = ValuePortId,
+                        Name = "",
+                        ValueType = LogicValueType.Numeric
+                    }
+                }
+            };
+
+            EnsureCanFields(node, channel);
+            return node;
+        }
+
+        /// <summary>
+        /// Приводит набор полей CAN-канала к справочнику и порядку инспектора.
+        /// </summary>
+        private static void EnsureCanFields(LogicNode node, int channel)
+        {
+            var fields = new List<LogicField>
+            {
+                CreateCanField(CanChannelCatalog.ChannelField)
+            };
+
+            fields[0].Value = channel.ToString(CultureInfo.InvariantCulture);
+
+            foreach (var definition in CanChannelCatalog.BaseFields)
+                fields.Add(EnsureCanField(node, definition));
+
+            fields.Add(EnsureCanField(node, CanChannelCatalog.AdvancedField));
+
+            foreach (var definition in CanChannelCatalog.AdvancedFields)
+                fields.Add(EnsureCanField(node, definition));
+
+            node.Fields.Clear();
+            node.Fields.AddRange(fields);
+        }
+
+        private static LogicField CreateCanField(CanFieldDefinition definition) => new()
+        {
+            Key = definition.Key,
+            Label = definition.Label,
+            FieldType = definition.FieldType,
+            Value = definition.DefaultValue,
+            Options = definition.Options.ToList()
+        };
+
+        private static LogicField EnsureCanField(
+            LogicNode node,
+            CanFieldDefinition definition)
+        {
+            var field = node.Fields.FirstOrDefault(item =>
+                item.Key == definition.Key) ?? new LogicField
+            {
+                Key = definition.Key
+            };
+
+            field.Label = definition.Label;
+            field.FieldType = definition.FieldType;
+            field.Options = definition.Options.ToList();
+
+            if (!CanChannelCatalog.TryNormalizeValue(
+                    definition,
+                    field.Value,
+                    out string normalized,
+                    out _))
+            {
+                normalized = definition.DefaultValue;
+            }
+
+            field.Value = normalized;
+            return field;
         }
 
         /// <summary>
@@ -1191,7 +1486,26 @@ namespace tdg_dash_studio.Models.Logic
                         GpsSignalCatalog.Names.ToList());
                     break;
                 }
+
+                case LogicNodeKind.Can1Channel:
+                case LogicNodeKind.Can2Channel:
+                {
+                    NormalizeCanChannelNode(node);
+                    break;
+                }
             }
+        }
+
+        /// <summary>
+        /// Восстанавливает имя, порты и поля ноды приёма CAN.
+        /// </summary>
+        private static void NormalizeCanChannelNode(LogicNode node)
+        {
+            int channel = GetCanChannel(node);
+            node.Title = CanChannelCatalog.FormatNodeName(node.Kind, channel);
+            node.Inputs.Clear();
+            EnsureReadOnlyNumericOutput(node);
+            EnsureCanFields(node, channel);
         }
 
         /// <summary>
@@ -1444,6 +1758,8 @@ namespace tdg_dash_studio.Models.Logic
             LogicNodeKind.TimeHHMM => SystemSignalCatalog.TimeHHMM,
             LogicNodeKind.TimeHHMMSS => SystemSignalCatalog.TimeHHMMSS,
             LogicNodeKind.Gps => GetGpsSignal(source),
+            LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel =>
+                CanChannelCatalog.FormatNodeName(source.Kind, GetCanChannel(source)),
             _ => source.Title
         };
 

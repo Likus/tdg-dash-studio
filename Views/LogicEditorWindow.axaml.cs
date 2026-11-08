@@ -6,7 +6,7 @@
 // элементов. Ноды цепляются друг к другу как пазлы, без линий связи.
 // 
 // Автор: Likus
-// 07.11.2026
+// 08.11.2026
 // ============================================================================
 
 using System;
@@ -53,6 +53,7 @@ namespace tdg_dash_studio.Views
         private static readonly IBrush DiBackground = new SolidColorBrush(Color.Parse("#163A36"));
         private static readonly IBrush SystemBackground = new SolidColorBrush(Color.Parse("#1D2B3A"));
         private static readonly IBrush GpsBackground = new SolidColorBrush(Color.Parse("#24351F"));
+        private static readonly IBrush CanBackground = new SolidColorBrush(Color.Parse("#3A2E1B"));
         private static readonly IBrush NodeBorder = new SolidColorBrush(Color.Parse("#5A5A66"));
         private static readonly IBrush SinkBorder = new SolidColorBrush(Color.Parse("#39C6D6"));
         private static readonly IBrush TrueBorder = new SolidColorBrush(Color.Parse("#3CCB7F"));
@@ -63,6 +64,7 @@ namespace tdg_dash_studio.Views
         private static readonly IBrush DiBorder = new SolidColorBrush(Color.Parse("#2FD3A6"));
         private static readonly IBrush SystemBorder = new SolidColorBrush(Color.Parse("#5AA9E6"));
         private static readonly IBrush GpsBorder = new SolidColorBrush(Color.Parse("#A3D977"));
+        private static readonly IBrush CanBorder = new SolidColorBrush(Color.Parse("#E0A458"));
         private static readonly IBrush SelectedBorder = new SolidColorBrush(Color.Parse("#FFD166"));
         private static readonly IBrush PortLogical = new SolidColorBrush(Color.Parse("#3CCB7F"));
         private static readonly IBrush PortNumeric = new SolidColorBrush(Color.Parse("#4A90E2"));
@@ -144,7 +146,30 @@ namespace tdg_dash_studio.Views
             {
                 InputPalettePanel.Children.Add(CreatePaletteItem(kind));
             }
+
+            InputPalettePanel.Children.Add(CreatePaletteSection("Промежуточные ноды"));
+
+            foreach (var kind in new[]
+                     {
+                         LogicNodeKind.Can1Channel,
+                         LogicNodeKind.Can2Channel
+                     })
+            {
+                InputPalettePanel.Children.Add(CreatePaletteItem(kind));
+            }
         }
+
+        /// <summary>
+        /// Подпись раздела в левой палитре.
+        /// </summary>
+        private static TextBlock CreatePaletteSection(string text) => new()
+        {
+            Text = text,
+            Foreground = MutedText,
+            FontSize = 10,
+            FontWeight = FontWeight.SemiBold,
+            Margin = new Thickness(2, 8, 0, 0)
+        };
 
         private Border CreatePaletteItem(LogicNodeKind kind)
         {
@@ -222,6 +247,8 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.TimeHHMMSS => ("TIME_HHMMSS", "время ЧЧ:ММ:СС"),
             LogicNodeKind.Gps => ("GPS", "сигнал из списка"),
             LogicNodeKind.Dash => ("DASH", "системная переменная"),
+            LogicNodeKind.Can1Channel => ("CAN1_CHANNEL", "приём CAN 1"),
+            LogicNodeKind.Can2Channel => ("CAN2_CHANNEL", "приём CAN 2"),
             _ => ("ADC", "канал 1…8")
         };
 
@@ -588,6 +615,8 @@ namespace tdg_dash_studio.Views
                 LogicNodeKind.Gps => GpsSignalCatalog.GetDescription(
                     LogicState.GetGpsSignal(node)),
                 LogicNodeKind.Dash => GetDashSubtitle(node),
+                LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel =>
+                    GetCanSubtitle(node),
                 LogicNodeKind.ElementSink => DescribeElement(node),
                 _ => null
             };
@@ -614,6 +643,21 @@ namespace tdg_dash_studio.Views
             return channel == 8
                 ? "Напряжение бортсети"
                 : $"Канал {channel}";
+        }
+
+        private static string GetCanSubtitle(LogicNode node)
+        {
+            string stdId = GetCanField(node, CanChannelCatalog.StdIdKey);
+            string dataType = GetCanField(node, CanChannelCatalog.DataTypeKey);
+            return $"STD_ID {stdId} · {dataType}";
+        }
+
+        private static string GetCanField(LogicNode node, string key)
+        {
+            var definition = CanChannelCatalog.FindField(key);
+            return definition is null
+                ? ""
+                : CanChannelCatalog.GetValue(node, definition);
         }
 
         private string GetDashSubtitle(LogicNode node)
@@ -823,6 +867,8 @@ namespace tdg_dash_studio.Views
                 LogicNodeKind.TimeHHMMSS => "TIME_HHMMSS",
                 LogicNodeKind.Gps => "GPS",
                 LogicNodeKind.Dash => "DASH",
+                LogicNodeKind.Can1Channel => "CAN1",
+                LogicNodeKind.Can2Channel => "CAN2",
                 _ => "ADC"
             };
 
@@ -1140,6 +1186,8 @@ namespace tdg_dash_studio.Views
                 or LogicNodeKind.TimeHHMM
                 or LogicNodeKind.TimeHHMMSS
                 or LogicNodeKind.Gps
+                or LogicNodeKind.Can1Channel
+                or LogicNodeKind.Can2Channel
                 ? LogicValueType.Numeric
                 : LogicValueType.Logical;
 
@@ -1209,6 +1257,8 @@ namespace tdg_dash_studio.Views
                 AddSourceSummary(_selectedNode);
             else if (_selectedNode.Kind == LogicNodeKind.Dash)
                 AddDashSummary(_selectedNode);
+            else if (CanChannelCatalog.IsCanKind(_selectedNode.Kind))
+                AddCanSummary(_selectedNode);
 
             if (_selectedNode.Kind == LogicNodeKind.Adc)
             {
@@ -1239,8 +1289,22 @@ namespace tdg_dash_studio.Views
                     "GPS-сигнал только для чтения. Нода числовая: " +
                     "подключается к любому числовому Input.");
             }
+            else if (CanChannelCatalog.IsCanKind(_selectedNode.Kind))
+            {
+                AddInspectorText(
+                    "Приём CAN. Нода читает значение из кадра и выдаёт число: " +
+                    "подключается к любому числовому Input.");
+                AddInspectorText(
+                    "STD_ID — стандартный 11-битный ID (0x000…0x7FF). " +
+                    "DIVIDER не может быть нулём.");
+                AddInspectorText(
+                    "Номер канала может повторяться: при вводе существующего " +
+                    "номера настройки копируются, а изменения синхронизируются.");
+            }
 
-            if (_selectedNode.Fields.Count == 0)
+            var visibleFields = GetVisibleInspectorFields(_selectedNode).ToList();
+
+            if (visibleFields.Count == 0)
             {
                 InspectorFieldsPanel.Children.Add(new TextBlock
                 {
@@ -1251,8 +1315,24 @@ namespace tdg_dash_studio.Views
                 return;
             }
 
-            foreach (var field in _selectedNode.Fields)
+            foreach (var field in visibleFields)
                 InspectorFieldsPanel.Children.Add(CreateFieldEditor(field));
+        }
+
+        /// <summary>
+        /// Поля, которые видны в инспекторе. У CAN-канала расширенные
+        /// поля скрыты, пока не включён соответствующий флаг.
+        /// </summary>
+        private static IEnumerable<LogicField> GetVisibleInspectorFields(
+            LogicNode node)
+        {
+            if (!CanChannelCatalog.IsCanKind(node.Kind))
+                return node.Fields;
+
+            bool advanced = LogicState.IsCanAdvanced(node);
+
+            return node.Fields.Where(field =>
+                advanced || !CanChannelCatalog.IsAdvancedField(field.Key));
         }
 
         /// <summary>
@@ -1354,6 +1434,55 @@ namespace tdg_dash_studio.Views
             }
         }
 
+        /// <summary>
+        /// Сводка по CAN-каналу: шина, номер, занятость и подключение.
+        /// </summary>
+        private void AddCanSummary(LogicNode node)
+        {
+            int bus = CanChannelCatalog.GetBusNumber(node.Kind);
+            int channel = LogicState.GetCanChannel(node);
+            int count = _vm.Logic.CountCanChannelInstances(node.Kind, channel);
+
+            AddInspectorText($"Шина CAN{bus}, канал {channel}.");
+
+            if (count > 1)
+            {
+                AddInspectorText(
+                    $"Канал используется {count} нодами: можно подключить " +
+                    $"к {count} входам.");
+
+                bool mismatch = _vm.Logic.Nodes.Any(other =>
+                    other.Id != node.Id &&
+                    other.Kind == node.Kind &&
+                    LogicState.GetCanChannel(other) == channel &&
+                    !LogicState.HaveSameCanSettings(node, other));
+
+                if (mismatch)
+                {
+                    AddInspectorText(
+                        "Внимание: настройки экземпляров канала различаются.");
+                }
+            }
+            else
+            {
+                AddInspectorText("Один экземпляр канала.");
+            }
+
+            var connection = _vm.Logic.Connections.FirstOrDefault(item =>
+                item.SourceNodeId == node.Id);
+
+            if (connection is null)
+            {
+                AddInspectorText(
+                    "Свободная нода. Перетащите к числовому Input.");
+                return;
+            }
+
+            var target = _vm.Logic.FindNode(connection.TargetNodeId);
+            if (target is not null)
+                AddInspectorText($"Выход подключён к: {target.Title}");
+        }
+
         private void AddInspectorText(string text)
         {
             InspectorFieldsPanel.Children.Add(new TextBlock
@@ -1375,6 +1504,8 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.TimeHHMMSS => "Входная нода · время ЧЧ:ММ:СС",
             LogicNodeKind.Gps => "Входная нода · GPS",
             LogicNodeKind.Dash => "Системная переменная дисплея",
+            LogicNodeKind.Can1Channel => "Промежуточная нода · приём CAN 1",
+            LogicNodeKind.Can2Channel => "Промежуточная нода · приём CAN 2",
             LogicNodeKind.ElementSink => "Выходная нода элемента",
             _ => node.Kind.ToString()
         };
@@ -1488,6 +1619,28 @@ namespace tdg_dash_studio.Views
 
         private void CommitField(LogicField field, string value)
         {
+            if (_selectedNode is { } canNode &&
+                CanChannelCatalog.IsCanKind(canNode.Kind))
+            {
+                if (field.Value == value &&
+                    field.Key != CanChannelCatalog.ChannelKey)
+                {
+                    return;
+                }
+
+                if (!_vm.Logic.TrySetCanField(
+                        canNode,
+                        field,
+                        value,
+                        out string error))
+                {
+                    _vm.ShowWarning(error);
+                    UpdateInspector();
+                }
+
+                return;
+            }
+
             if (_selectedNode is { Kind: LogicNodeKind.Dash } dash &&
                 field.Key == LogicState.DashSignalFieldKey)
             {
@@ -1591,6 +1744,7 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
                 SystemBackground,
             LogicNodeKind.Dash => DashBackground,
+            LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel => CanBackground,
             LogicNodeKind.ElementSink => SinkBackground,
             _ => node.Kind == LogicNodeKind.Gps ? GpsBackground : NodeBackground
         };
@@ -1604,6 +1758,7 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
                 SystemBorder,
             LogicNodeKind.Dash => DashBorder,
+            LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel => CanBorder,
             LogicNodeKind.ElementSink => SinkBorder,
             _ => node.Kind == LogicNodeKind.Gps ? GpsBorder : NodeBorder
         };
@@ -1617,6 +1772,7 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
                 SystemBorder,
             LogicNodeKind.Dash => DashBorder,
+            LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel => CanBorder,
             LogicNodeKind.ElementSink => SinkBorder,
             _ => node.Kind == LogicNodeKind.Gps ? GpsBorder : NodeBorder
         };
@@ -1658,6 +1814,7 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
                 SystemBackground,
             LogicNodeKind.Dash => DashBackground,
+            LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel => CanBackground,
             _ => kind == LogicNodeKind.Gps ? GpsBackground : NodeBackground
         };
 
@@ -1670,6 +1827,7 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
                 SystemBorder,
             LogicNodeKind.Dash => DashBorder,
+            LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel => CanBorder,
             _ => kind == LogicNodeKind.Gps ? GpsBorder : NodeBorder
         };
 
@@ -1682,6 +1840,7 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
                 PortNumeric,
             LogicNodeKind.Dash => PortNumeric,
+            LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel => PortNumeric,
             _ => kind == LogicNodeKind.Gps ? PortNumeric : PortAny
         };
     }

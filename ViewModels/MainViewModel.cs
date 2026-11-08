@@ -5,7 +5,7 @@
 // Создаёт и связывает специализированные ViewModel.
 // 
 // Автор: Likus
-// 07.11.2026
+// 08.11.2026
 // ============================================================================
 
 using System;
@@ -41,6 +41,12 @@ namespace tdg_dash_studio.ViewModels
 
         public bool CanUndo => Project.History.CanUndo;
         public bool CanRedo => Project.History.CanRedo;
+
+        /// <summary>
+        /// Показывает предупреждение в общем списке уведомлений.
+        /// </summary>
+        public void ShowWarning(string message) =>
+            _notificationService.ShowWarning(message);
 
         public MainViewModel(DialogService dialogService, NotificationService notificationService)
         {

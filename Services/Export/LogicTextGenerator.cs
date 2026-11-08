@@ -7,7 +7,7 @@
 // AND/OR/NOT, TIM, CHECK_BIT и COUNTER появятся вместе с этими нодами.
 // 
 // Автор: Likus
-// 07.11.2026
+// 08.11.2026
 // ============================================================================
 
 using System;
@@ -47,13 +47,25 @@ namespace tdg_dash_studio.Services.Export
                     lines.Add($"{signal}={expression};");
             }
 
+            var exportedCanChannels = new HashSet<(LogicNodeKind, int)>();
+
             foreach (var node in logic.Nodes
                          .Where(node => !node.IsFixed)
                          .Where(node => !LogicState.IsInputSource(node))
                          .Where(node => node.Kind != LogicNodeKind.Dash)
                          .OrderBy(node => node.Kind)
+                         .ThenBy(node => CanChannelCatalog.IsCanKind(node.Kind)
+                             ? LogicState.GetCanChannel(node)
+                             : 0)
                          .ThenBy(node => node.Title, StringComparer.OrdinalIgnoreCase))
             {
+                if (CanChannelCatalog.IsCanKind(node.Kind) &&
+                    !exportedCanChannels.Add(
+                        (node.Kind, LogicState.GetCanChannel(node))))
+                {
+                    continue;
+                }
+
                 string? line = BuildNodeLine(node);
                 if (!string.IsNullOrWhiteSpace(line))
                     lines.Add(line);
@@ -190,11 +202,47 @@ namespace tdg_dash_studio.Services.Export
 
         /// <summary>
         /// Строка нативного текста для одной промежуточной ноды.
-        /// Пока промежуточных типов нет, метод возвращает null.
         /// </summary>
         private static string? BuildNodeLine(LogicNode node) => node.Kind switch
         {
+            LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel =>
+                BuildCanChannelLine(node),
             _ => null
         };
+
+        /// <summary>
+        /// Строка приёма CAN: основные поля и, при включённом флаге,
+        /// расширенные поля фильтра кадра и таймаута.
+        /// </summary>
+        private static string BuildCanChannelLine(LogicNode node)
+        {
+            var parts = CanChannelCatalog.BaseFields
+                .Select(definition => FormatCanField(node, definition))
+                .ToList();
+
+            if (LogicState.IsCanAdvanced(node))
+            {
+                parts.AddRange(CanChannelCatalog.AdvancedFields
+                    .Select(definition => FormatCanField(node, definition)));
+            }
+
+            return $"{LogicState.GetSourceExpression(node)}=" +
+                   $"{string.Join("|", parts)};";
+        }
+
+        private static string FormatCanField(
+            LogicNode node,
+            CanFieldDefinition definition)
+        {
+            string value = CanChannelCatalog.GetValue(node, definition);
+
+            return CanChannelCatalog.TryNormalizeValue(
+                    definition,
+                    value,
+                    out string normalized,
+                    out _)
+                ? $"{definition.Key}:{normalized}"
+                : $"{definition.Key}:{definition.DefaultValue}";
+        }
     }
 }

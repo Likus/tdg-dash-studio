@@ -4,7 +4,7 @@
 // Перечисления для графа логики.
 // 
 // Автор: Likus
-// 07.11.2026
+// 08.11.2026
 // ============================================================================
 
 namespace tdg_dash_studio.Models.Logic
@@ -42,7 +42,17 @@ namespace tdg_dash_studio.Models.Logic
         TimeHHMMSS,
 
         /// <summary>GPS-сигнал с выбором из списка.</summary>
-        Gps
+        Gps,
+
+        // Значения 10–15 заняты старыми отдельными GPS-нодами:
+        // их переносит MigrateLegacyGpsNode. Новые типы начинаются с 16,
+        // чтобы старые проекты не приняли GPS за CAN.
+
+        /// <summary>Приём канала CAN1.</summary>
+        Can1Channel = 16,
+
+        /// <summary>Приём канала CAN2.</summary>
+        Can2Channel = 17
     }
 
     /// <summary>
