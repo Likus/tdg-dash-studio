@@ -4,7 +4,7 @@
 // Управляет выделением элементов, их свойствами и манипуляциями на холсте.
 // 
 // Автор: Likus
-// 07.11.2026
+// 08.11.2026
 // ============================================================================
 
 using System;
@@ -984,26 +984,8 @@ namespace tdg_dash_studio.ViewModels
 
         private void FitDigitElement(DigitElement digitElement) => FitAutoSizedElement(digitElement);
 
-        private void FitAutoSizedElement(Element element)
-        {
-            if (element is TextElement textElement)
-            {
-                var font = _assets.FindFontById(textElement.FontAssetId);
-                var size = TextMeasureService.Measure(textElement.Text, font, textElement.FontSize);
-                textElement.Width = size.Width;
-                textElement.Height = size.Height;
-                return;
-            }
-
-            if (element is DigitElement digitElement)
-            {
-                var font = _assets.FindFontById(digitElement.FontAssetId);
-                var preview = DigitPreviewService.Format(digitElement);
-                var size = TextMeasureService.Measure(preview, font, digitElement.FontSize);
-                digitElement.Width = size.Width;
-                digitElement.Height = size.Height;
-            }
-        }
+        private void FitAutoSizedElement(Element element) =>
+            ElementAutoSizeService.Fit(element, _assets);
 
         public IEnumerable<Element> ElementsOnCurrentPage => _editor.GetElementsForPage(_editor.CurrentPage);
 

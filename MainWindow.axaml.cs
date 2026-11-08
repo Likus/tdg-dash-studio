@@ -124,6 +124,13 @@ namespace tdg_dash_studio
                 await vm.Project.OpenProjectAsync();
         }
 
+        private async void OnImportProjectClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            var vm = DataContext as ViewModels.MainViewModel;
+            if (vm != null)
+                await vm.Project.ImportProjectAsync();
+        }
+
         private async void OnSaveProjectClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
             var vm = DataContext as ViewModels.MainViewModel;

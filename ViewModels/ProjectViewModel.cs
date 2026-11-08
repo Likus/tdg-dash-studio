@@ -5,18 +5,21 @@
 // отслеживание изменений и загрузка последнего сеанса.
 // 
 // Автор: Likus
-// 07.11.2026
+// 08.11.2026
 // ============================================================================
 
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading.Tasks;
 using Avalonia.Platform.Storage;
 using tdg_dash_studio.Models;
 using tdg_dash_studio.Models.Logic;
 using tdg_dash_studio.Services;
+using tdg_dash_studio.Services.Import;
 using tdg_dash_studio.Views.Components;
 
 namespace tdg_dash_studio.ViewModels
@@ -210,6 +213,126 @@ namespace tdg_dash_studio.ViewModels
         }
 
         /// <summary>
+        /// Импортирует проект Dash7 из scr.txt в новый проект.
+        /// Текущий проект заменяется, исходные файлы только читаются.
+        /// </summary>
+        public async Task ImportProjectAsync()
+        {
+            if (IsDirty && !await _dialogService.ShowConfirmAsync(
+                    "Импорт проекта",
+                    "Текущий проект будет заменён импортированным. Продолжить?"))
+            {
+                return;
+            }
+
+            var filters = new FilePickerFileType[]
+            {
+                new("scr.txt") { Patterns = new[] { "scr.txt", "*.txt" } }
+            };
+
+            string? scrPath = await _dialogService.ShowOpenFileDialogAsync(
+                "Импорт проекта Dash7",
+                filters);
+
+            if (string.IsNullOrEmpty(scrPath))
+                return;
+
+            try
+            {
+                _notificationService.ShowInfo("Импорт проекта...");
+
+                string? systemDirectory = Path.GetDirectoryName(scrPath);
+                var importer = new ScrImportService();
+                ScrImportResult result = await Task.Run(() =>
+                    importer.ImportFile(scrPath, systemDirectory));
+
+                if (result.HasErrors &&
+                    !await _dialogService.ShowConfirmAsync(
+                        "Импорт с ошибками",
+                        "В файле есть ошибки разбора. Импортировать доступные данные?"))
+                {
+                    return;
+                }
+
+                var projectImporter = new ScrProjectImporter();
+                var resourceDiagnostics = projectImporter.Apply(
+                    result,
+                    systemDirectory,
+                    _editor,
+                    _assets,
+                    _logic,
+                    new ProjectStorage(),
+                    GetSnapshot);
+
+                foreach (var diagnostic in resourceDiagnostics)
+                {
+                    if (!result.Diagnostics.Any(item =>
+                            item.Message == diagnostic.Message))
+                    {
+                        result.Diagnostics.Add(diagnostic);
+                    }
+                }
+
+                RememberProjectPath(null);
+                _createdAt = DateTimeOffset.UtcNow;
+                MarkAsDirty();
+                History.Clear();
+
+                string header = result.HasErrors
+                    ? "Импорт завершён с ошибками"
+                    : "Импорт завершён";
+
+                _notificationService.ShowSuccess(
+                    $"Импортирован проект: {result.Elements.Count} элементов, " +
+                    $"{result.Assets.Images.Count} изображений.");
+
+                await _dialogService.ShowReportAsync(
+                    "Импорт проекта",
+                    header,
+                    BuildImportReport(scrPath, result));
+            }
+            catch (Exception ex)
+            {
+                _notificationService.ShowError($"Ошибка импорта: {ex.Message}");
+            }
+        }
+
+        private static string BuildImportReport(
+            string scrPath,
+            ScrImportResult result)
+        {
+            var builder = new StringBuilder();
+            builder.AppendLine($"Файл: {scrPath}");
+            builder.AppendLine($"Версия: {result.Version ?? "—"}");
+            builder.AppendLine($"Изображений: {result.Assets.Images.Count}");
+            builder.AppendLine($"Цветов: {result.Assets.Colors.Count}");
+            builder.AppendLine($"Шрифтов: {result.Assets.Fonts.Count}");
+            builder.AppendLine($"Элементов: {result.Elements.Count}");
+            builder.AppendLine($"Предупреждений: {result.WarningCount}");
+            builder.AppendLine(
+                $"Ошибок: {result.Diagnostics.Count(item => item.IsError)}");
+
+            if (result.Diagnostics.Count > 0)
+            {
+                builder.AppendLine();
+                builder.AppendLine("Сообщения:");
+
+                foreach (var item in result.Diagnostics
+                             .OrderBy(item => item.LineNumber)
+                             .ThenBy(item => item.Message))
+                {
+                    string kind = item.IsError ? "Ошибка" : "Предупреждение";
+                    string line = item.LineNumber > 0
+                        ? $"Строка {item.LineNumber}: "
+                        : "";
+                    builder.AppendLine($"{kind}: {line}{item.Message}");
+                }
+            }
+
+            return builder.ToString().TrimEnd();
+        }
+
+        /// <summary>
         /// Сохраняет текущий проект (или вызывает SaveProjectAsAsync, если путь не задан).
         /// </summary>
         public async Task SaveProjectAsync()
@@ -335,6 +458,7 @@ namespace tdg_dash_studio.ViewModels
                 _logic.EndLoad();
             }
 
+            ElementAutoSizeService.Fit(_editor.Elements, _assets);
             _logic.LoadFromDocument(document.Logic, _editor.Elements);
             SetCurrentProjectPath(filePath);
 
