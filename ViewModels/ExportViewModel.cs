@@ -1,10 +1,10 @@
 // ============================================================================
 // ExportViewModel.cs
 // ============================================================================
-// Экспорт проекта в нативный формат Dash7: выбор папки, запуск и отчёт.
+// Сборка проекта в нативный пакет Dash7: выбор папки, запуск и отчёт.
 // 
 // Автор: Likus
-// 05.11.2026
+// 08.11.2026
 // ============================================================================
 
 using System;
@@ -19,7 +19,7 @@ using tdg_dash_studio.Services.Export;
 namespace tdg_dash_studio.ViewModels
 {
     /// <summary>
-    /// Управляет экспортом проекта в scr.txt и System/.
+    /// Управляет сборкой нативного пакета для панели: scr.txt и System/.
     /// </summary>
     public class ExportViewModel
     {
@@ -45,16 +45,16 @@ namespace tdg_dash_studio.ViewModels
         }
 
         /// <summary>
-        /// Спрашивает папку и экспортирует проект.
+        /// Спрашивает папку и собирает пакет для панели.
         /// </summary>
         public async Task ExportAsync()
         {
             var folder = await _dialogService.ShowOpenFolderDialogAsync(
-                "Куда экспортировать scr.txt");
+                "Куда собрать пакет для панели");
             if (string.IsNullOrWhiteSpace(folder))
                 return;
 
-            _notificationService.ShowInfo("Экспорт проекта...");
+            _notificationService.ShowInfo("Сборка пакета для панели...");
 
             ExportResult result;
             try
@@ -78,26 +78,26 @@ namespace tdg_dash_studio.ViewModels
             }
             catch (Exception ex)
             {
-                _notificationService.ShowError($"Ошибка экспорта: {ex.Message}");
+                _notificationService.ShowError($"Ошибка сборки пакета: {ex.Message}");
                 return;
             }
 
             if (!result.Succeeded)
             {
-                _notificationService.ShowError("Экспорт не выполнен. Проверьте отчёт.");
+                _notificationService.ShowError("Сборка не выполнена. Проверьте отчёт.");
                 await _dialogService.ShowReportAsync(
-                    "Экспорт не выполнен",
+                    "Сборка не выполнена",
                     "Файлы не записаны",
                     FormatReport(result));
                 return;
             }
 
             _notificationService.ShowSuccess(
-                $"Экспортировано элементов: {result.ElementsExported}");
+                $"Собрано элементов: {result.ElementsExported}");
 
             await _dialogService.ShowReportAsync(
-                "Экспорт завершён",
-                "Экспорт выполнен",
+                "Сборка завершена",
+                "Пакет для панели собран",
                 FormatReport(result));
         }
 

@@ -5,7 +5,7 @@
 // Отвечает за сохранение/загрузку .tdgds (ZIP), автосейв, контрольные суммы.
 // 
 // Автор: Likus
-// 05.11.2026
+// 08.11.2026
 // ============================================================================
 
 using System;
@@ -130,7 +130,27 @@ namespace tdg_dash_studio.Services
             };
             
             var json = JsonSerializer.Serialize(document, options);
-            File.WriteAllText(jsonPath, json);
+            WriteAtomic(jsonPath, tempPath => File.WriteAllText(tempPath, json));
+        }
+
+        /// <summary>
+        /// Атомарно записывает файл: сначала во временный .tmp, затем заменяет основной.
+        /// Временный файл удаляется в любом случае, чтобы не оставлять мусор.
+        /// </summary>
+        private static void WriteAtomic(string path, Action<string> write)
+        {
+            string tempPath = path + ".tmp";
+
+            try
+            {
+                write(tempPath);
+                File.Move(tempPath, path, overwrite: true);
+            }
+            finally
+            {
+                if (File.Exists(tempPath))
+                    File.Delete(tempPath);
+            }
         }
 
         /// <summary>
@@ -264,7 +284,7 @@ namespace tdg_dash_studio.Services
             
             lines.Sort();
             
-            File.WriteAllLines(checksumPath, lines);
+            WriteAtomic(checksumPath, tempPath => File.WriteAllLines(tempPath, lines));
         }
 
         /// <summary>
@@ -316,6 +336,7 @@ namespace tdg_dash_studio.Services
 
         /// <summary>
         /// Упаковывает рабочую папку в .tdgds.
+        /// Архив сначала создаётся во временном .tmp и только потом заменяет основной файл.
         /// Если файл уже существует, создаёт резервную копию (.bak) перед перезаписью.
         /// При ошибке записи автоматически восстанавливает бэкап.
         /// Контрольная сумма вычисляется внутри метода и удаляется из рабочей папки после упаковки.
@@ -328,11 +349,19 @@ namespace tdg_dash_studio.Services
             InitializeWorkDirectory();
 
             var backupPath = filePath + ".bak";
+            var tempPath = filePath + ".tmp";
             bool backupCreated = false;
 
             try
             {
                 CalculateChecksum();
+
+                if (File.Exists(tempPath))
+                {
+                    File.Delete(tempPath);
+                }
+
+                ZipFile.CreateFromDirectory(_workDir, tempPath);
 
                 if (File.Exists(filePath))
                 {
@@ -345,7 +374,7 @@ namespace tdg_dash_studio.Services
                     backupCreated = true;
                 }
 
-                ZipFile.CreateFromDirectory(_workDir, filePath);
+                File.Move(tempPath, filePath);
             }
             catch
             {
@@ -357,6 +386,11 @@ namespace tdg_dash_studio.Services
             }
             finally
             {
+                if (File.Exists(tempPath))
+                {
+                    File.Delete(tempPath);
+                }
+
                 var checksumPath = Path.Combine(_workDir, ChecksumFileName);
                 if (File.Exists(checksumPath))
                 {

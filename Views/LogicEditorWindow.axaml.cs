@@ -1844,7 +1844,7 @@ namespace tdg_dash_studio.Views
             if (binding.Error is not null)
                 AddInspectorText($"Ошибка: {binding.Error}");
             else
-                AddInspectorText("Готово к экспорту.");
+                AddInspectorText("Готово к сборке.");
 
             if (count > 1)
             {
@@ -1919,7 +1919,7 @@ namespace tdg_dash_studio.Views
             if (binding.Error is not null)
                 AddInspectorText($"Ошибка: {binding.Error}");
             else
-                AddInspectorText("Готово к экспорту.");
+                AddInspectorText("Готово к сборке.");
 
             if (count > 1)
             {

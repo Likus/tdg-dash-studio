@@ -24,7 +24,7 @@
                 <Button Content="Импорт..." Width="100" Click="OnImportProjectClick" ToolTip.Tip="Импорт из scr.txt в новый проект"/>
                 <Button Content="Сохранить" Width="80" Click="OnSaveProjectClick" ToolTip.Tip="Сохранить (Ctrl+S)"/>
                 <Button Content="Сохранить как..." Width="100" Click="OnSaveProjectAsClick"/>
-                <Button Content="Экспорт..." Width="100" Click="OnExportClick"/>
+                <Button Content="Собрать для панели..." Width="150" Click="OnExportClick" ToolTip.Tip="Собрать нативный пакет для панели"/>
                 <Button Content="Логика" Width="80" Click="OnOpenLogicClick" ToolTip.Tip="Открыть редактор логики"/>
             </StackPanel>
             
