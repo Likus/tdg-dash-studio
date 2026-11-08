@@ -40,6 +40,15 @@ namespace tdg_dash_studio.Models.Logic
         /// <summary>ID входного порта AXIS_Y.</summary>
         public const string AxisYPortId = "axis_y";
 
+        /// <summary>ID левого входа COMPARE.</summary>
+        public const string LeftPortId = "left";
+
+        /// <summary>ID правого входа COMPARE.</summary>
+        public const string RightPortId = "right";
+
+        /// <summary>ID входного порта AND/OR по номеру 1…10.</summary>
+        public static string GetGateInputPortId(int index) => $"in{index}";
+
         /// <summary>Ключ поля канала ADC.</summary>
         public const string AdcChannelFieldKey = "channel";
 
@@ -176,6 +185,33 @@ namespace tdg_dash_studio.Models.Logic
                 }
             }
 
+            if (node.Kind != LogicNodeKind.Dash)
+            {
+                var replacement = Nodes.FirstOrDefault(other =>
+                    AreSameLogicalNode(node, other));
+
+                if (replacement is not null)
+                {
+                    var groupIds = GetSharedGroupIds(node);
+
+                    foreach (var connection in Connections
+                                 .Where(item => item.TargetNodeId == node.Id)
+                                 .ToList())
+                    {
+                        bool busy = Connections.Any(other =>
+                            other.Id != connection.Id &&
+                            other.TargetPortId == connection.TargetPortId &&
+                            other.TargetNodeId != node.Id &&
+                            groupIds.Contains(other.TargetNodeId));
+
+                        if (busy)
+                            Connections.Remove(connection);
+                        else
+                            connection.TargetNodeId = replacement.Id;
+                    }
+                }
+            }
+
             RemoveConnectionsForNode(node.Id);
             Nodes.Remove(node);
             NotifyChanged();
@@ -183,65 +219,17 @@ namespace tdg_dash_studio.Models.Logic
         }
 
         /// <summary>
-        /// Создаёт копию ноды со смещением.
-        /// У CONVERT копируется и входная цепочка, чтобы дубликат сразу
-        /// имел те же INPUT / AXIS_X / AXIS_Y.
-        /// Выходные ноды элементов не копируются.
+        /// Создаёт копию ноды со смещением и без связей.
+        /// Входы дубликата общие с остальными нодами того же идентификатора.
         /// </summary>
         public LogicNode? DuplicateNode(LogicNode node)
         {
             if (node.IsFixed)
                 return null;
 
-            var copies = new Dictionary<string, LogicNode>();
-            var copy = DuplicateRecursive(node, copies);
-
-            if (copy is not null)
-                NotifyChanged();
-
-            return copy;
-        }
-
-        private LogicNode? DuplicateRecursive(
-            LogicNode node,
-            Dictionary<string, LogicNode> copies)
-        {
-            if (node.IsFixed)
-                return null;
-
-            if (copies.TryGetValue(node.Id, out var existing))
-                return existing;
-
             var copy = CloneNode(node);
             Nodes.Add(copy);
-            copies[node.Id] = copy;
-
-            if (node.Kind != LogicNodeKind.Convert)
-                return copy;
-
-            var inputs = Connections
-                .Where(connection => connection.TargetNodeId == node.Id)
-                .ToList();
-
-            foreach (var connection in inputs)
-            {
-                var source = FindNode(connection.SourceNodeId);
-                if (source is null)
-                    continue;
-
-                var sourceCopy = DuplicateRecursive(source, copies);
-                if (sourceCopy is null)
-                    continue;
-
-                Connections.Add(new LogicConnection
-                {
-                    SourceNodeId = sourceCopy.Id,
-                    SourcePortId = connection.SourcePortId,
-                    TargetNodeId = copy.Id,
-                    TargetPortId = connection.TargetPortId
-                });
-            }
-
+            NotifyChanged();
             return copy;
         }
 
@@ -320,9 +308,14 @@ namespace tdg_dash_studio.Models.Logic
             if (WouldCreateCycle(source, target))
                 return;
 
+            if (GetSharedInputConnection(target, targetPort.Id) is not null)
+                return;
+
+            var targetGroupIds = GetSharedGroupIds(target);
+
             var oldTargetConnections = Connections
                 .Where(connection =>
-                    connection.TargetNodeId == target.Id &&
+                    targetGroupIds.Contains(connection.TargetNodeId) &&
                     connection.TargetPortId == targetPort.Id)
                 .ToList();
 
@@ -401,6 +394,7 @@ namespace tdg_dash_studio.Models.Logic
         {
             var stack = new Stack<LogicNode>();
             var visited = new HashSet<string>();
+            var sourceGroupIds = GetSharedGroupIds(source);
             stack.Push(target);
 
             while (stack.Count > 0)
@@ -409,11 +403,13 @@ namespace tdg_dash_studio.Models.Logic
                 if (!visited.Add(node.Id))
                     continue;
 
-                if (node.Id == source.Id)
+                if (sourceGroupIds.Contains(node.Id))
                     return true;
 
+                var nodeGroupIds = GetSharedGroupIds(node);
+
                 foreach (var connection in Connections.Where(item =>
-                             item.SourceNodeId == node.Id))
+                             nodeGroupIds.Contains(item.SourceNodeId)))
                 {
                     var next = FindNode(connection.TargetNodeId);
                     if (next is not null)
@@ -965,77 +961,13 @@ namespace tdg_dash_studio.Models.Logic
                 return false;
             }
 
-            var existing = Nodes
-                .Where(other =>
-                    other.Id != node.Id &&
-                    other.Kind == LogicNodeKind.Convert &&
-                    GetConvertNumber(other) == number)
-                .OrderByDescending(other => GetConvertBinding(other).IsComplete)
-                .FirstOrDefault();
+            if (GetConvertNumber(node) != number)
+                DetachInputsForGroupChange(node);
 
             actualField.Value = number.ToString(CultureInfo.InvariantCulture);
             node.Title = ConvertCatalog.FormatNodeName(number);
-
-            if (existing is not null)
-                CopyConvertInputs(existing, node);
-
             NotifyChanged();
             return true;
-        }
-
-        /// <summary>
-        /// Копирует входную цепочку CONVERT: INPUT, AXIS_X и AXIS_Y.
-        /// Источники дублируются, чтобы у каждой ноды была своя цепочка.
-        /// </summary>
-        private void CopyConvertInputs(LogicNode source, LogicNode target)
-        {
-            var oldSources = Connections
-                .Where(connection => connection.TargetNodeId == target.Id)
-                .Select(connection => FindNode(connection.SourceNodeId))
-                .Where(node => node is not null)
-                .Cast<LogicNode>()
-                .Distinct()
-                .ToList();
-
-            var targetConnections = Connections
-                .Where(connection => connection.TargetNodeId == target.Id)
-                .ToList();
-
-            foreach (var connection in targetConnections)
-                Connections.Remove(connection);
-
-            var copies = new Dictionary<string, LogicNode>();
-
-            foreach (var connection in Connections
-                         .Where(item => item.TargetNodeId == source.Id)
-                         .ToList())
-            {
-                var inputSource = FindNode(connection.SourceNodeId);
-                if (inputSource is null)
-                    continue;
-
-                var inputCopy = DuplicateRecursive(inputSource, copies);
-                if (inputCopy is null)
-                    continue;
-
-                Connections.Add(new LogicConnection
-                {
-                    SourceNodeId = inputCopy.Id,
-                    SourcePortId = connection.SourcePortId,
-                    TargetNodeId = target.Id,
-                    TargetPortId = connection.TargetPortId
-                });
-            }
-
-            foreach (var oldSource in oldSources)
-            {
-                if (IsInputSource(oldSource) &&
-                    !Connections.Any(connection =>
-                        connection.SourceNodeId == oldSource.Id))
-                {
-                    Nodes.Remove(oldSource);
-                }
-            }
         }
 
         /// <summary>
@@ -1112,13 +1044,588 @@ namespace tdg_dash_studio.Models.Logic
 
         private LogicNode? GetConnectionSource(string nodeId, string portId)
         {
+            var node = FindNode(nodeId);
+            if (node is null)
+                return null;
+
+            var groupIds = GetSharedGroupIds(node);
             var connection = Connections.FirstOrDefault(item =>
-                item.TargetNodeId == nodeId &&
+                groupIds.Contains(item.TargetNodeId) &&
                 item.TargetPortId == portId);
 
             return connection is null
                 ? null
                 : FindNode(connection.SourceNodeId);
+        }
+
+        /// <summary>
+        /// Относятся ли ноды к одной логической группе:
+        /// одинаковый тип и одинаковый идентификатор.
+        /// DASH обрабатывается отдельно.
+        /// </summary>
+        public static bool AreSameLogicalNode(LogicNode left, LogicNode right)
+        {
+            if (left.Id == right.Id)
+                return false;
+
+            if (left.Kind != right.Kind)
+                return false;
+
+            if (left.Kind == LogicNodeKind.Dash)
+            {
+                return string.Equals(
+                    GetDashSignal(left),
+                    GetDashSignal(right),
+                    StringComparison.Ordinal);
+            }
+
+            if (CanChannelCatalog.IsCanKind(left.Kind))
+                return GetCanChannel(left) == GetCanChannel(right);
+
+            if (left.Kind == LogicNodeKind.Axis)
+                return GetAxisNumber(left) == GetAxisNumber(right);
+
+            if (left.Kind == LogicNodeKind.Convert)
+                return GetConvertNumber(left) == GetConvertNumber(right);
+
+            if (GateCatalog.IsGateKind(left.Kind))
+                return GetGateNumber(left) == GetGateNumber(right);
+
+            return false;
+        }
+
+        private HashSet<string> GetSharedGroupIds(LogicNode node) =>
+            Nodes
+                .Where(other =>
+                    other.Id == node.Id ||
+                    AreSameLogicalNode(node, other))
+                .Select(other => other.Id)
+                .ToHashSet();
+
+        /// <summary>
+        /// При смене идентификатора нода покидает старую группу.
+        /// Её прямые входы остаются у соседнего экземпляра, если он есть;
+        /// иначе снимаются.
+        /// </summary>
+        private void DetachInputsForGroupChange(LogicNode node)
+        {
+            var siblings = Nodes
+                .Where(other => AreSameLogicalNode(node, other))
+                .ToList();
+
+            if (siblings.Count == 0)
+            {
+                foreach (var connection in Connections
+                             .Where(item => item.TargetNodeId == node.Id)
+                             .ToList())
+                {
+                    Connections.Remove(connection);
+                }
+
+                return;
+            }
+
+            var siblingIds = siblings
+                .Select(sibling => sibling.Id)
+                .ToHashSet();
+            var replacement = siblings[0];
+
+            foreach (var connection in Connections
+                         .Where(item => item.TargetNodeId == node.Id)
+                         .ToList())
+            {
+                bool busy = Connections.Any(other =>
+                    other.Id != connection.Id &&
+                    other.TargetPortId == connection.TargetPortId &&
+                    siblingIds.Contains(other.TargetNodeId));
+
+                if (busy)
+                    Connections.Remove(connection);
+                else
+                    connection.TargetNodeId = replacement.Id;
+            }
+        }
+
+        private LogicConnection? GetSharedInputConnection(
+            LogicNode node,
+            string portId)
+        {
+            var groupIds = GetSharedGroupIds(node);
+
+            return Connections.FirstOrDefault(connection =>
+                groupIds.Contains(connection.TargetNodeId) &&
+                connection.TargetPortId == portId);
+        }
+
+        /// <summary>
+        /// Есть ли у группы подключение к этому входному порту.
+        /// </summary>
+        public bool HasSharedInput(LogicNode node, string portId) =>
+            GetSharedInputConnection(node, portId) is not null;
+
+        /// <summary>
+        /// Подключён ли порт именно у этой ноды.
+        /// </summary>
+        public bool HasDirectInput(LogicNode node, string portId) =>
+            Connections.Any(connection =>
+                connection.TargetNodeId == node.Id &&
+                connection.TargetPortId == portId);
+
+        /// <summary>
+        /// Отключает вход у всей логической группы.
+        /// </summary>
+        public bool DisconnectSharedInput(LogicNode node, string portId)
+        {
+            var groupIds = GetSharedGroupIds(node);
+
+            var connections = Connections
+                .Where(connection =>
+                    groupIds.Contains(connection.TargetNodeId) &&
+                    connection.TargetPortId == portId)
+                .ToList();
+
+            if (connections.Count == 0)
+                return false;
+
+            var sources = connections
+                .Select(connection => FindNode(connection.SourceNodeId))
+                .Where(source => source is not null)
+                .Cast<LogicNode>()
+                .Distinct()
+                .ToList();
+
+            ClearDisconnectedElementExpression(node, portId);
+
+            foreach (var connection in connections)
+                Connections.Remove(connection);
+
+            foreach (var source in sources)
+            {
+                if (IsInputSource(source) &&
+                    !Connections.Any(connection =>
+                        connection.SourceNodeId == source.Id))
+                {
+                    Nodes.Remove(source);
+                }
+            }
+
+            NotifyChanged();
+            return true;
+        }
+
+        private void ClearDisconnectedElementExpression(
+            LogicNode node,
+            string portId)
+        {
+            if (node.Kind != LogicNodeKind.ElementSink ||
+                node.ElementId is null ||
+                !_elementsById.TryGetValue(node.ElementId, out var element))
+            {
+                return;
+            }
+
+            if (portId == EnablePortId)
+            {
+                element.EnableExpression = "HI";
+            }
+            else if (portId == InputPortId &&
+                     element is ISignalInput signalInput)
+            {
+                signalInput.Input = "";
+            }
+        }
+
+        /// <summary>
+        /// Номер логической ноды. Если поле некорректно, номер
+        /// восстанавливается из заголовка.
+        /// </summary>
+        public static int GetGateNumber(LogicNode node)
+        {
+            var field = node.Fields.FirstOrDefault(item =>
+                item.Key == GateCatalog.NumberKey);
+
+            if (GateCatalog.TryParseNumber(field?.Value, out int number))
+                return number;
+
+            return GateCatalog.TryParseNodeName(node.Kind, node.Title, out number)
+                ? number
+                : 1;
+        }
+
+        /// <summary>
+        /// Количество входов AND/OR.
+        /// </summary>
+        public static int GetGateInputCount(LogicNode node)
+        {
+            var field = node.Fields.FirstOrDefault(item =>
+                item.Key == GateCatalog.InputCountKey);
+
+            return GateCatalog.TryParseInputCount(field?.Value, out int count)
+                ? count
+                : GateCatalog.DefaultInputCount;
+        }
+
+        /// <summary>
+        /// Сколько нод используют этот номер и тип.
+        /// </summary>
+        public int CountGateInstances(LogicNodeKind kind, int number) =>
+            Nodes.Count(node =>
+                node.Kind == kind &&
+                GetGateNumber(node) == number);
+
+        /// <summary>
+        /// Следующий свободный номер для логической ноды.
+        /// </summary>
+        public int NextFreeGateNumber(LogicNodeKind kind)
+        {
+            var used = Nodes
+                .Where(node => node.Kind == kind)
+                .Select(GetGateNumber)
+                .ToHashSet();
+
+            for (int number = 1; number <= GateCatalog.MaxNumber; number++)
+            {
+                if (!used.Contains(number))
+                    return number;
+            }
+
+            return GateCatalog.MaxNumber;
+        }
+
+        /// <summary>
+        /// Проверяет и сохраняет поле логической ноды.
+        /// </summary>
+        public bool TrySetGateField(
+            LogicNode node,
+            LogicField field,
+            string value,
+            out string error)
+        {
+            error = "";
+
+            if (!GateCatalog.IsGateKind(node.Kind))
+            {
+                error = "Нода не является логической.";
+                return false;
+            }
+
+            var actualField = node.Fields.FirstOrDefault(item =>
+                item.Key == field.Key);
+
+            if (actualField is null)
+            {
+                error = "Поле логической ноды не найдено.";
+                return false;
+            }
+
+            field = actualField;
+
+            if (field.Key == GateCatalog.NumberKey)
+            {
+                if (!GateCatalog.TryParseNumber(value, out int number))
+                {
+                    error = $"Номер должен быть целым числом " +
+                            $"от 1 до {GateCatalog.MaxNumber}.";
+                    return false;
+                }
+
+                var existing = Nodes
+                    .Where(other =>
+                        other.Id != node.Id &&
+                        other.Kind == node.Kind &&
+                        GetGateNumber(other) == number)
+                    .OrderByDescending(other => GetGateBinding(other).IsComplete)
+                    .FirstOrDefault();
+
+                if (GetGateNumber(node) != number)
+                    DetachInputsForGroupChange(node);
+
+                field.Value = number.ToString(CultureInfo.InvariantCulture);
+                node.Title = GateCatalog.FormatNodeName(node.Kind, number);
+
+                if (existing is not null)
+                    CopyGateSettings(existing, node);
+
+                NotifyChanged();
+                return true;
+            }
+
+            if (node.Kind == LogicNodeKind.Compare)
+            {
+                if (field.Key == GateCatalog.OperatorKey)
+                {
+                    if (!GateCatalog.TryNormalizeOperator(
+                            value,
+                            out string normalized))
+                    {
+                        error = "Оператор должен быть >, < или =.";
+                        return false;
+                    }
+
+                    field.Value = normalized;
+                    SyncGateField(node, field.Key, normalized);
+                    NotifyChanged();
+                    return true;
+                }
+
+                if (field.Key is GateCatalog.LeftValueKey or
+                    GateCatalog.RightValueKey)
+                {
+                    if (!GateCatalog.TryParseValue(value, out double number))
+                    {
+                        error = "Значение должно быть числом.";
+                        return false;
+                    }
+
+                    string normalized = GateCatalog.FormatNumber(number);
+                    field.Value = normalized;
+                    SyncGateField(node, field.Key, normalized);
+                    NotifyChanged();
+                    return true;
+                }
+
+                if (field.Key == GateCatalog.DecimalsKey)
+                {
+                    if (!GateCatalog.TryParseDecimals(value, out int decimals))
+                    {
+                        error = $"Количество знаков — от 0 до " +
+                                $"{GateCatalog.MaxDecimals}.";
+                        return false;
+                    }
+
+                    string normalized = decimals.ToString(CultureInfo.InvariantCulture);
+                    field.Value = normalized;
+                    SyncGateField(node, field.Key, normalized);
+                    NotifyChanged();
+                    return true;
+                }
+            }
+
+            if (GateCatalog.UsesInputCount(node.Kind) &&
+                field.Key == GateCatalog.InputCountKey)
+            {
+                if (!GateCatalog.TryParseInputCount(value, out int count))
+                {
+                    error = $"Количество входов — от {GateCatalog.MinInputs} " +
+                            $"до {GateCatalog.MaxInputs}.";
+                    return false;
+                }
+
+                int number = GetGateNumber(node);
+
+                foreach (var other in Nodes.Where(other =>
+                             other.Kind == node.Kind &&
+                             GetGateNumber(other) == number))
+                {
+                    ApplyGateInputCount(other, count);
+                }
+
+                NotifyChanged();
+                return true;
+            }
+
+            error = "Неизвестное поле логической ноды.";
+            return false;
+        }
+
+        /// <summary>
+        /// Разбирает текущие привязки логической ноды.
+        /// </summary>
+        public GateBinding GetGateBinding(LogicNode node)
+        {
+            if (!GateCatalog.IsGateKind(node.Kind))
+            {
+                return new GateBinding
+                {
+                    Error = "Нода не является логической."
+                };
+            }
+
+            if (node.Kind == LogicNodeKind.Compare)
+                return GetCompareBinding(node);
+
+            if (GateCatalog.UsesInputCount(node.Kind))
+                return GetMultiInputBinding(node);
+
+            return GetNotBinding(node);
+        }
+
+        private GateBinding GetCompareBinding(LogicNode node)
+        {
+            var leftSource = GetConnectionSource(node.Id, LeftPortId);
+            var rightSource = GetConnectionSource(node.Id, RightPortId);
+
+            string left = leftSource is not null
+                ? GetSourceExpression(leftSource)
+                : GetGateNumberField(node, GateCatalog.LeftValueKey,
+                    GateCatalog.DefaultLeftValue);
+
+            string right = rightSource is not null
+                ? GetSourceExpression(rightSource)
+                : GetGateNumberField(node, GateCatalog.RightValueKey,
+                    GateCatalog.DefaultRightValue);
+
+            string operatorValue = node.Fields
+                .FirstOrDefault(field => field.Key == GateCatalog.OperatorKey)
+                ?.Value ?? GateCatalog.DefaultOperator;
+
+            if (!GateCatalog.TryNormalizeOperator(
+                    operatorValue,
+                    out string op))
+            {
+                op = GateCatalog.DefaultOperator;
+            }
+
+            var decimalsField = node.Fields.FirstOrDefault(field =>
+                field.Key == GateCatalog.DecimalsKey);
+
+            int decimals = decimalsField is not null &&
+                           GateCatalog.TryParseDecimals(
+                               decimalsField.Value,
+                               out int parsed)
+                ? parsed
+                : GateCatalog.DefaultDecimals;
+
+            return new GateBinding
+            {
+                LeftExpression = left,
+                RightExpression = right,
+                Operator = op,
+                Decimals = decimals
+            };
+        }
+
+        private GateBinding GetMultiInputBinding(LogicNode node)
+        {
+            var inputs = new List<string>();
+
+            foreach (var port in node.Inputs)
+            {
+                var source = GetConnectionSource(node.Id, port.Id);
+                if (source is not null)
+                    inputs.Add(GetSourceExpression(source));
+            }
+
+            if (inputs.Count < GateCatalog.MinInputs)
+            {
+                return new GateBinding
+                {
+                    Error = $"Нужно минимум {GateCatalog.MinInputs} входа, " +
+                            $"подключено {inputs.Count}."
+                };
+            }
+
+            var binding = new GateBinding();
+            binding.Inputs.AddRange(inputs);
+            return binding;
+        }
+
+        private GateBinding GetNotBinding(LogicNode node)
+        {
+            var source = GetConnectionSource(node.Id, InputPortId);
+
+            if (source is null)
+            {
+                return new GateBinding
+                {
+                    Error = "INPUT не подключён."
+                };
+            }
+
+            var binding = new GateBinding();
+            binding.Inputs.Add(GetSourceExpression(source));
+            return binding;
+        }
+
+        private static string GetGateNumberField(
+            LogicNode node,
+            string key,
+            string fallback)
+        {
+            string value = node.Fields
+                .FirstOrDefault(field => field.Key == key)?.Value ?? fallback;
+
+            if (!GateCatalog.TryParseValue(value, out double number))
+                number = 0;
+
+            return GateCatalog.FormatNumber(number);
+        }
+
+        /// <summary>
+        /// Копирует настройки логической ноды, кроме номера.
+        /// </summary>
+        private void CopyGateSettings(LogicNode source, LogicNode target)
+        {
+            foreach (var key in new[]
+                     {
+                         GateCatalog.OperatorKey,
+                         GateCatalog.LeftValueKey,
+                         GateCatalog.RightValueKey,
+                         GateCatalog.DecimalsKey,
+                         GateCatalog.InputCountKey
+                     })
+            {
+                var sourceField = source.Fields.FirstOrDefault(field =>
+                    field.Key == key);
+
+                if (sourceField is null)
+                    continue;
+
+                var targetField = target.Fields.FirstOrDefault(field =>
+                    field.Key == key);
+
+                if (targetField is not null)
+                    targetField.Value = sourceField.Value;
+            }
+
+            if (GateCatalog.UsesInputCount(target.Kind))
+            {
+                int count = GetGateInputCount(source);
+                int number = GetGateNumber(target);
+
+                foreach (var other in Nodes
+                             .Where(other =>
+                                 other.Kind == target.Kind &&
+                                 GetGateNumber(other) == number)
+                             .ToList())
+                {
+                    ApplyGateInputCount(other, count);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Повторяет значение поля во всех экземплярах с тем же номером.
+        /// </summary>
+        private void SyncGateField(LogicNode node, string key, string value)
+        {
+            int number = GetGateNumber(node);
+
+            foreach (var other in Nodes.Where(other =>
+                         other.Id != node.Id &&
+                         other.Kind == node.Kind &&
+                         GetGateNumber(other) == number))
+            {
+                var field = other.Fields.FirstOrDefault(item =>
+                    item.Key == key);
+
+                if (field is not null)
+                    field.Value = value;
+            }
+        }
+
+        /// <summary>
+        /// Меняет количество входов AND/OR и пересобирает порты.
+        /// </summary>
+        private void ApplyGateInputCount(LogicNode node, int count)
+        {
+            var field = node.Fields.FirstOrDefault(item =>
+                item.Key == GateCatalog.InputCountKey);
+
+            if (field is not null)
+                field.Value = count.ToString(CultureInfo.InvariantCulture);
+
+            EnsureAndOrPorts(node, count);
         }
 
         /// <summary>
@@ -1563,6 +2070,9 @@ namespace tdg_dash_studio.Models.Logic
             if (kind == LogicNodeKind.Convert)
                 return CreateConvertNode(x, y);
 
+            if (GateCatalog.IsGateKind(kind))
+                return CreateGateNode(kind, x, y);
+
             if (kind == LogicNodeKind.Dash)
                 return CreateDashNode(x, y, DashSignalCatalog.DefaultSignal);
 
@@ -1996,6 +2506,261 @@ namespace tdg_dash_studio.Models.Logic
         }
 
         /// <summary>
+        /// Создаёт логическую ноду COMPARE / AND / OR / NOT.
+        /// </summary>
+        private LogicNode CreateGateNode(
+            LogicNodeKind kind,
+            double x,
+            double y)
+        {
+            int number = NextFreeGateNumber(kind);
+
+            var node = new LogicNode
+            {
+                Kind = kind,
+                Title = GateCatalog.FormatNodeName(kind, number),
+                X = x,
+                Y = y,
+                IsFixed = false
+            };
+
+            EnsureGateFields(node, number);
+            EnsureGatePorts(node);
+            return node;
+        }
+
+        /// <summary>
+        /// Создаёт или нормализует поля логической ноды.
+        /// </summary>
+        private static void EnsureGateFields(LogicNode node, int number)
+        {
+            var fields = new List<LogicField>();
+
+            var numberField = GetOrCreateGateField(
+                node,
+                GateCatalog.NumberKey,
+                "Номер",
+                LogicFieldType.Number);
+            numberField.Value = number.ToString(CultureInfo.InvariantCulture);
+            fields.Add(numberField);
+
+            if (node.Kind == LogicNodeKind.Compare)
+            {
+                var operatorField = GetOrCreateGateField(
+                    node,
+                    GateCatalog.OperatorKey,
+                    "Оператор",
+                    LogicFieldType.Enum);
+                operatorField.Options = GateCatalog.Operators.ToList();
+                operatorField.Value = GateCatalog.TryNormalizeOperator(
+                    operatorField.Value,
+                    out string normalizedOperator)
+                    ? normalizedOperator
+                    : GateCatalog.DefaultOperator;
+                fields.Add(operatorField);
+
+                fields.Add(EnsureGateNumberField(
+                    node,
+                    GateCatalog.LeftValueKey,
+                    "Левое значение",
+                    GateCatalog.DefaultLeftValue));
+
+                fields.Add(EnsureGateNumberField(
+                    node,
+                    GateCatalog.RightValueKey,
+                    "Правое значение",
+                    GateCatalog.DefaultRightValue));
+
+                var decimalsField = GetOrCreateGateField(
+                    node,
+                    GateCatalog.DecimalsKey,
+                    "Знаков после запятой",
+                    LogicFieldType.Number);
+                decimalsField.Value = GateCatalog.TryParseDecimals(
+                    decimalsField.Value,
+                    out int decimals)
+                    ? decimals.ToString(CultureInfo.InvariantCulture)
+                    : GateCatalog.DefaultDecimals.ToString(CultureInfo.InvariantCulture);
+                fields.Add(decimalsField);
+            }
+            else if (GateCatalog.UsesInputCount(node.Kind))
+            {
+                var inputsField = GetOrCreateGateField(
+                    node,
+                    GateCatalog.InputCountKey,
+                    "Входов",
+                    LogicFieldType.Number);
+                inputsField.Value = GateCatalog.TryParseInputCount(
+                    inputsField.Value,
+                    out int count)
+                    ? count.ToString(CultureInfo.InvariantCulture)
+                    : GateCatalog.DefaultInputCount.ToString(CultureInfo.InvariantCulture);
+                fields.Add(inputsField);
+            }
+
+            node.Fields.Clear();
+            node.Fields.AddRange(fields);
+        }
+
+        private static LogicField GetOrCreateGateField(
+            LogicNode node,
+            string key,
+            string label,
+            LogicFieldType fieldType)
+        {
+            var field = node.Fields.FirstOrDefault(item =>
+                item.Key == key) ?? new LogicField
+            {
+                Key = key
+            };
+
+            field.Label = label;
+            field.FieldType = fieldType;
+            return field;
+        }
+
+        private static LogicField EnsureGateNumberField(
+            LogicNode node,
+            string key,
+            string label,
+            string fallback)
+        {
+            var field = GetOrCreateGateField(
+                node,
+                key,
+                label,
+                LogicFieldType.Number);
+
+            if (!GateCatalog.TryParseValue(field.Value, out double number))
+                number = GateCatalog.TryParseValue(fallback, out double fallbackValue)
+                    ? fallbackValue
+                    : 0;
+
+            field.Value = GateCatalog.FormatNumber(number);
+            return field;
+        }
+
+        /// <summary>
+        /// Приводит порты логической ноды к её типу.
+        /// </summary>
+        private void EnsureGatePorts(LogicNode node)
+        {
+            switch (node.Kind)
+            {
+                case LogicNodeKind.Compare:
+                    EnsureComparePorts(node);
+                    break;
+                case LogicNodeKind.And:
+                case LogicNodeKind.Or:
+                    EnsureAndOrPorts(node, GetGateInputCount(node));
+                    break;
+                case LogicNodeKind.Not:
+                    EnsureNotPorts(node);
+                    break;
+            }
+        }
+
+        private static void EnsureComparePorts(LogicNode node)
+        {
+            node.Inputs.Clear();
+            node.Inputs.Add(new LogicPort
+            {
+                Id = LeftPortId,
+                Name = "LEFT",
+                ValueType = LogicValueType.Numeric
+            });
+            node.Inputs.Add(new LogicPort
+            {
+                Id = RightPortId,
+                Name = "RIGHT",
+                ValueType = LogicValueType.Numeric
+            });
+
+            EnsureLogicalOutput(node);
+        }
+
+        private static void EnsureNotPorts(LogicNode node)
+        {
+            node.Inputs.Clear();
+            node.Inputs.Add(new LogicPort
+            {
+                Id = InputPortId,
+                Name = "INPUT",
+                ValueType = LogicValueType.Logical
+            });
+
+            EnsureLogicalOutput(node);
+        }
+
+        private void EnsureAndOrPorts(LogicNode node, int count)
+        {
+            count = Math.Clamp(
+                count,
+                GateCatalog.MinInputs,
+                GateCatalog.MaxInputs);
+
+            var allowed = Enumerable.Range(1, count)
+                .Select(GetGateInputPortId)
+                .ToHashSet();
+
+            var groupIds = GetSharedGroupIds(node);
+
+            var invalid = Connections
+                .Where(connection =>
+                    groupIds.Contains(connection.TargetNodeId) &&
+                    !allowed.Contains(connection.TargetPortId))
+                .ToList();
+
+            foreach (var connection in invalid)
+                Connections.Remove(connection);
+
+            node.Inputs.Clear();
+
+            for (int index = 1; index <= count; index++)
+            {
+                node.Inputs.Add(new LogicPort
+                {
+                    Id = GetGateInputPortId(index),
+                    Name = $"IN{index}",
+                    ValueType = LogicValueType.Logical
+                });
+            }
+
+            EnsureLogicalOutput(node);
+        }
+
+        private static void EnsureLogicalOutput(LogicNode node)
+        {
+            var port = node.Outputs.FirstOrDefault();
+
+            if (port is null)
+            {
+                node.Outputs.Add(new LogicPort
+                {
+                    Id = ValuePortId,
+                    Name = "",
+                    ValueType = LogicValueType.Logical
+                });
+                return;
+            }
+
+            port.Id = ValuePortId;
+            port.Name = "";
+            port.ValueType = LogicValueType.Logical;
+        }
+
+        /// <summary>
+        /// Восстанавливает имя, поля и порты логической ноды.
+        /// </summary>
+        private void NormalizeGateNode(LogicNode node)
+        {
+            int number = GetGateNumber(node);
+            node.Title = GateCatalog.FormatNodeName(node.Kind, number);
+            EnsureGateFields(node, number);
+            EnsureGatePorts(node);
+        }
+
+        /// <summary>
         /// Создаёт ноду сигнала только для чтения (DATA/TIME).
         /// У ноды есть только числовой выход и нет порта назначения.
         /// </summary>
@@ -2088,7 +2853,7 @@ namespace tdg_dash_studio.Models.Logic
         /// Заодно исправляет старые проекты, где BoolValue перезаписывал
         /// значение enum-поля при десериализации.
         /// </summary>
-        private static void NormalizeNodeSettings(LogicNode node)
+        private void NormalizeNodeSettings(LogicNode node)
         {
             switch (node.Kind)
             {
@@ -2183,6 +2948,15 @@ namespace tdg_dash_studio.Models.Logic
                     node.Title = ConvertCatalog.FormatNodeName(number);
                     EnsureConvertFields(node, number);
                     EnsureConvertPorts(node);
+                    break;
+                }
+
+                case LogicNodeKind.Compare:
+                case LogicNodeKind.And:
+                case LogicNodeKind.Or:
+                case LogicNodeKind.Not:
+                {
+                    NormalizeGateNode(node);
                     break;
                 }
             }
@@ -2311,10 +3085,25 @@ namespace tdg_dash_studio.Models.Logic
             });
         }
 
-        private bool HasConnection(string nodeId, string portId) =>
-            Connections.Any(connection =>
-                connection.TargetNodeId == nodeId &&
+        private bool HasConnection(string nodeId, string portId)
+        {
+            var node = FindNode(nodeId);
+            if (node is null)
+                return false;
+
+            if (node.Kind == LogicNodeKind.Dash)
+            {
+                return Connections.Any(connection =>
+                    connection.TargetNodeId == nodeId &&
+                    connection.TargetPortId == portId);
+            }
+
+            var groupIds = GetSharedGroupIds(node);
+
+            return Connections.Any(connection =>
+                groupIds.Contains(connection.TargetNodeId) &&
                 connection.TargetPortId == portId);
+        }
 
         private static bool TryParseAdcChannel(string expression, out int channel)
         {
@@ -2455,6 +3244,9 @@ namespace tdg_dash_studio.Models.Logic
             LogicNodeKind.Axis => AxisCatalog.FormatNodeName(GetAxisNumber(source)),
             LogicNodeKind.Convert => ConvertCatalog.FormatNodeName(
                 GetConvertNumber(source)),
+            LogicNodeKind.Compare or LogicNodeKind.And or
+                LogicNodeKind.Or or LogicNodeKind.Not =>
+                GateCatalog.FormatNodeName(source.Kind, GetGateNumber(source)),
             _ => source.Title
         };
 

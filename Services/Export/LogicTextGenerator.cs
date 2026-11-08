@@ -50,6 +50,7 @@ namespace tdg_dash_studio.Services.Export
             var exportedCanChannels = new HashSet<(LogicNodeKind, int)>();
             var exportedAxes = new HashSet<int>();
             var exportedConverts = new HashSet<int>();
+            var exportedGates = new HashSet<(LogicNodeKind, int)>();
 
             foreach (var node in logic.Nodes
                          .Where(node => !node.IsFixed)
@@ -64,6 +65,9 @@ namespace tdg_dash_studio.Services.Export
                              : 0)
                          .ThenBy(node => node.Kind == LogicNodeKind.Convert
                              ? LogicState.GetConvertNumber(node)
+                             : 0)
+                         .ThenBy(node => GateCatalog.IsGateKind(node.Kind)
+                             ? LogicState.GetGateNumber(node)
                              : 0)
                          .ThenBy(node => node.Title, StringComparer.OrdinalIgnoreCase))
             {
@@ -92,6 +96,21 @@ namespace tdg_dash_studio.Services.Export
 
                     exportedConverts.Add(number);
                     lines.Add(convertLine);
+                    continue;
+                }
+
+                if (GateCatalog.IsGateKind(node.Kind))
+                {
+                    var key = (node.Kind, LogicState.GetGateNumber(node));
+                    if (exportedGates.Contains(key))
+                        continue;
+
+                    string? gateLine = BuildGateLine(logic, node);
+                    if (gateLine is null)
+                        continue;
+
+                    exportedGates.Add(key);
+                    lines.Add(gateLine);
                     continue;
                 }
 
@@ -273,6 +292,30 @@ namespace tdg_dash_studio.Services.Export
                    $"INPUT:{binding.InputExpression}|" +
                    $"AXIS_X:{binding.AxisXNumber}|" +
                    $"AXIS_Y:{binding.AxisYNumber};";
+        }
+
+        /// <summary>
+        /// Строка логической ноды COMPARE / AND / OR / NOT.
+        /// </summary>
+        private static string? BuildGateLine(LogicState logic, LogicNode node)
+        {
+            GateBinding binding = logic.GetGateBinding(node);
+
+            if (!binding.IsComplete)
+                return null;
+
+            string name = LogicState.GetSourceExpression(node);
+
+            if (node.Kind == LogicNodeKind.Compare)
+            {
+                return $"{name}={binding.LeftExpression}{binding.Operator}" +
+                       $"{binding.RightExpression}|{binding.Decimals};";
+            }
+
+            if (GateCatalog.UsesInputCount(node.Kind))
+                return $"{name}={string.Join("|", binding.Inputs)};";
+
+            return $"{name}={binding.Inputs.FirstOrDefault()};";
         }
 
         /// <summary>

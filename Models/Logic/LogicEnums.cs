@@ -58,7 +58,19 @@ namespace tdg_dash_studio.Models.Logic
         Axis = 18,
 
         /// <summary>Преобразование по двум осям AXIS.</summary>
-        Convert = 19
+        Convert = 19,
+
+        /// <summary>Сравнение чисел.</summary>
+        Compare = 20,
+
+        /// <summary>Логическое И.</summary>
+        And = 21,
+
+        /// <summary>Логическое ИЛИ.</summary>
+        Or = 22,
+
+        /// <summary>Логическое НЕ.</summary>
+        Not = 23
     }
 
     /// <summary>
