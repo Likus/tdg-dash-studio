@@ -528,7 +528,8 @@ namespace tdg_dash_studio.Models.Logic
         /// Форматирует число без лишних нулей.
         /// </summary>
         public static string FormatNumber(double value) =>
-            value.ToString("0.################", CultureInfo.InvariantCulture);
+            (value == 0 ? 0d : value)
+                .ToString("0.################", CultureInfo.InvariantCulture);
 
         private static bool TryParseInteger(
             string? value,

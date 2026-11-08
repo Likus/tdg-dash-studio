@@ -54,6 +54,12 @@
                                     BorderBrush="White" BorderThickness="1"/>
                             <TextBlock Text="число" Foreground="#AAAAAA" FontSize="11"/>
                         </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Border Width="12" Height="12" CornerRadius="3"
+                                    Background="#E879F9"
+                                    BorderBrush="White" BorderThickness="1"/>
+                            <TextBlock Text="ось" Foreground="#AAAAAA" FontSize="11"/>
+                        </StackPanel>
                         <TextBlock Text="Вход — квадрат, выход — круг."
                                    Foreground="#888888"
                                    FontSize="10"

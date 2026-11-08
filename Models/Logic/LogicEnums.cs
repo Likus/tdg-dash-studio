@@ -52,7 +52,13 @@ namespace tdg_dash_studio.Models.Logic
         Can1Channel = 16,
 
         /// <summary>Приём канала CAN2.</summary>
-        Can2Channel = 17
+        Can2Channel = 17,
+
+        /// <summary>Таблица значений AXIS.</summary>
+        Axis = 18,
+
+        /// <summary>Преобразование по двум осям AXIS.</summary>
+        Convert = 19
     }
 
     /// <summary>
@@ -70,7 +76,10 @@ namespace tdg_dash_studio.Models.Logic
         Text,
 
         /// <summary>Любое значение.</summary>
-        Any
+        Any,
+
+        /// <summary>Ссылка на таблицу AXIS.</summary>
+        Axis
     }
 
     /// <summary>
@@ -94,6 +103,9 @@ namespace tdg_dash_studio.Models.Logic
         Signal,
 
         /// <summary>Цвет.</summary>
-        Color
+        Color,
+
+        /// <summary>Таблица чисел.</summary>
+        Table
     }
 }

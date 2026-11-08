@@ -15,6 +15,7 @@ using System.Globalization;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
@@ -31,8 +32,11 @@ namespace tdg_dash_studio.Views
     /// </summary>
     public partial class LogicEditorWindow : Window
     {
-        private const double NodeWidth = 200;
+        private const double NodeWidth = 170;
         private const double InputNodeWidth = 140;
+        private const double SourceGap = 8;
+        private const double SourceGapX = 16;
+        private const double AutoRowHeight = 200;
         private const double InputNodeHeight = 22;
         private const double HeaderHeight = 34;
         private const double PortSpacing = 44;
@@ -54,6 +58,8 @@ namespace tdg_dash_studio.Views
         private static readonly IBrush SystemBackground = new SolidColorBrush(Color.Parse("#1D2B3A"));
         private static readonly IBrush GpsBackground = new SolidColorBrush(Color.Parse("#24351F"));
         private static readonly IBrush CanBackground = new SolidColorBrush(Color.Parse("#3A2E1B"));
+        private static readonly IBrush AxisBackground = new SolidColorBrush(Color.Parse("#22333A"));
+        private static readonly IBrush ConvertBackground = new SolidColorBrush(Color.Parse("#252A45"));
         private static readonly IBrush NodeBorder = new SolidColorBrush(Color.Parse("#5A5A66"));
         private static readonly IBrush SinkBorder = new SolidColorBrush(Color.Parse("#39C6D6"));
         private static readonly IBrush TrueBorder = new SolidColorBrush(Color.Parse("#3CCB7F"));
@@ -65,10 +71,13 @@ namespace tdg_dash_studio.Views
         private static readonly IBrush SystemBorder = new SolidColorBrush(Color.Parse("#5AA9E6"));
         private static readonly IBrush GpsBorder = new SolidColorBrush(Color.Parse("#A3D977"));
         private static readonly IBrush CanBorder = new SolidColorBrush(Color.Parse("#E0A458"));
+        private static readonly IBrush AxisBorder = new SolidColorBrush(Color.Parse("#6FC3D9"));
+        private static readonly IBrush ConvertBorder = new SolidColorBrush(Color.Parse("#8C9EFF"));
         private static readonly IBrush SelectedBorder = new SolidColorBrush(Color.Parse("#FFD166"));
         private static readonly IBrush PortLogical = new SolidColorBrush(Color.Parse("#3CCB7F"));
         private static readonly IBrush PortNumeric = new SolidColorBrush(Color.Parse("#4A90E2"));
         private static readonly IBrush PortText = new SolidColorBrush(Color.Parse("#E0A458"));
+        private static readonly IBrush PortAxis = new SolidColorBrush(Color.Parse("#E879F9"));
         private static readonly IBrush PortAny = new SolidColorBrush(Color.Parse("#A8A8B4"));
         private static readonly IBrush PortCompatible = new SolidColorBrush(Color.Parse("#7CF0B0"));
         private static readonly IBrush MutedText = new SolidColorBrush(Color.Parse("#AAAAAA"));
@@ -152,7 +161,9 @@ namespace tdg_dash_studio.Views
             foreach (var kind in new[]
                      {
                          LogicNodeKind.Can1Channel,
-                         LogicNodeKind.Can2Channel
+                         LogicNodeKind.Can2Channel,
+                         LogicNodeKind.Axis,
+                         LogicNodeKind.Convert
                      })
             {
                 InputPalettePanel.Children.Add(CreatePaletteItem(kind));
@@ -249,6 +260,8 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.Dash => ("DASH", "системная переменная"),
             LogicNodeKind.Can1Channel => ("CAN1_CHANNEL", "приём CAN 1"),
             LogicNodeKind.Can2Channel => ("CAN2_CHANNEL", "приём CAN 2"),
+            LogicNodeKind.Axis => ("AXIS", "таблица значений"),
+            LogicNodeKind.Convert => ("CONVERT", "преобразование по осям"),
             _ => ("ADC", "канал 1…8")
         };
 
@@ -292,8 +305,8 @@ namespace tdg_dash_studio.Views
             {
                 if (Math.Abs(node.X) < 0.01 && Math.Abs(node.Y) < 0.01)
                 {
-                    node.X = 300 + (autoIndex % 3) * 170;
-                    node.Y = 100 + (autoIndex / 3) * 50;
+                    node.X = 300 + (autoIndex % 3) * (NodeWidth + 30);
+                    node.Y = 100 + (autoIndex / 3) * AutoRowHeight;
                 }
 
                 autoIndex++;
@@ -329,31 +342,35 @@ namespace tdg_dash_studio.Views
             if (!visited.Add(target.Id))
                 return;
 
-            foreach (var connection in _vm.Logic.Connections
-                         .Where(item => item.TargetNodeId == target.Id))
+            var connections = _vm.Logic.Connections
+                .Where(item => item.TargetNodeId == target.Id)
+                .Select(item => new
+                {
+                    Connection = item,
+                    Index = target.Inputs.FindIndex(port =>
+                        port.Id == item.TargetPortId)
+                })
+                .Where(item => item.Index >= 0)
+                .OrderBy(item => item.Index)
+                .ToList();
+
+            double nextSourceY = 0;
+
+            foreach (var item in connections)
             {
-                var source = _vm.Logic.FindNode(connection.SourceNodeId);
+                var source = _vm.Logic.FindNode(item.Connection.SourceNodeId);
                 if (source is null)
                     continue;
 
-                int index = target.Inputs.FindIndex(port =>
-                    port.Id == connection.TargetPortId);
+                bool isChip = IsInputChip(source);
+                double desiredY = isChip
+                    ? GetPortY(target, item.Index) - InputNodeHeight / 2.0
+                    : GetPortY(target, item.Index) - GetOutputPortOffset(source);
 
-                if (index < 0)
-                    continue;
-
-                if (IsInputChip(source))
-                {
-                    source.X = Math.Max(0, target.X - InputNodeWidth);
-                    source.Y = Math.Max(0,
-                        GetPortY(target, index) - InputNodeHeight / 2.0);
-                }
-                else
-                {
-                    source.X = Math.Max(0, target.X - NodeWidth);
-                    source.Y = Math.Max(0,
-                        GetPortY(target, index) - GetOutputPortOffset(source));
-                }
+                double sourceWidth = isChip ? InputNodeWidth : NodeWidth;
+                source.X = Math.Max(0, target.X - sourceWidth - SourceGapX);
+                source.Y = Math.Max(Math.Max(0, desiredY), nextSourceY);
+                nextSourceY = source.Y + GetNodeHeight(source) + SourceGap;
 
                 LayoutSourcesFor(source, visited);
             }
@@ -363,8 +380,15 @@ namespace tdg_dash_studio.Views
             _vm.Logic.Connections.Any(connection =>
                 connection.SourceNodeId == node.Id);
 
+        /// <summary>
+        /// Компактная нода без входов: сигналы, CAN-каналы и AXIS.
+        /// У таких нод только заголовок и выходной порт.
+        /// </summary>
         private static bool IsInputChip(LogicNode node) =>
-            LogicState.IsInputSource(node);
+            LogicState.IsInputSource(node) ||
+            node.Kind is LogicNodeKind.Can1Channel
+                or LogicNodeKind.Can2Channel
+                or LogicNodeKind.Axis;
 
         private void CreateNodeVisual(LogicNode node)
         {
@@ -585,6 +609,7 @@ namespace tdg_dash_studio.Views
             Canvas.SetTop(border, 0);
             border.PointerPressed += (_, e) => OnNodePressed(node, e);
             AttachContextMenu(border, node);
+            ToolTip.SetTip(border, GetChipTooltip(node));
             group.Children.Add(border);
 
             var marker = CreatePortMarker(
@@ -617,6 +642,9 @@ namespace tdg_dash_studio.Views
                 LogicNodeKind.Dash => GetDashSubtitle(node),
                 LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel =>
                     GetCanSubtitle(node),
+                LogicNodeKind.Axis => AxisCatalog.Describe(
+                    LogicState.GetAxisValues(node)),
+                LogicNodeKind.Convert => GetConvertSubtitle(node),
                 LogicNodeKind.ElementSink => DescribeElement(node),
                 _ => null
             };
@@ -645,6 +673,15 @@ namespace tdg_dash_studio.Views
                 : $"Канал {channel}";
         }
 
+        private string GetChipTooltip(LogicNode node) => node.Kind switch
+        {
+            LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel =>
+                $"{node.Title}\n{GetCanSubtitle(node)}",
+            LogicNodeKind.Axis =>
+                $"{node.Title}\n{AxisCatalog.Describe(LogicState.GetAxisValues(node))}",
+            _ => node.Title
+        };
+
         private static string GetCanSubtitle(LogicNode node)
         {
             string stdId = GetCanField(node, CanChannelCatalog.StdIdKey);
@@ -658,6 +695,16 @@ namespace tdg_dash_studio.Views
             return definition is null
                 ? ""
                 : CanChannelCatalog.GetValue(node, definition);
+        }
+
+        private string GetConvertSubtitle(LogicNode node)
+        {
+            ConvertBinding binding = _vm.Logic.GetConvertBinding(node);
+
+            return binding.IsComplete
+                ? $"{binding.InputExpression} · AXIS.{binding.AxisXNumber} → " +
+                  $"AXIS.{binding.AxisYNumber}"
+                : "настройте INPUT и оси";
         }
 
         private string GetDashSubtitle(LogicNode node)
@@ -869,6 +916,8 @@ namespace tdg_dash_studio.Views
                 LogicNodeKind.Dash => "DASH",
                 LogicNodeKind.Can1Channel => "CAN1",
                 LogicNodeKind.Can2Channel => "CAN2",
+                LogicNodeKind.Axis => "AXIS",
+                LogicNodeKind.Convert => "CONVERT",
                 _ => "ADC"
             };
 
@@ -1180,16 +1229,19 @@ namespace tdg_dash_studio.Views
         }
 
         private static LogicValueType GetKindValueType(LogicNodeKind kind) =>
-            kind is LogicNodeKind.Adc
-                or LogicNodeKind.Dash
-                or LogicNodeKind.Data
-                or LogicNodeKind.TimeHHMM
-                or LogicNodeKind.TimeHHMMSS
-                or LogicNodeKind.Gps
-                or LogicNodeKind.Can1Channel
-                or LogicNodeKind.Can2Channel
-                ? LogicValueType.Numeric
-                : LogicValueType.Logical;
+            kind == LogicNodeKind.Axis
+                ? LogicValueType.Axis
+                : kind is LogicNodeKind.Adc
+                    or LogicNodeKind.Dash
+                    or LogicNodeKind.Data
+                    or LogicNodeKind.TimeHHMM
+                    or LogicNodeKind.TimeHHMMSS
+                    or LogicNodeKind.Gps
+                    or LogicNodeKind.Can1Channel
+                    or LogicNodeKind.Can2Channel
+                    or LogicNodeKind.Convert
+                    ? LogicValueType.Numeric
+                    : LogicValueType.Logical;
 
         private static LogicValueType GetNodeValueType(LogicNode node) =>
             node.Outputs.FirstOrDefault()?.ValueType ?? LogicValueType.Any;
@@ -1259,6 +1311,10 @@ namespace tdg_dash_studio.Views
                 AddDashSummary(_selectedNode);
             else if (CanChannelCatalog.IsCanKind(_selectedNode.Kind))
                 AddCanSummary(_selectedNode);
+            else if (_selectedNode.Kind == LogicNodeKind.Axis)
+                AddAxisSummary(_selectedNode);
+            else if (_selectedNode.Kind == LogicNodeKind.Convert)
+                AddConvertSummary(_selectedNode);
 
             if (_selectedNode.Kind == LogicNodeKind.Adc)
             {
@@ -1300,6 +1356,25 @@ namespace tdg_dash_studio.Views
                 AddInspectorText(
                     "Номер канала может повторяться: при вводе существующего " +
                     "номера настройки копируются, а изменения синхронизируются.");
+            }
+            else if (_selectedNode.Kind == LogicNodeKind.Axis)
+            {
+                AddInspectorText(
+                    "Таблица значений для CONVERT. От 2 до 32 точек, " +
+                    "по одной в строке. Дробная часть — через точку.");
+                AddInspectorText(
+                    "Номер оси может повторяться: при вводе существующего " +
+                    "номера таблица копируется, а изменения синхронизируются.");
+
+                int points = AxisCatalog.CountPoints(
+                    LogicState.GetAxisValues(_selectedNode));
+                AddInspectorText($"Точек: {points}.");
+            }
+            else if (_selectedNode.Kind == LogicNodeKind.Convert)
+            {
+                AddInspectorText(
+                    "Преобразование по двум осям AXIS. Подключите INPUT, " +
+                    "AXIS_X и AXIS_Y. Оси должны иметь одинаковое число точек.");
             }
 
             var visibleFields = GetVisibleInspectorFields(_selectedNode).ToList();
@@ -1483,6 +1558,120 @@ namespace tdg_dash_studio.Views
                 AddInspectorText($"Выход подключён к: {target.Title}");
         }
 
+        /// <summary>
+        /// Сводка по оси AXIS: номер, количество экземпляров и подключение.
+        /// </summary>
+        private void AddAxisSummary(LogicNode node)
+        {
+            int number = LogicState.GetAxisNumber(node);
+            int count = _vm.Logic.CountAxisInstances(number);
+
+            AddInspectorText($"Ось AXIS.{number}.");
+
+            if (count > 1)
+            {
+                AddInspectorText(
+                    $"Ось используется {count} нодами: можно подключить " +
+                    $"к {count} входам CONVERT.");
+
+                bool mismatch = _vm.Logic.Nodes.Any(other =>
+                    other.Id != node.Id &&
+                    other.Kind == LogicNodeKind.Axis &&
+                    LogicState.GetAxisNumber(other) == number &&
+                    !LogicState.HaveSameAxisSettings(node, other));
+
+                if (mismatch)
+                {
+                    AddInspectorText(
+                        "Внимание: таблицы экземпляров оси различаются.");
+                }
+            }
+            else
+            {
+                AddInspectorText("Один экземпляр оси.");
+            }
+
+            var connection = _vm.Logic.Connections.FirstOrDefault(item =>
+                item.SourceNodeId == node.Id);
+
+            if (connection is null)
+            {
+                AddInspectorText(
+                    "Свободная нода. Подключите к входу CONVERT.");
+                return;
+            }
+
+            var target = _vm.Logic.FindNode(connection.TargetNodeId);
+            if (target is not null)
+                AddInspectorText($"Выход подключён к: {target.Title}");
+        }
+
+        /// <summary>
+        /// Сводка по CONVERT: текущие входы, оси, ошибки и подключение.
+        /// </summary>
+        private void AddConvertSummary(LogicNode node)
+        {
+            int number = LogicState.GetConvertNumber(node);
+            ConvertBinding binding = _vm.Logic.GetConvertBinding(node);
+            int count = _vm.Logic.CountConvertInstances(number);
+
+            AddInspectorText($"CONVERT.{number}.");
+
+            AddInspectorText(binding.InputExpression is null
+                ? "INPUT: не подключён"
+                : $"INPUT: {binding.InputExpression}");
+
+            AddInspectorText(binding.AxisXNumber is null
+                ? "AXIS_X: не подключён"
+                : $"AXIS_X: AXIS.{binding.AxisXNumber} " +
+                  $"({binding.AxisXPoints} точек)");
+
+            AddInspectorText(binding.AxisYNumber is null
+                ? "AXIS_Y: не подключён"
+                : $"AXIS_Y: AXIS.{binding.AxisYNumber} " +
+                  $"({binding.AxisYPoints} точек)");
+
+            if (binding.Error is not null)
+                AddInspectorText($"Ошибка: {binding.Error}");
+            else
+                AddInspectorText("Готово к экспорту.");
+
+            if (count > 1)
+            {
+                AddInspectorText(
+                    $"Номер используется {count} нодами: можно подключить " +
+                    $"к {count} входам элементов.");
+
+                bool mismatch = _vm.Logic.Nodes.Any(other =>
+                    other.Id != node.Id &&
+                    other.Kind == LogicNodeKind.Convert &&
+                    LogicState.GetConvertNumber(other) == number &&
+                    !ConvertCatalog.HaveSameBindings(
+                        binding,
+                        _vm.Logic.GetConvertBinding(other)));
+
+                if (mismatch)
+                {
+                    AddInspectorText(
+                        "Внимание: привязки экземпляров CONVERT различаются.");
+                }
+            }
+
+            var connection = _vm.Logic.Connections.FirstOrDefault(item =>
+                item.SourceNodeId == node.Id);
+
+            if (connection is null)
+            {
+                AddInspectorText(
+                    "Свободная нода. Перетащите к числовому Input.");
+                return;
+            }
+
+            var target = _vm.Logic.FindNode(connection.TargetNodeId);
+            if (target is not null)
+                AddInspectorText($"Выход подключён к: {target.Title}");
+        }
+
         private void AddInspectorText(string text)
         {
             InspectorFieldsPanel.Children.Add(new TextBlock
@@ -1506,6 +1695,8 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.Dash => "Системная переменная дисплея",
             LogicNodeKind.Can1Channel => "Промежуточная нода · приём CAN 1",
             LogicNodeKind.Can2Channel => "Промежуточная нода · приём CAN 2",
+            LogicNodeKind.Axis => "Промежуточная нода · таблица AXIS",
+            LogicNodeKind.Convert => "Промежуточная нода · преобразование по осям",
             LogicNodeKind.ElementSink => "Выходная нода элемента",
             _ => node.Kind.ToString()
         };
@@ -1532,6 +1723,7 @@ namespace tdg_dash_studio.Views
                 LogicFieldType.Boolean => CreateBooleanEditor(field),
                 LogicFieldType.Enum => CreateEnumEditor(field),
                 LogicFieldType.Number => CreateTextEditor(field, true),
+                LogicFieldType.Table => CreateTableEditor(field),
                 _ => CreateTextEditor(field, false)
             };
 
@@ -1617,8 +1809,110 @@ namespace tdg_dash_studio.Views
             return textBox;
         }
 
+        /// <summary>
+        /// Редактор таблицы AXIS: значения по одному в строке.
+        /// </summary>
+        private Control CreateTableEditor(LogicField field)
+        {
+            var textBox = new TextBox
+            {
+                Text = AxisCatalog.FormatForEditor(field.Value),
+                AcceptsReturn = true,
+                TextWrapping = TextWrapping.NoWrap,
+                MinHeight = 110,
+                MaxHeight = 240,
+                Background = new SolidColorBrush(Color.Parse("#1E1E1E")),
+                Foreground = Brushes.White,
+                BorderBrush = new SolidColorBrush(Color.Parse("#3F3F46"))
+            };
+
+            ScrollViewer.SetVerticalScrollBarVisibility(
+                textBox,
+                ScrollBarVisibility.Auto);
+            ScrollViewer.SetHorizontalScrollBarVisibility(
+                textBox,
+                ScrollBarVisibility.Auto);
+
+            textBox.LostFocus += (_, _) =>
+                CommitAxisTable(field, textBox.Text ?? "");
+
+            textBox.KeyDown += (_, e) =>
+            {
+                if (e.Key != Key.Enter ||
+                    !e.KeyModifiers.HasFlag(KeyModifiers.Control))
+                {
+                    return;
+                }
+
+                CommitAxisTable(field, textBox.Text ?? "");
+                e.Handled = true;
+            };
+
+            return new StackPanel
+            {
+                Children =
+                {
+                    textBox,
+                    new TextBlock
+                    {
+                        Text = "2–32 значения, по одному в строке.",
+                        Foreground = MutedText,
+                        FontSize = 10,
+                        Margin = new Thickness(0, 3, 0, 0)
+                    }
+                }
+            };
+        }
+
+        private void CommitAxisTable(LogicField field, string text)
+        {
+            if (_selectedNode is not { Kind: LogicNodeKind.Axis } axis)
+                return;
+
+            if (!_vm.Logic.TrySetAxisField(axis, field, text, out string error))
+            {
+                _vm.ShowWarning(error);
+                UpdateInspector();
+            }
+        }
+
         private void CommitField(LogicField field, string value)
         {
+            if (_selectedNode is { Kind: LogicNodeKind.Convert } convert)
+            {
+                if (field.Value == value)
+                    return;
+
+                if (!_vm.Logic.TrySetConvertField(
+                        convert,
+                        field,
+                        value,
+                        out string convertError))
+                {
+                    _vm.ShowWarning(convertError);
+                    UpdateInspector();
+                }
+
+                return;
+            }
+
+            if (_selectedNode is { Kind: LogicNodeKind.Axis } axis)
+            {
+                if (field.Value == value &&
+                    field.Key != AxisCatalog.NumberKey)
+                {
+                    return;
+                }
+
+                if (!_vm.Logic.TrySetAxisField(axis, field, value, out string error))
+                {
+                    _vm.ShowWarning(error);
+                    UpdateInspector();
+                }
+
+                return;
+            }
+
             if (_selectedNode is { } canNode &&
                 CanChannelCatalog.IsCanKind(canNode.Kind))
             {
@@ -1732,6 +2026,7 @@ namespace tdg_dash_studio.Views
             LogicValueType.Logical => PortLogical,
             LogicValueType.Numeric => PortNumeric,
             LogicValueType.Text => PortText,
+            LogicValueType.Axis => PortAxis,
             _ => PortAny
         };
 
@@ -1745,6 +2040,8 @@ namespace tdg_dash_studio.Views
                 SystemBackground,
             LogicNodeKind.Dash => DashBackground,
             LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel => CanBackground,
+            LogicNodeKind.Axis => AxisBackground,
+            LogicNodeKind.Convert => ConvertBackground,
             LogicNodeKind.ElementSink => SinkBackground,
             _ => node.Kind == LogicNodeKind.Gps ? GpsBackground : NodeBackground
         };
@@ -1759,6 +2056,8 @@ namespace tdg_dash_studio.Views
                 SystemBorder,
             LogicNodeKind.Dash => DashBorder,
             LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel => CanBorder,
+            LogicNodeKind.Axis => AxisBorder,
+            LogicNodeKind.Convert => ConvertBorder,
             LogicNodeKind.ElementSink => SinkBorder,
             _ => node.Kind == LogicNodeKind.Gps ? GpsBorder : NodeBorder
         };
@@ -1773,6 +2072,8 @@ namespace tdg_dash_studio.Views
                 SystemBorder,
             LogicNodeKind.Dash => DashBorder,
             LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel => CanBorder,
+            LogicNodeKind.Axis => AxisBorder,
+            LogicNodeKind.Convert => ConvertBorder,
             LogicNodeKind.ElementSink => SinkBorder,
             _ => node.Kind == LogicNodeKind.Gps ? GpsBorder : NodeBorder
         };
@@ -1815,6 +2116,8 @@ namespace tdg_dash_studio.Views
                 SystemBackground,
             LogicNodeKind.Dash => DashBackground,
             LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel => CanBackground,
+            LogicNodeKind.Axis => AxisBackground,
+            LogicNodeKind.Convert => ConvertBackground,
             _ => kind == LogicNodeKind.Gps ? GpsBackground : NodeBackground
         };
 
@@ -1828,6 +2131,8 @@ namespace tdg_dash_studio.Views
                 SystemBorder,
             LogicNodeKind.Dash => DashBorder,
             LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel => CanBorder,
+            LogicNodeKind.Axis => AxisBorder,
+            LogicNodeKind.Convert => ConvertBorder,
             _ => kind == LogicNodeKind.Gps ? GpsBorder : NodeBorder
         };
 
@@ -1841,6 +2146,8 @@ namespace tdg_dash_studio.Views
                 PortNumeric,
             LogicNodeKind.Dash => PortNumeric,
             LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel => PortNumeric,
+            LogicNodeKind.Axis => PortAxis,
+            LogicNodeKind.Convert => PortNumeric,
             _ => kind == LogicNodeKind.Gps ? PortNumeric : PortAny
         };
     }

@@ -34,6 +34,12 @@ namespace tdg_dash_studio.Models.Logic
         /// <summary>ID выходного порта источника.</summary>
         public const string ValuePortId = "value";
 
+        /// <summary>ID входного порта AXIS_X.</summary>
+        public const string AxisXPortId = "axis_x";
+
+        /// <summary>ID входного порта AXIS_Y.</summary>
+        public const string AxisYPortId = "axis_y";
+
         /// <summary>Ключ поля канала ADC.</summary>
         public const string AdcChannelFieldKey = "channel";
 
@@ -177,14 +183,70 @@ namespace tdg_dash_studio.Models.Logic
         }
 
         /// <summary>
-        /// Создаёт копию ноды со смещением и без связей.
-        /// Выходные ноды элементов и будущие фиксированные ноды не копируются.
+        /// Создаёт копию ноды со смещением.
+        /// У CONVERT копируется и входная цепочка, чтобы дубликат сразу
+        /// имел те же INPUT / AXIS_X / AXIS_Y.
+        /// Выходные ноды элементов не копируются.
         /// </summary>
         public LogicNode? DuplicateNode(LogicNode node)
         {
             if (node.IsFixed)
                 return null;
 
+            var copies = new Dictionary<string, LogicNode>();
+            var copy = DuplicateRecursive(node, copies);
+
+            if (copy is not null)
+                NotifyChanged();
+
+            return copy;
+        }
+
+        private LogicNode? DuplicateRecursive(
+            LogicNode node,
+            Dictionary<string, LogicNode> copies)
+        {
+            if (node.IsFixed)
+                return null;
+
+            if (copies.TryGetValue(node.Id, out var existing))
+                return existing;
+
+            var copy = CloneNode(node);
+            Nodes.Add(copy);
+            copies[node.Id] = copy;
+
+            if (node.Kind != LogicNodeKind.Convert)
+                return copy;
+
+            var inputs = Connections
+                .Where(connection => connection.TargetNodeId == node.Id)
+                .ToList();
+
+            foreach (var connection in inputs)
+            {
+                var source = FindNode(connection.SourceNodeId);
+                if (source is null)
+                    continue;
+
+                var sourceCopy = DuplicateRecursive(source, copies);
+                if (sourceCopy is null)
+                    continue;
+
+                Connections.Add(new LogicConnection
+                {
+                    SourceNodeId = sourceCopy.Id,
+                    SourcePortId = connection.SourcePortId,
+                    TargetNodeId = copy.Id,
+                    TargetPortId = connection.TargetPortId
+                });
+            }
+
+            return copy;
+        }
+
+        private static LogicNode CloneNode(LogicNode node)
+        {
             var copy = new LogicNode
             {
                 Kind = node.Kind,
@@ -226,8 +288,6 @@ namespace tdg_dash_studio.Models.Logic
                 });
             }
 
-            Nodes.Add(copy);
-            NotifyChanged();
             return copy;
         }
 
@@ -241,9 +301,6 @@ namespace tdg_dash_studio.Models.Logic
             LogicNode target,
             LogicPort targetPort)
         {
-            if (target.Kind is not (LogicNodeKind.ElementSink or LogicNodeKind.Dash))
-                return;
-
             if (!source.Outputs.Contains(sourcePort) ||
                 !target.Inputs.Contains(targetPort))
             {
@@ -515,6 +572,17 @@ namespace tdg_dash_studio.Models.Logic
                 return false;
             }
 
+            var actualField = node.Fields.FirstOrDefault(item =>
+                item.Key == field.Key);
+
+            if (actualField is null)
+            {
+                error = "Поле CAN-канала не найдено.";
+                return false;
+            }
+
+            field = actualField;
+
             if (field.Key == CanChannelCatalog.ChannelKey)
             {
                 if (!CanChannelCatalog.TryParseChannel(value, out int channel))
@@ -637,6 +705,420 @@ namespace tdg_dash_studio.Models.Logic
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// Номер оси AXIS. Если поле некорректно, номер
+        /// восстанавливается из заголовка ноды.
+        /// </summary>
+        public static int GetAxisNumber(LogicNode node)
+        {
+            var field = node.Fields.FirstOrDefault(item =>
+                item.Key == AxisCatalog.NumberKey);
+
+            if (AxisCatalog.TryParseNumber(field?.Value, out int number))
+                return number;
+
+            return AxisCatalog.TryParseNodeName(node.Title, out number)
+                ? number
+                : 1;
+        }
+
+        /// <summary>
+        /// Значения оси AXIS в нативном виде через |.
+        /// </summary>
+        public static string GetAxisValues(LogicNode node)
+        {
+            var field = node.Fields.FirstOrDefault(item =>
+                item.Key == AxisCatalog.ValuesKey);
+
+            return field?.Value ?? AxisCatalog.DefaultValues;
+        }
+
+        /// <summary>
+        /// Сколько нод используют этот номер оси.
+        /// </summary>
+        public int CountAxisInstances(int number) =>
+            Nodes.Count(node =>
+                node.Kind == LogicNodeKind.Axis &&
+                GetAxisNumber(node) == number);
+
+        /// <summary>
+        /// Следующий свободный номер оси.
+        /// </summary>
+        public int NextFreeAxisNumber()
+        {
+            var used = Nodes
+                .Where(node => node.Kind == LogicNodeKind.Axis)
+                .Select(GetAxisNumber)
+                .ToHashSet();
+
+            for (int number = 1; number <= AxisCatalog.MaxNumber; number++)
+            {
+                if (!used.Contains(number))
+                    return number;
+            }
+
+            return AxisCatalog.MaxNumber;
+        }
+
+        /// <summary>
+        /// Проверяет и сохраняет поле AXIS. При ошибке поле
+        /// остаётся прежним, а текст ошибки возвращается в error.
+        /// </summary>
+        public bool TrySetAxisField(
+            LogicNode node,
+            LogicField field,
+            string value,
+            out string error)
+        {
+            error = "";
+
+            if (node.Kind != LogicNodeKind.Axis)
+            {
+                error = "Нода не является таблицей AXIS.";
+                return false;
+            }
+
+            var actualField = node.Fields.FirstOrDefault(item =>
+                item.Key == field.Key);
+
+            if (actualField is null)
+            {
+                error = "Поле AXIS не найдено.";
+                return false;
+            }
+
+            field = actualField;
+
+            if (field.Key == AxisCatalog.NumberKey)
+            {
+                if (!AxisCatalog.TryParseNumber(value, out int number))
+                {
+                    error = $"Номер оси должен быть целым числом " +
+                            $"от 1 до {AxisCatalog.MaxNumber}.";
+                    return false;
+                }
+
+                var existing = Nodes.FirstOrDefault(other =>
+                    other.Id != node.Id &&
+                    other.Kind == LogicNodeKind.Axis &&
+                    GetAxisNumber(other) == number);
+
+                field.Value = number.ToString(CultureInfo.InvariantCulture);
+                node.Title = AxisCatalog.FormatNodeName(number);
+
+                if (existing is not null)
+                    CopyAxisSettings(existing, node);
+
+                NotifyChanged();
+                return true;
+            }
+
+            if (field.Key == AxisCatalog.ValuesKey)
+            {
+                if (!AxisCatalog.TryParseValues(
+                        value,
+                        out List<double> values,
+                        out error))
+                {
+                    return false;
+                }
+
+                field.Value = AxisCatalog.FormatValues(values);
+                CopyAxisValuesToSharedNodes(node, field.Value);
+                NotifyChanged();
+                return true;
+            }
+
+            error = "Неизвестное поле AXIS.";
+            return false;
+        }
+
+        /// <summary>
+        /// Копирует таблицу оси из существующей ноды.
+        /// Номер оси не копируется: он уже задан у приёмника.
+        /// </summary>
+        private static void CopyAxisSettings(LogicNode source, LogicNode target)
+        {
+            string values = GetAxisValues(source);
+
+            if (!AxisCatalog.TryParseValues(values, out List<double> parsed, out _))
+                parsed = new List<double> { 0, 1 };
+
+            var targetField = target.Fields.FirstOrDefault(field =>
+                field.Key == AxisCatalog.ValuesKey);
+
+            if (targetField is not null)
+                targetField.Value = AxisCatalog.FormatValues(parsed);
+        }
+
+        /// <summary>
+        /// Повторяет таблицу оси во всех нодах того же номера.
+        /// </summary>
+        private void CopyAxisValuesToSharedNodes(LogicNode node, string values)
+        {
+            int number = GetAxisNumber(node);
+
+            foreach (var other in Nodes.Where(other =>
+                         other.Id != node.Id &&
+                         other.Kind == LogicNodeKind.Axis &&
+                         GetAxisNumber(other) == number))
+            {
+                var field = other.Fields.FirstOrDefault(item =>
+                    item.Key == AxisCatalog.ValuesKey);
+
+                if (field is not null)
+                    field.Value = values;
+            }
+        }
+
+        /// <summary>
+        /// Совпадают ли таблицы двух нод одной оси.
+        /// </summary>
+        public static bool HaveSameAxisSettings(LogicNode left, LogicNode right) =>
+            string.Equals(
+                GetAxisValues(left),
+                GetAxisValues(right),
+                StringComparison.Ordinal);
+
+        /// <summary>
+        /// Номер CONVERT. Если поле некорректно, номер
+        /// восстанавливается из заголовка ноды.
+        /// </summary>
+        public static int GetConvertNumber(LogicNode node)
+        {
+            var field = node.Fields.FirstOrDefault(item =>
+                item.Key == ConvertCatalog.NumberKey);
+
+            if (ConvertCatalog.TryParseNumber(field?.Value, out int number))
+                return number;
+
+            return ConvertCatalog.TryParseNodeName(node.Title, out number)
+                ? number
+                : 1;
+        }
+
+        /// <summary>
+        /// Сколько нод используют этот номер CONVERT.
+        /// </summary>
+        public int CountConvertInstances(int number) =>
+            Nodes.Count(node =>
+                node.Kind == LogicNodeKind.Convert &&
+                GetConvertNumber(node) == number);
+
+        /// <summary>
+        /// Следующий свободный номер CONVERT.
+        /// </summary>
+        public int NextFreeConvertNumber()
+        {
+            var used = Nodes
+                .Where(node => node.Kind == LogicNodeKind.Convert)
+                .Select(GetConvertNumber)
+                .ToHashSet();
+
+            for (int number = 1; number <= ConvertCatalog.MaxNumber; number++)
+            {
+                if (!used.Contains(number))
+                    return number;
+            }
+
+            return ConvertCatalog.MaxNumber;
+        }
+
+        /// <summary>
+        /// Проверяет и сохраняет номер CONVERT.
+        /// </summary>
+        public bool TrySetConvertField(
+            LogicNode node,
+            LogicField field,
+            string value,
+            out string error)
+        {
+            error = "";
+
+            if (node.Kind != LogicNodeKind.Convert)
+            {
+                error = "Нода не является CONVERT.";
+                return false;
+            }
+
+            var actualField = node.Fields.FirstOrDefault(item =>
+                item.Key == field.Key);
+
+            if (actualField is null)
+            {
+                error = "Поле CONVERT не найдено.";
+                return false;
+            }
+
+            if (actualField.Key != ConvertCatalog.NumberKey)
+            {
+                error = "Неизвестное поле CONVERT.";
+                return false;
+            }
+
+            if (!ConvertCatalog.TryParseNumber(value, out int number))
+            {
+                error = $"Номер CONVERT должен быть целым числом " +
+                        $"от 1 до {ConvertCatalog.MaxNumber}.";
+                return false;
+            }
+
+            var existing = Nodes
+                .Where(other =>
+                    other.Id != node.Id &&
+                    other.Kind == LogicNodeKind.Convert &&
+                    GetConvertNumber(other) == number)
+                .OrderByDescending(other => GetConvertBinding(other).IsComplete)
+                .FirstOrDefault();
+
+            actualField.Value = number.ToString(CultureInfo.InvariantCulture);
+            node.Title = ConvertCatalog.FormatNodeName(number);
+
+            if (existing is not null)
+                CopyConvertInputs(existing, node);
+
+            NotifyChanged();
+            return true;
+        }
+
+        /// <summary>
+        /// Копирует входную цепочку CONVERT: INPUT, AXIS_X и AXIS_Y.
+        /// Источники дублируются, чтобы у каждой ноды была своя цепочка.
+        /// </summary>
+        private void CopyConvertInputs(LogicNode source, LogicNode target)
+        {
+            var oldSources = Connections
+                .Where(connection => connection.TargetNodeId == target.Id)
+                .Select(connection => FindNode(connection.SourceNodeId))
+                .Where(node => node is not null)
+                .Cast<LogicNode>()
+                .Distinct()
+                .ToList();
+
+            var targetConnections = Connections
+                .Where(connection => connection.TargetNodeId == target.Id)
+                .ToList();
+
+            foreach (var connection in targetConnections)
+                Connections.Remove(connection);
+
+            var copies = new Dictionary<string, LogicNode>();
+
+            foreach (var connection in Connections
+                         .Where(item => item.TargetNodeId == source.Id)
+                         .ToList())
+            {
+                var inputSource = FindNode(connection.SourceNodeId);
+                if (inputSource is null)
+                    continue;
+
+                var inputCopy = DuplicateRecursive(inputSource, copies);
+                if (inputCopy is null)
+                    continue;
+
+                Connections.Add(new LogicConnection
+                {
+                    SourceNodeId = inputCopy.Id,
+                    SourcePortId = connection.SourcePortId,
+                    TargetNodeId = target.Id,
+                    TargetPortId = connection.TargetPortId
+                });
+            }
+
+            foreach (var oldSource in oldSources)
+            {
+                if (IsInputSource(oldSource) &&
+                    !Connections.Any(connection =>
+                        connection.SourceNodeId == oldSource.Id))
+                {
+                    Nodes.Remove(oldSource);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Разбирает текущие привязки CONVERT и проверяет оси.
+        /// </summary>
+        public ConvertBinding GetConvertBinding(LogicNode node)
+        {
+            if (node.Kind != LogicNodeKind.Convert)
+            {
+                return new ConvertBinding
+                {
+                    Error = "Нода не является CONVERT."
+                };
+            }
+
+            var inputSource = GetConnectionSource(node.Id, InputPortId);
+            var axisXSource = GetConnectionSource(node.Id, AxisXPortId);
+            var axisYSource = GetConnectionSource(node.Id, AxisYPortId);
+
+            string? inputExpression = inputSource is null
+                ? null
+                : GetSourceExpression(inputSource);
+
+            int? axisXNumber = axisXSource is { Kind: LogicNodeKind.Axis }
+                ? GetAxisNumber(axisXSource)
+                : null;
+
+            int? axisYNumber = axisYSource is { Kind: LogicNodeKind.Axis }
+                ? GetAxisNumber(axisYSource)
+                : null;
+
+            int axisXPoints = axisXSource is { Kind: LogicNodeKind.Axis }
+                ? AxisCatalog.CountPoints(GetAxisValues(axisXSource))
+                : 0;
+
+            int axisYPoints = axisYSource is { Kind: LogicNodeKind.Axis }
+                ? AxisCatalog.CountPoints(GetAxisValues(axisYSource))
+                : 0;
+
+            string? error = null;
+
+            if (inputSource is null)
+                error = "INPUT не подключён.";
+            else if (inputSource is { Kind: LogicNodeKind.Convert } &&
+                     GetConvertNumber(inputSource) == GetConvertNumber(node))
+            {
+                error = "CONVERT не может ссылаться на самого себя.";
+            }
+            else if (axisXSource is null)
+                error = "AXIS_X не подключён.";
+            else if (axisYSource is null)
+                error = "AXIS_Y не подключён.";
+            else if (axisXPoints < AxisCatalog.MinPoints ||
+                     axisYPoints < AxisCatalog.MinPoints)
+            {
+                error = "Оси должны содержать от 2 до 32 точек.";
+            }
+            else if (axisXPoints != axisYPoints)
+            {
+                error = $"Количество точек не совпадает: " +
+                        $"AXIS_X — {axisXPoints}, AXIS_Y — {axisYPoints}.";
+            }
+
+            return new ConvertBinding
+            {
+                InputExpression = inputExpression,
+                AxisXNumber = axisXNumber,
+                AxisYNumber = axisYNumber,
+                AxisXPoints = axisXPoints,
+                AxisYPoints = axisYPoints,
+                Error = error
+            };
+        }
+
+        private LogicNode? GetConnectionSource(string nodeId, string portId)
+        {
+            var connection = Connections.FirstOrDefault(item =>
+                item.TargetNodeId == nodeId &&
+                item.TargetPortId == portId);
+
+            return connection is null
+                ? null
+                : FindNode(connection.SourceNodeId);
         }
 
         /// <summary>
@@ -1075,6 +1557,12 @@ namespace tdg_dash_studio.Models.Logic
             if (CanChannelCatalog.IsCanKind(kind))
                 return CreateCanChannelNode(kind, x, y);
 
+            if (kind == LogicNodeKind.Axis)
+                return CreateAxisNode(x, y);
+
+            if (kind == LogicNodeKind.Convert)
+                return CreateConvertNode(x, y);
+
             if (kind == LogicNodeKind.Dash)
                 return CreateDashNode(x, y, DashSignalCatalog.DefaultSignal);
 
@@ -1323,6 +1811,191 @@ namespace tdg_dash_studio.Models.Logic
         }
 
         /// <summary>
+        /// Создаёт ноду таблицы AXIS. У ноды нет портов:
+        /// на неё ссылаются по номеру из CONVERT.
+        /// </summary>
+        private LogicNode CreateAxisNode(double x, double y)
+        {
+            int number = NextFreeAxisNumber();
+
+            var node = new LogicNode
+            {
+                Kind = LogicNodeKind.Axis,
+                Title = AxisCatalog.FormatNodeName(number),
+                X = x,
+                Y = y,
+                IsFixed = false,
+                Outputs =
+                {
+                    new LogicPort
+                    {
+                        Id = ValuePortId,
+                        Name = "",
+                        ValueType = LogicValueType.Axis
+                    }
+                }
+            };
+
+            EnsureAxisFields(node, number);
+            return node;
+        }
+
+        /// <summary>
+        /// Приводит выходной порт AXIS к уникальному типу «ось».
+        /// </summary>
+        private static void EnsureAxisOutput(LogicNode node)
+        {
+            var port = node.Outputs.FirstOrDefault();
+
+            if (port is null)
+            {
+                node.Outputs.Add(new LogicPort
+                {
+                    Id = ValuePortId,
+                    Name = "",
+                    ValueType = LogicValueType.Axis
+                });
+                return;
+            }
+
+            port.Id = ValuePortId;
+            port.Name = "";
+            port.ValueType = LogicValueType.Axis;
+        }
+
+        /// <summary>
+        /// Создаёт или приводит к справочнику поля AXIS.
+        /// </summary>
+        private static void EnsureAxisFields(LogicNode node, int number)
+        {
+            var numberField = node.Fields.FirstOrDefault(field =>
+                field.Key == AxisCatalog.NumberKey);
+
+            if (numberField is null)
+            {
+                numberField = new LogicField
+                {
+                    Key = AxisCatalog.NumberKey,
+                    Label = "Ось",
+                    FieldType = LogicFieldType.Number
+                };
+                node.Fields.Add(numberField);
+            }
+
+            numberField.Label = "Ось";
+            numberField.FieldType = LogicFieldType.Number;
+            numberField.Value = number.ToString(CultureInfo.InvariantCulture);
+
+            var valuesField = node.Fields.FirstOrDefault(field =>
+                field.Key == AxisCatalog.ValuesKey);
+
+            if (valuesField is null)
+            {
+                valuesField = new LogicField
+                {
+                    Key = AxisCatalog.ValuesKey,
+                    Label = "Значения",
+                    FieldType = LogicFieldType.Table
+                };
+                node.Fields.Add(valuesField);
+            }
+
+            valuesField.Label = "Значения";
+            valuesField.FieldType = LogicFieldType.Table;
+
+            if (!AxisCatalog.TryParseValues(
+                    valuesField.Value,
+                    out List<double> values,
+                    out _))
+            {
+                valuesField.Value = AxisCatalog.DefaultValues;
+            }
+            else
+            {
+                valuesField.Value = AxisCatalog.FormatValues(values);
+            }
+
+            // Порядок полей в инспекторе: номер, затем таблица.
+            node.Fields.Remove(numberField);
+            node.Fields.Remove(valuesField);
+            node.Fields.Insert(0, valuesField);
+            node.Fields.Insert(0, numberField);
+        }
+
+        /// <summary>
+        /// Создаёт ноду CONVERT: числовой INPUT, две оси и числовой выход.
+        /// </summary>
+        private LogicNode CreateConvertNode(double x, double y)
+        {
+            int number = NextFreeConvertNumber();
+
+            var node = new LogicNode
+            {
+                Kind = LogicNodeKind.Convert,
+                Title = ConvertCatalog.FormatNodeName(number),
+                X = x,
+                Y = y,
+                IsFixed = false
+            };
+
+            EnsureConvertFields(node, number);
+            EnsureConvertPorts(node);
+            return node;
+        }
+
+        /// <summary>
+        /// Создаёт или приводит к справочнику поля CONVERT.
+        /// </summary>
+        private static void EnsureConvertFields(LogicNode node, int number)
+        {
+            var field = node.Fields.FirstOrDefault(item =>
+                item.Key == ConvertCatalog.NumberKey);
+
+            if (field is null)
+            {
+                field = new LogicField
+                {
+                    Key = ConvertCatalog.NumberKey,
+                    Label = "Номер",
+                    FieldType = LogicFieldType.Number
+                };
+                node.Fields.Add(field);
+            }
+
+            field.Label = "Номер";
+            field.FieldType = LogicFieldType.Number;
+            field.Value = number.ToString(CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// Приводит порты CONVERT к виду INPUT / AXIS_X / AXIS_Y и числовому выходу.
+        /// </summary>
+        private static void EnsureConvertPorts(LogicNode node)
+        {
+            node.Inputs.Clear();
+            node.Inputs.Add(new LogicPort
+            {
+                Id = InputPortId,
+                Name = "INPUT",
+                ValueType = LogicValueType.Numeric
+            });
+            node.Inputs.Add(new LogicPort
+            {
+                Id = AxisXPortId,
+                Name = "AXIS_X",
+                ValueType = LogicValueType.Axis
+            });
+            node.Inputs.Add(new LogicPort
+            {
+                Id = AxisYPortId,
+                Name = "AXIS_Y",
+                ValueType = LogicValueType.Axis
+            });
+
+            EnsureReadOnlyNumericOutput(node);
+        }
+
+        /// <summary>
         /// Создаёт ноду сигнала только для чтения (DATA/TIME).
         /// У ноды есть только числовой выход и нет порта назначения.
         /// </summary>
@@ -1491,6 +2164,25 @@ namespace tdg_dash_studio.Models.Logic
                 case LogicNodeKind.Can2Channel:
                 {
                     NormalizeCanChannelNode(node);
+                    break;
+                }
+
+                case LogicNodeKind.Axis:
+                {
+                    int number = GetAxisNumber(node);
+                    node.Title = AxisCatalog.FormatNodeName(number);
+                    node.Inputs.Clear();
+                    EnsureAxisOutput(node);
+                    EnsureAxisFields(node, number);
+                    break;
+                }
+
+                case LogicNodeKind.Convert:
+                {
+                    int number = GetConvertNumber(node);
+                    node.Title = ConvertCatalog.FormatNodeName(number);
+                    EnsureConvertFields(node, number);
+                    EnsureConvertPorts(node);
                     break;
                 }
             }
@@ -1760,6 +2452,9 @@ namespace tdg_dash_studio.Models.Logic
             LogicNodeKind.Gps => GetGpsSignal(source),
             LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel =>
                 CanChannelCatalog.FormatNodeName(source.Kind, GetCanChannel(source)),
+            LogicNodeKind.Axis => AxisCatalog.FormatNodeName(GetAxisNumber(source)),
+            LogicNodeKind.Convert => ConvertCatalog.FormatNodeName(
+                GetConvertNumber(source)),
             _ => source.Title
         };
 

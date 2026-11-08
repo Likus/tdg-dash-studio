@@ -48,6 +48,8 @@ namespace tdg_dash_studio.Services.Export
             }
 
             var exportedCanChannels = new HashSet<(LogicNodeKind, int)>();
+            var exportedAxes = new HashSet<int>();
+            var exportedConverts = new HashSet<int>();
 
             foreach (var node in logic.Nodes
                          .Where(node => !node.IsFixed)
@@ -57,12 +59,39 @@ namespace tdg_dash_studio.Services.Export
                          .ThenBy(node => CanChannelCatalog.IsCanKind(node.Kind)
                              ? LogicState.GetCanChannel(node)
                              : 0)
+                         .ThenBy(node => node.Kind == LogicNodeKind.Axis
+                             ? LogicState.GetAxisNumber(node)
+                             : 0)
+                         .ThenBy(node => node.Kind == LogicNodeKind.Convert
+                             ? LogicState.GetConvertNumber(node)
+                             : 0)
                          .ThenBy(node => node.Title, StringComparer.OrdinalIgnoreCase))
             {
                 if (CanChannelCatalog.IsCanKind(node.Kind) &&
                     !exportedCanChannels.Add(
                         (node.Kind, LogicState.GetCanChannel(node))))
                 {
+                    continue;
+                }
+
+                if (node.Kind == LogicNodeKind.Axis &&
+                    !exportedAxes.Add(LogicState.GetAxisNumber(node)))
+                {
+                    continue;
+                }
+
+                if (node.Kind == LogicNodeKind.Convert)
+                {
+                    int number = LogicState.GetConvertNumber(node);
+                    if (exportedConverts.Contains(number))
+                        continue;
+
+                    string? convertLine = BuildConvertLine(logic, node);
+                    if (convertLine is null)
+                        continue;
+
+                    exportedConverts.Add(number);
+                    lines.Add(convertLine);
                     continue;
                 }
 
@@ -207,8 +236,44 @@ namespace tdg_dash_studio.Services.Export
         {
             LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel =>
                 BuildCanChannelLine(node),
+            LogicNodeKind.Axis => BuildAxisLine(node),
             _ => null
         };
+
+        /// <summary>
+        /// Строка таблицы AXIS.
+        /// </summary>
+        private static string? BuildAxisLine(LogicNode node)
+        {
+            if (!AxisCatalog.TryParseValues(
+                    LogicState.GetAxisValues(node),
+                    out List<double> values,
+                    out _))
+            {
+                return null;
+            }
+
+            return $"{LogicState.GetSourceExpression(node)}=" +
+                   $"{AxisCatalog.FormatValues(values)};";
+        }
+
+        /// <summary>
+        /// Строка CONVERT. Неполные или несогласованные привязки
+        /// не экспортируются: следующая нода с тем же номером
+        /// может оказаться корректной.
+        /// </summary>
+        private static string? BuildConvertLine(LogicState logic, LogicNode node)
+        {
+            ConvertBinding binding = logic.GetConvertBinding(node);
+
+            if (!binding.IsComplete)
+                return null;
+
+            return $"{LogicState.GetSourceExpression(node)}=" +
+                   $"INPUT:{binding.InputExpression}|" +
+                   $"AXIS_X:{binding.AxisXNumber}|" +
+                   $"AXIS_Y:{binding.AxisYNumber};";
+        }
 
         /// <summary>
         /// Строка приёма CAN: основные поля и, при включённом флаге,
