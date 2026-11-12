@@ -1,10 +1,10 @@
 // ============================================================================
 // GateCatalog.cs
 // ============================================================================
-// Общие поля и разбор нод COMPARE / AND / OR / NOT.
+// Общие поля и разбор нод COMPARE / AND / OR / NOT / CHECK_BIT.
 // 
 // Автор: Likus
-// 08.11.2026
+// 12.11.2026
 // ============================================================================
 
 using System;
@@ -33,6 +33,9 @@ namespace tdg_dash_studio.Models.Logic
 
         /// <summary>Количество знаков после запятой у COMPARE.</summary>
         public int Decimals { get; init; }
+
+        /// <summary>Номер проверяемого бита у CHECK_BIT.</summary>
+        public int Bit { get; init; }
 
         /// <summary>Причина, по которой нода не готова к экспорту.</summary>
         public string? Error { get; init; }
@@ -66,6 +69,9 @@ namespace tdg_dash_studio.Models.Logic
         /// <summary>Ключ количества знаков после запятой.</summary>
         public const string DecimalsKey = "decimals";
 
+        /// <summary>Ключ номера проверяемого бита CHECK_BIT.</summary>
+        public const string BitKey = "bit";
+
         /// <summary>Максимальный номер ноды.</summary>
         public const int MaxNumber = 999;
 
@@ -93,6 +99,15 @@ namespace tdg_dash_studio.Models.Logic
         /// <summary>Количество знаков по умолчанию.</summary>
         public const int DefaultDecimals = 0;
 
+        /// <summary>Минимальный номер бита CHECK_BIT.</summary>
+        public const int MinBit = 0;
+
+        /// <summary>Максимальный номер бита CHECK_BIT.</summary>
+        public const int MaxBit = 31;
+
+        /// <summary>Номер бита по умолчанию.</summary>
+        public const int DefaultBit = 0;
+
         /// <summary>Допустимые операторы COMPARE.</summary>
         public static IReadOnlyList<string> Operators { get; } = new[] { ">", "<", "=" };
 
@@ -103,7 +118,8 @@ namespace tdg_dash_studio.Models.Logic
             kind is LogicNodeKind.Compare
                 or LogicNodeKind.And
                 or LogicNodeKind.Or
-                or LogicNodeKind.Not;
+                or LogicNodeKind.Not
+                or LogicNodeKind.CheckBit;
 
         /// <summary>
         /// Есть ли у ноды настраиваемое количество входов.
@@ -120,6 +136,7 @@ namespace tdg_dash_studio.Models.Logic
             LogicNodeKind.And => $"AND.{number}",
             LogicNodeKind.Or => $"OR.{number}",
             LogicNodeKind.Not => $"NOT.{number}",
+            LogicNodeKind.CheckBit => $"CHECK_BIT.{number}",
             _ => number.ToString(CultureInfo.InvariantCulture)
         };
 
@@ -152,6 +169,7 @@ namespace tdg_dash_studio.Models.Logic
                 LogicNodeKind.And => "AND.",
                 LogicNodeKind.Or => "OR.",
                 LogicNodeKind.Not => "NOT.",
+                LogicNodeKind.CheckBit => "CHECK_BIT.",
                 _ => ""
             };
 
@@ -203,6 +221,18 @@ namespace tdg_dash_studio.Models.Logic
             decimals <= MaxDecimals;
 
         /// <summary>
+        /// Разбирает номер бита CHECK_BIT.
+        /// </summary>
+        public static bool TryParseBit(string? value, out int bit) =>
+            int.TryParse(
+                (value ?? "").Trim(),
+                NumberStyles.Integer,
+                CultureInfo.InvariantCulture,
+                out bit) &&
+            bit >= MinBit &&
+            bit <= MaxBit;
+
+        /// <summary>
         /// Разбирает число для операнда COMPARE.
         /// </summary>
         public static bool TryParseValue(string? value, out double number)
@@ -237,6 +267,7 @@ namespace tdg_dash_studio.Models.Logic
                 StringComparison.Ordinal) &&
             left.Operator == right.Operator &&
             left.Decimals == right.Decimals &&
+            left.Bit == right.Bit &&
             left.Inputs.SequenceEqual(right.Inputs);
 
         /// <summary>
@@ -250,7 +281,8 @@ namespace tdg_dash_studio.Models.Logic
                          LeftValueKey,
                          RightValueKey,
                          DecimalsKey,
-                         InputCountKey
+                         InputCountKey,
+                         BitKey
                      })
             {
                 string leftValue = left.Fields

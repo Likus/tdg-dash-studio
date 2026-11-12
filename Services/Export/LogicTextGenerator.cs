@@ -2,12 +2,12 @@
 // LogicTextGenerator.cs
 // ============================================================================
 // Генерация нативного текста логики для блока после GREND;.
-// Сейчас генерируются назначения системных переменных DASH_*.
-// Каркас разложен по типам нод: строки для CAN, AXIS, CONVERT, COMPARE,
-// AND/OR/NOT, TIM, CHECK_BIT и COUNTER появятся вместе с этими нодами.
+// Генерируются назначения DASH_*, строки CAN, AXIS, CONVERT,
+// COMPARE, AND/OR/NOT и CHECK_BIT. Строки TIM и COUNTER появятся
+// вместе с этими нодами.
 // 
 // Автор: Likus
-// 08.11.2026
+// 12.11.2026
 // ============================================================================
 
 using System;
@@ -305,6 +305,11 @@ namespace tdg_dash_studio.Services.Export
                 return null;
 
             string name = LogicState.GetSourceExpression(node);
+
+            if (node.Kind == LogicNodeKind.CheckBit)
+            {
+                return $"{name}=INPUT:{binding.Inputs[0]}|BIT:{binding.Bit};";
+            }
 
             if (node.Kind == LogicNodeKind.Compare)
             {

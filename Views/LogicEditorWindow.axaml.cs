@@ -6,7 +6,7 @@
 // элементов. Ноды цепляются друг к другу как пазлы, без линий связи.
 // 
 // Автор: Likus
-// 08.11.2026
+// 12.11.2026
 // ============================================================================
 
 using System;
@@ -172,7 +172,8 @@ namespace tdg_dash_studio.Views
                          LogicNodeKind.Compare,
                          LogicNodeKind.And,
                          LogicNodeKind.Or,
-                         LogicNodeKind.Not
+                         LogicNodeKind.Not,
+                         LogicNodeKind.CheckBit
                      })
             {
                 InputPalettePanel.Children.Add(CreatePaletteItem(kind));
@@ -275,6 +276,7 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.And => ("AND", "логическое И"),
             LogicNodeKind.Or => ("OR", "логическое ИЛИ"),
             LogicNodeKind.Not => ("NOT", "логическое НЕ"),
+            LogicNodeKind.CheckBit => ("CHECK_BIT", "проверка бита"),
             _ => ("ADC", "канал 1…8")
         };
 
@@ -729,7 +731,8 @@ namespace tdg_dash_studio.Views
                     LogicState.GetAxisValues(node)),
                 LogicNodeKind.Convert => GetConvertSubtitle(node),
                 LogicNodeKind.Compare or LogicNodeKind.And or
-                    LogicNodeKind.Or or LogicNodeKind.Not =>
+                    LogicNodeKind.Or or LogicNodeKind.Not or
+                    LogicNodeKind.CheckBit =>
                     GetGateSubtitle(node),
                 LogicNodeKind.ElementSink => DescribeElement(node),
                 _ => null
@@ -803,6 +806,15 @@ namespace tdg_dash_studio.Views
                     ? $"{binding.LeftExpression} {binding.Operator} " +
                       $"{binding.RightExpression}"
                     : "сравнение";
+            }
+
+            if (node.Kind == LogicNodeKind.CheckBit)
+            {
+                GateBinding binding = _vm.Logic.GetGateBinding(node);
+
+                return binding.IsComplete
+                    ? $"{binding.Inputs[0]} · бит {binding.Bit}"
+                    : $"бит {LogicState.GetCheckBitBit(node)}";
             }
 
             if (node.Kind == LogicNodeKind.Not)
@@ -1052,6 +1064,7 @@ namespace tdg_dash_studio.Views
                 LogicNodeKind.And => "AND",
                 LogicNodeKind.Or => "OR",
                 LogicNodeKind.Not => "NOT",
+                LogicNodeKind.CheckBit => "CHECK_BIT",
                 _ => "ADC"
             };
 
@@ -1582,6 +1595,11 @@ namespace tdg_dash_studio.Views
                         $"Логическое ИЛИ. Входов — {GateCatalog.MinInputs}…" +
                         $"{GateCatalog.MaxInputs}; подключите минимум " +
                         $"{GateCatalog.MinInputs}.",
+                    LogicNodeKind.CheckBit =>
+                        "Проверка бита. На числовой INPUT можно подать " +
+                        "CAN-канал или любое число. BIT — от " +
+                        $"{GateCatalog.MinBit} до {GateCatalog.MaxBit}; " +
+                        "выход логический.",
                     _ =>
                         "Логическое НЕ. Один вход."
                 });
@@ -1893,7 +1911,14 @@ namespace tdg_dash_studio.Views
 
             AddInspectorText($"{GateCatalog.FormatNodeName(node.Kind, number)}.");
 
-            if (node.Kind == LogicNodeKind.Compare)
+            if (node.Kind == LogicNodeKind.CheckBit)
+            {
+                AddInspectorText(binding.Inputs.Count > 0
+                    ? $"INPUT: {binding.Inputs[0]}"
+                    : "INPUT: не подключён");
+                AddInspectorText($"BIT: {binding.Bit}");
+            }
+            else if (node.Kind == LogicNodeKind.Compare)
             {
                 AddInspectorText($"LEFT: {binding.LeftExpression}");
                 AddInspectorText($"RIGHT: {binding.RightExpression}");
@@ -1986,6 +2011,7 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.And => "Логическая нода · И",
             LogicNodeKind.Or => "Логическая нода · ИЛИ",
             LogicNodeKind.Not => "Логическая нода · НЕ",
+            LogicNodeKind.CheckBit => "Логическая нода · проверка бита",
             LogicNodeKind.ElementSink => "Выходная нода элемента",
             _ => node.Kind.ToString()
         };
@@ -2354,7 +2380,8 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.Axis => AxisBackground,
             LogicNodeKind.Convert => ConvertBackground,
             LogicNodeKind.Compare or LogicNodeKind.And or
-                LogicNodeKind.Or or LogicNodeKind.Not => GateBackground,
+                LogicNodeKind.Or or LogicNodeKind.Not or
+                LogicNodeKind.CheckBit => GateBackground,
             LogicNodeKind.ElementSink => SinkBackground,
             _ => node.Kind == LogicNodeKind.Gps ? GpsBackground : NodeBackground
         };
@@ -2372,7 +2399,8 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.Axis => AxisBorder,
             LogicNodeKind.Convert => ConvertBorder,
             LogicNodeKind.Compare or LogicNodeKind.And or
-                LogicNodeKind.Or or LogicNodeKind.Not => GateBorder,
+                LogicNodeKind.Or or LogicNodeKind.Not or
+                LogicNodeKind.CheckBit => GateBorder,
             LogicNodeKind.ElementSink => SinkBorder,
             _ => node.Kind == LogicNodeKind.Gps ? GpsBorder : NodeBorder
         };
@@ -2390,7 +2418,8 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.Axis => AxisBorder,
             LogicNodeKind.Convert => ConvertBorder,
             LogicNodeKind.Compare or LogicNodeKind.And or
-                LogicNodeKind.Or or LogicNodeKind.Not => GateBorder,
+                LogicNodeKind.Or or LogicNodeKind.Not or
+                LogicNodeKind.CheckBit => GateBorder,
             LogicNodeKind.ElementSink => SinkBorder,
             _ => node.Kind == LogicNodeKind.Gps ? GpsBorder : NodeBorder
         };
@@ -2436,7 +2465,8 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.Axis => AxisBackground,
             LogicNodeKind.Convert => ConvertBackground,
             LogicNodeKind.Compare or LogicNodeKind.And or
-                LogicNodeKind.Or or LogicNodeKind.Not => GateBackground,
+                LogicNodeKind.Or or LogicNodeKind.Not or
+                LogicNodeKind.CheckBit => GateBackground,
             _ => kind == LogicNodeKind.Gps ? GpsBackground : NodeBackground
         };
 
@@ -2453,7 +2483,8 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.Axis => AxisBorder,
             LogicNodeKind.Convert => ConvertBorder,
             LogicNodeKind.Compare or LogicNodeKind.And or
-                LogicNodeKind.Or or LogicNodeKind.Not => GateBorder,
+                LogicNodeKind.Or or LogicNodeKind.Not or
+                LogicNodeKind.CheckBit => GateBorder,
             _ => kind == LogicNodeKind.Gps ? GpsBorder : NodeBorder
         };
 
@@ -2470,7 +2501,8 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.Axis => PortAxis,
             LogicNodeKind.Convert => PortNumeric,
             LogicNodeKind.Compare or LogicNodeKind.And or
-                LogicNodeKind.Or or LogicNodeKind.Not => PortLogical,
+                LogicNodeKind.Or or LogicNodeKind.Not or
+                LogicNodeKind.CheckBit => PortLogical,
             _ => kind == LogicNodeKind.Gps ? PortNumeric : PortAny
         };
     }

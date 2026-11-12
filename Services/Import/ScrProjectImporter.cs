@@ -6,7 +6,7 @@
 // project.json в _work/.
 // 
 // Автор: Likus
-// 08.11.2026
+// 12.11.2026
 // ============================================================================
 
 using System;
@@ -15,6 +15,7 @@ using System.IO;
 using tdg_dash_studio.Models;
 using tdg_dash_studio.Models.Logic;
 using tdg_dash_studio.Services;
+using tdg_dash_studio.Services.Fonts;
 
 namespace tdg_dash_studio.Services.Import
 {
@@ -51,6 +52,8 @@ namespace tdg_dash_studio.Services.Import
 
             var diagnostics = new List<ScrDiagnostic>();
 
+            assets.ReleaseResources();
+            TextBitmapCache.Clear();
             storage.ClearWorkDirectory();
             CopyResources(result, storage, systemDirectory, diagnostics);
 

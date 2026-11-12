@@ -4,7 +4,7 @@
 // Перечисления для графа логики.
 // 
 // Автор: Likus
-// 08.11.2026
+// 12.11.2026
 // ============================================================================
 
 namespace tdg_dash_studio.Models.Logic
@@ -70,7 +70,10 @@ namespace tdg_dash_studio.Models.Logic
         Or = 22,
 
         /// <summary>Логическое НЕ.</summary>
-        Not = 23
+        Not = 23,
+
+        /// <summary>Проверка бита числа.</summary>
+        CheckBit = 24
     }
 
     /// <summary>

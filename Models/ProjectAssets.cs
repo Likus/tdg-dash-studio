@@ -5,7 +5,7 @@
 // Реализуют INotifyPropertyChanged там, где требуется реакция UI на изменения.
 // 
 // Автор: Likus
-// 05.11.2026
+// 12.11.2026
 // ============================================================================
 
 using System;
@@ -161,6 +161,7 @@ namespace tdg_dash_studio.Models
         private bool _fonLoaded;
         private Avalonia.Media.Imaging.Bitmap? _previewImage;
         private bool _previewLoaded;
+        private Uri? _collectionKey;
 
         /// <summary>
         /// Короткий стабильный ID (8 символов).
@@ -268,6 +269,8 @@ namespace tdg_dash_studio.Models
                     if (family is null)
                         return null;
 
+                    _collectionKey = key;
+
                     if (RegisteredCollections.Add(key.ToString()))
                         FontManager.Current.AddFontCollection(collection);
 
@@ -280,6 +283,35 @@ namespace tdg_dash_studio.Models
 
                 return _fontFamily;
             }
+        }
+
+        /// <summary>
+        /// Освобождает шрифтовые ресурсы перед очисткой рабочей папки.
+        /// Убирает зарегистрированную коллекцию Avalonia, чтобы она
+        /// не держала файл шрифта открытым.
+        /// </summary>
+        public void Release()
+        {
+            if (_collectionKey is { } key &&
+                RegisteredCollections.Remove(key.ToString()))
+            {
+                try
+                {
+                    FontManager.Current.RemoveFontCollection(key);
+                }
+                catch
+                {
+                    // Коллекция могла быть уже удалена или занята отрисовкой.
+                }
+            }
+
+            _collectionKey = null;
+            _fontFamily = null;
+            _fontFamilyLoaded = false;
+            _fonFont = null;
+            _fonLoaded = false;
+            _previewImage = null;
+            _previewLoaded = false;
         }
     }
 }

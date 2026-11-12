@@ -5,7 +5,7 @@
 // отслеживание изменений и загрузка последнего сеанса.
 // 
 // Автор: Likus
-// 08.11.2026
+// 12.11.2026
 // ============================================================================
 
 using System;
@@ -19,6 +19,7 @@ using Avalonia.Platform.Storage;
 using tdg_dash_studio.Models;
 using tdg_dash_studio.Models.Logic;
 using tdg_dash_studio.Services;
+using tdg_dash_studio.Services.Fonts;
 using tdg_dash_studio.Services.Import;
 using tdg_dash_studio.Views.Components;
 
@@ -150,18 +151,31 @@ namespace tdg_dash_studio.ViewModels
             if (IsDirty && !await _dialogService.ShowConfirmAsync("Создать новый проект", "Все несохранённые изменения будут потеряны. Продолжить?"))
                 return;
 
-            var storage = new ProjectStorage();
-            storage.ClearWorkDirectory();
-            _editor.Clear();
-            _assets.Clear();
-            _logic.Clear();
-            _logic.Reconcile(_editor.Elements);
-            
-            RememberProjectPath(null);
-            _createdAt = DateTimeOffset.UtcNow;
-            MarkAsClean();
-            History.Clear();
-            _notificationService.ShowSuccess("Создан новый проект");
+            try
+            {
+                // Сначала отпускаем шрифты и кэш текста: иначе Windows
+                // может не дать удалить файлы шрифтов открытого проекта.
+                _assets.ReleaseResources();
+                TextBitmapCache.Clear();
+
+                var storage = new ProjectStorage();
+                storage.ClearWorkDirectory();
+                _editor.Clear();
+                _assets.Clear();
+                _logic.Clear();
+                _logic.Reconcile(_editor.Elements);
+
+                RememberProjectPath(null);
+                _createdAt = DateTimeOffset.UtcNow;
+                MarkAsClean();
+                History.Clear();
+                _notificationService.ShowSuccess("Создан новый проект");
+            }
+            catch (Exception ex)
+            {
+                _notificationService.ShowError(
+                    $"Не удалось создать новый проект: {ex.Message}");
+            }
         }
 
         /// <summary>
@@ -179,6 +193,11 @@ namespace tdg_dash_studio.ViewModels
             try
             {
                 _notificationService.ShowInfo("Загрузка проекта...");
+
+                // Освобождаем файлы текущего проекта до очистки _work/.
+                _assets.ReleaseResources();
+                TextBitmapCache.Clear();
+
                 var storage = new ProjectStorage();
                 bool isChecksumValid = await Task.Run(() => storage.LoadFromFile(filePath));
                 var document = storage.LoadProjectJson();
@@ -467,6 +486,9 @@ namespace tdg_dash_studio.ViewModels
             else
                 _createdAt = DateTimeOffset.UtcNow;
 
+            // Команды прошлого проекта не должны откатывать элементы
+            // только что открытого проекта.
+            History.Clear();
             MarkAsClean();
         }
 

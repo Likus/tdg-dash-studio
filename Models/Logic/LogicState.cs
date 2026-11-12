@@ -5,7 +5,7 @@
 // и связи между ними.
 // 
 // Автор: Likus
-// 08.11.2026
+// 12.11.2026
 // ============================================================================
 
 using System;
@@ -1253,6 +1253,19 @@ namespace tdg_dash_studio.Models.Logic
         }
 
         /// <summary>
+        /// Номер проверяемого бита CHECK_BIT.
+        /// </summary>
+        public static int GetCheckBitBit(LogicNode node)
+        {
+            var field = node.Fields.FirstOrDefault(item =>
+                item.Key == GateCatalog.BitKey);
+
+            return GateCatalog.TryParseBit(field?.Value, out int bit)
+                ? bit
+                : GateCatalog.DefaultBit;
+        }
+
+        /// <summary>
         /// Количество входов AND/OR.
         /// </summary>
         public static int GetGateInputCount(LogicNode node)
@@ -1401,6 +1414,23 @@ namespace tdg_dash_studio.Models.Logic
                 }
             }
 
+            if (node.Kind == LogicNodeKind.CheckBit &&
+                field.Key == GateCatalog.BitKey)
+            {
+                if (!GateCatalog.TryParseBit(value, out int bit))
+                {
+                    error = $"Бит должен быть целым числом от " +
+                            $"{GateCatalog.MinBit} до {GateCatalog.MaxBit}.";
+                    return false;
+                }
+
+                string normalized = bit.ToString(CultureInfo.InvariantCulture);
+                field.Value = normalized;
+                SyncGateField(node, field.Key, normalized);
+                NotifyChanged();
+                return true;
+            }
+
             if (GateCatalog.UsesInputCount(node.Kind) &&
                 field.Key == GateCatalog.InputCountKey)
             {
@@ -1443,6 +1473,9 @@ namespace tdg_dash_studio.Models.Logic
 
             if (node.Kind == LogicNodeKind.Compare)
                 return GetCompareBinding(node);
+
+            if (node.Kind == LogicNodeKind.CheckBit)
+                return GetCheckBitBinding(node);
 
             if (GateCatalog.UsesInputCount(node.Kind))
                 return GetMultiInputBinding(node);
@@ -1520,6 +1553,42 @@ namespace tdg_dash_studio.Models.Logic
             return binding;
         }
 
+        /// <summary>
+        /// Привязки CHECK_BIT: числовой INPUT и номер бита.
+        /// </summary>
+        private GateBinding GetCheckBitBinding(LogicNode node)
+        {
+            var bitField = node.Fields.FirstOrDefault(field =>
+                field.Key == GateCatalog.BitKey);
+            bool hasBit = GateCatalog.TryParseBit(bitField?.Value, out int bit);
+            int effectiveBit = hasBit ? bit : GateCatalog.DefaultBit;
+
+            var source = GetConnectionSource(node.Id, InputPortId);
+
+            if (source is null)
+            {
+                return new GateBinding
+                {
+                    Bit = effectiveBit,
+                    Error = "INPUT не подключён."
+                };
+            }
+
+            if (!hasBit)
+            {
+                return new GateBinding
+                {
+                    Bit = effectiveBit,
+                    Error = $"Бит должен быть от {GateCatalog.MinBit} " +
+                            $"до {GateCatalog.MaxBit}."
+                };
+            }
+
+            var binding = new GateBinding { Bit = bit };
+            binding.Inputs.Add(GetSourceExpression(source));
+            return binding;
+        }
+
         private GateBinding GetNotBinding(LogicNode node)
         {
             var source = GetConnectionSource(node.Id, InputPortId);
@@ -1562,7 +1631,8 @@ namespace tdg_dash_studio.Models.Logic
                          GateCatalog.LeftValueKey,
                          GateCatalog.RightValueKey,
                          GateCatalog.DecimalsKey,
-                         GateCatalog.InputCountKey
+                         GateCatalog.InputCountKey,
+                         GateCatalog.BitKey
                      })
             {
                 var sourceField = source.Fields.FirstOrDefault(field =>
@@ -2597,6 +2667,20 @@ namespace tdg_dash_studio.Models.Logic
                     : GateCatalog.DefaultInputCount.ToString(CultureInfo.InvariantCulture);
                 fields.Add(inputsField);
             }
+            else if (node.Kind == LogicNodeKind.CheckBit)
+            {
+                var bitField = GetOrCreateGateField(
+                    node,
+                    GateCatalog.BitKey,
+                    "Номер бита",
+                    LogicFieldType.Number);
+                bitField.Value = GateCatalog.TryParseBit(
+                    bitField.Value,
+                    out int bit)
+                    ? bit.ToString(CultureInfo.InvariantCulture)
+                    : GateCatalog.DefaultBit.ToString(CultureInfo.InvariantCulture);
+                fields.Add(bitField);
+            }
 
             node.Fields.Clear();
             node.Fields.AddRange(fields);
@@ -2657,6 +2741,9 @@ namespace tdg_dash_studio.Models.Logic
                 case LogicNodeKind.Not:
                     EnsureNotPorts(node);
                     break;
+                case LogicNodeKind.CheckBit:
+                    EnsureCheckBitPorts(node);
+                    break;
             }
         }
 
@@ -2687,6 +2774,19 @@ namespace tdg_dash_studio.Models.Logic
                 Id = InputPortId,
                 Name = "INPUT",
                 ValueType = LogicValueType.Logical
+            });
+
+            EnsureLogicalOutput(node);
+        }
+
+        private static void EnsureCheckBitPorts(LogicNode node)
+        {
+            node.Inputs.Clear();
+            node.Inputs.Add(new LogicPort
+            {
+                Id = InputPortId,
+                Name = "INPUT",
+                ValueType = LogicValueType.Numeric
             });
 
             EnsureLogicalOutput(node);
@@ -2955,6 +3055,7 @@ namespace tdg_dash_studio.Models.Logic
                 case LogicNodeKind.And:
                 case LogicNodeKind.Or:
                 case LogicNodeKind.Not:
+                case LogicNodeKind.CheckBit:
                 {
                     NormalizeGateNode(node);
                     break;
@@ -3245,7 +3346,8 @@ namespace tdg_dash_studio.Models.Logic
             LogicNodeKind.Convert => ConvertCatalog.FormatNodeName(
                 GetConvertNumber(source)),
             LogicNodeKind.Compare or LogicNodeKind.And or
-                LogicNodeKind.Or or LogicNodeKind.Not =>
+                LogicNodeKind.Or or LogicNodeKind.Not or
+                LogicNodeKind.CheckBit =>
                 GateCatalog.FormatNodeName(source.Kind, GetGateNumber(source)),
             _ => source.Title
         };
