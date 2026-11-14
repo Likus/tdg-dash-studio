@@ -82,7 +82,13 @@ namespace tdg_dash_studio.Models.Logic
         LoggerItem = 26,
 
         /// <summary>Состояние зажигания.</summary>
-        IgnitionSt = 27
+        IgnitionSt = 27,
+
+        /// <summary>Сигнал аварии панели ALARM_*.</summary>
+        AlarmSignal = 28,
+
+        /// <summary>Сигнал времени круга LAPTIME_*/LAPTIME.N.</summary>
+        Laptime = 29
     }
 
     /// <summary>

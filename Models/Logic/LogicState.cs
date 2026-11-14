@@ -355,14 +355,20 @@ namespace tdg_dash_studio.Models.Logic
                     Connections.Remove(connection);
             }
 
-            var sourceConnections = Connections
-                .Where(connection =>
-                    connection.SourceNodeId == source.Id &&
-                    connection.SourcePortId == sourcePort.Id)
-                .ToList();
+            // Входной источник (HI, ADC, DASH, ALARM и т.п.) — общий:
+            // один и тот же сигнал может питать несколько входов.
+            // Служебные ноды логгера остаются «один выход — один вход».
+            if (!CanShareOutput(source))
+            {
+                var sourceConnections = Connections
+                    .Where(connection =>
+                        connection.SourceNodeId == source.Id &&
+                        connection.SourcePortId == sourcePort.Id)
+                    .ToList();
 
-            foreach (var connection in sourceConnections)
-                Connections.Remove(connection);
+                foreach (var connection in sourceConnections)
+                    Connections.Remove(connection);
+            }
 
             Connections.Add(new LogicConnection
             {
@@ -440,7 +446,19 @@ namespace tdg_dash_studio.Models.Logic
                 or LogicNodeKind.TimeHHMM
                 or LogicNodeKind.TimeHHMMSS
                 or LogicNodeKind.Gps
-                or LogicNodeKind.IgnitionSt;
+                or LogicNodeKind.IgnitionSt
+                or LogicNodeKind.AlarmSignal
+                or LogicNodeKind.Laptime;
+
+        /// <summary>
+        /// Может ли выход этой ноды питать несколько входов сразу.
+        /// Сигналы, таблицы и вычисляемые значения общие; исключение —
+        /// служебные ноды логгера и выходные ноды элементов.
+        /// </summary>
+        public static bool CanShareOutput(LogicNode node) =>
+            node.Kind is not (LogicNodeKind.ElementSink or
+                LogicNodeKind.LoggerSetup or
+                LogicNodeKind.LoggerItem);
 
         /// <summary>
         /// Канал ADC (1–8). Если поле некорректно, возвращает 1.
@@ -1118,6 +1136,26 @@ namespace tdg_dash_studio.Models.Logic
 
             if (string.Equals(expression, "IGNITION_ST", StringComparison.OrdinalIgnoreCase))
                 return CreateInputNode(LogicNodeKind.IgnitionSt, x, y, 1);
+
+            if (NativeSignalCatalog.IsAlarm(expression))
+            {
+                return CreateNativeSignalNode(
+                    LogicNodeKind.AlarmSignal,
+                    NativeSignalCatalog.Normalize(expression),
+                    LogicValueType.Logical,
+                    x,
+                    y);
+            }
+
+            if (NativeSignalCatalog.IsLaptime(expression))
+            {
+                return CreateNativeSignalNode(
+                    LogicNodeKind.Laptime,
+                    NativeSignalCatalog.Normalize(expression),
+                    LogicValueType.Numeric,
+                    x,
+                    y);
+            }
 
             if (TryParseChannelExpression(expression, "ADC.", 1, 8, out int adc))
                 return CreateInputNode(LogicNodeKind.Adc, x, y, adc);
@@ -3357,6 +3395,32 @@ namespace tdg_dash_studio.Models.Logic
         };
 
         /// <summary>
+        /// Создаёт ноду нативного сигнала панели (ALARM_*, LAPTIME_*).
+        /// </summary>
+        private static LogicNode CreateNativeSignalNode(
+            LogicNodeKind kind,
+            string name,
+            LogicValueType valueType,
+            double x,
+            double y) => new()
+        {
+            Kind = kind,
+            Title = name,
+            X = x,
+            Y = y,
+            IsFixed = false,
+            Outputs =
+            {
+                new LogicPort
+                {
+                    Id = ValuePortId,
+                    Name = "",
+                    ValueType = valueType
+                }
+            }
+        };
+
+        /// <summary>
         /// Создаёт ноду GPS с выбором сигнала из списка.
         /// Значение приходит от GPS-приёмника, поэтому у ноды есть только
         /// числовой выход и нет порта назначения.
@@ -3475,6 +3539,22 @@ namespace tdg_dash_studio.Models.Logic
                     node.Title = "IGNITION_ST";
                     node.Inputs.Clear();
                     EnsureLogicalOutput(node);
+                    break;
+                }
+
+                case LogicNodeKind.AlarmSignal:
+                {
+                    node.Title = NativeSignalCatalog.Normalize(node.Title);
+                    node.Inputs.Clear();
+                    EnsureLogicalOutput(node);
+                    break;
+                }
+
+                case LogicNodeKind.Laptime:
+                {
+                    node.Title = NativeSignalCatalog.Normalize(node.Title);
+                    node.Inputs.Clear();
+                    EnsureReadOnlyNumericOutput(node);
                     break;
                 }
 
@@ -3633,9 +3713,10 @@ namespace tdg_dash_studio.Models.Logic
                 if (expression.Length == 0)
                     expression = "HI";
 
-                var source = EnsureSourceNodeForExpression(expression);
-                if (source is not null)
-                    ConnectSourceNode(sink, source, EnablePortId);
+                ConnectSourceNode(
+                    sink,
+                    GetOrCreateSourceForSink(expression),
+                    EnablePortId);
             }
 
             if (element is ISignalInput signalInput &&
@@ -3648,10 +3729,39 @@ namespace tdg_dash_studio.Models.Logic
                     signalInput.Input = expression;
                 }
 
-                var source = EnsureSourceNodeForExpression(expression);
-                if (source is not null)
-                    ConnectSourceNode(sink, source, InputPortId);
+                ConnectSourceNode(
+                    sink,
+                    GetOrCreateSourceForSink(expression),
+                    InputPortId);
             }
+        }
+
+        /// <summary>
+        /// Возвращает источник для одного входа элемента. Если все
+        /// экземпляры этого сигнала уже заняты, создаётся копия: у каждого
+        /// входа должна быть своя нода-источник.
+        /// </summary>
+        private LogicNode? GetOrCreateSourceForSink(string expression)
+        {
+            var unused = Nodes.FirstOrDefault(node =>
+                !node.IsFixed &&
+                node.Kind != LogicNodeKind.ElementSink &&
+                node.Outputs.Count > 0 &&
+                string.Equals(
+                    GetSourceExpression(node),
+                    expression,
+                    StringComparison.OrdinalIgnoreCase) &&
+                !Connections.Any(connection =>
+                    connection.SourceNodeId == node.Id));
+
+            if (unused is not null)
+                return unused;
+
+            var existing = FindSourceNodeByExpression(expression);
+            if (existing is not null)
+                return DuplicateNode(existing);
+
+            return EnsureSourceNodeForExpression(expression);
         }
 
         /// <summary>
@@ -3661,9 +3771,12 @@ namespace tdg_dash_studio.Models.Logic
         /// </summary>
         private void ConnectSourceNode(
             LogicNode sink,
-            LogicNode source,
+            LogicNode? source,
             string targetPortId)
         {
+            if (source is null)
+                return;
+
             var sourcePort = source.Outputs.FirstOrDefault();
             var targetPort = sink.Inputs.FirstOrDefault(port =>
                 port.Id == targetPortId);
@@ -3757,7 +3870,7 @@ namespace tdg_dash_studio.Models.Logic
                 existing.TargetNodeId == connection.TargetNodeId &&
                 existing.TargetPortId == connection.TargetPortId);
 
-            bool duplicateSource = Connections.Any(existing =>
+            bool duplicateSource = !CanShareOutput(source) && Connections.Any(existing =>
                 existing.SourceNodeId == connection.SourceNodeId &&
                 existing.SourcePortId == connection.SourcePortId);
 

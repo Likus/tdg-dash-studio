@@ -744,6 +744,8 @@ namespace tdg_dash_studio.Views
                 LogicNodeKind.TimeHHMMSS => "время · ЧЧ:ММ:СС",
                 LogicNodeKind.Gps => GpsSignalCatalog.GetDescription(
                     LogicState.GetGpsSignal(node)),
+                LogicNodeKind.AlarmSignal => "авария · с панели",
+                LogicNodeKind.Laptime => "время круга · с панели",
                 LogicNodeKind.Dash => GetDashSubtitle(node),
                 LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel =>
                     GetCanSubtitle(node),
@@ -1591,6 +1593,18 @@ namespace tdg_dash_studio.Views
                     "Состояние зажигания панели. Логический выход: " +
                     "подключается к ENABLE и логическим входам.");
             }
+            else if (_selectedNode.Kind == LogicNodeKind.AlarmSignal)
+            {
+                AddInspectorText(
+                    "Сигнал аварии панели. Логический выход: " +
+                    "подключается к ENABLE и логическим входам.");
+            }
+            else if (_selectedNode.Kind == LogicNodeKind.Laptime)
+            {
+                AddInspectorText(
+                    "Сигнал времени круга панели. Нода числовая: " +
+                    "подключается к числовому Input.");
+            }
             else if (_selectedNode.Kind is
                      LogicNodeKind.Data or
                      LogicNodeKind.TimeHHMM or
@@ -2150,6 +2164,8 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.ConstantTrue => "Входная нода · true",
             LogicNodeKind.ConstantFalse => "Входная нода · false",
             LogicNodeKind.IgnitionSt => "Входная нода · зажигание",
+            LogicNodeKind.AlarmSignal => "Входная нода · сигнал аварии",
+            LogicNodeKind.Laptime => "Входная нода · время круга",
             LogicNodeKind.Adc => "Входная нода · АЦП",
             LogicNodeKind.Di => "Входная нода · цифровой вход",
             LogicNodeKind.Data => "Входная нода · дата из системы",
@@ -2682,6 +2698,8 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.ConstantTrue => PortLogical,
             LogicNodeKind.ConstantFalse => PortLogical,
             LogicNodeKind.IgnitionSt => PortLogical,
+            LogicNodeKind.AlarmSignal => PortLogical,
+            LogicNodeKind.Laptime => PortNumeric,
             LogicNodeKind.Adc => PortNumeric,
             LogicNodeKind.Di => PortLogical,
             LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>

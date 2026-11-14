@@ -12,6 +12,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
@@ -91,6 +92,39 @@ namespace tdg_dash_studio.Views
         private double _barLFillStartWidth;
         private double _barLFillStartHeight;
 
+        private const double ArtboardWidth = 1024.0;
+        private const double ArtboardHeight = 600.0;
+        private const double MinZoom = 0.25;
+        private const double MaxZoom = 4.0;
+        private const double ZoomStep = 1.1;
+        private const double GridStep = 20.0;
+        private const double SnapThresholdScreen = 6.0;
+
+        private double _zoom = 1.0;
+        private double _offsetX;
+        private double _offsetY;
+        private bool _isFitMode = true;
+        private bool _viewInitialized;
+        private bool _snapEnabled = true;
+        private bool _isPanning;
+        private Point _panStartMouse;
+        private double _panStartOffsetX;
+        private double _panStartOffsetY;
+
+        private bool _gridVisible = true;
+        private bool _rulersVisible = true;
+        private bool _techGraphicsVisible = true;
+        private bool _isPreviewMode;
+
+        /// <summary>
+        /// Служебная графика: рамки, маркеры, обводки, сетка и направляющие.
+        /// В режиме предпросмотра всегда выключена.
+        /// </summary>
+        private bool ShowTechnicalGraphics => _techGraphicsVisible && !_isPreviewMode;
+
+        private readonly Line _snapGuideX = new();
+        private readonly Line _snapGuideY = new();
+
         public CanvasView()
         {
             InitializeComponent();
@@ -101,6 +135,7 @@ namespace tdg_dash_studio.Views
             BarLFillFrameControl.SetHandleInset(-8);
 
             CreateArrowGuide();
+            CreateSnapGuides();
 
             ElementsCanvas.PointerPressed += OnCanvasClicked;
             ElementsCanvas.PointerMoved += OnCanvasPointerMoved;
@@ -109,6 +144,12 @@ namespace tdg_dash_studio.Views
             SubscribeToRotateHandle();
             SubscribeToBarTImageFrame();
             SubscribeToBarLFillFrame();
+
+            Viewport.PointerWheelChanged += OnViewportWheel;
+            Viewport.PointerPressed += OnViewportPointerPressed;
+            Viewport.PointerMoved += OnViewportPointerMoved;
+            Viewport.PointerReleased += OnViewportPointerReleased;
+            Viewport.SizeChanged += OnViewportSizeChanged;
 
             if (_viewModel != null)
             {
@@ -255,6 +296,7 @@ namespace tdg_dash_studio.Views
                 }
 
                 _viewModel.SelectedElement = null;
+                HideSnapGuides();
                 e.Handled = true;
             }
         }
@@ -344,10 +386,13 @@ namespace tdg_dash_studio.Views
         {
             if (_viewModel == null) return;
 
+            HideSnapGuides();
+
             foreach (var element in _elementVisuals.Keys)
             element.PropertyChanged -= OnElementPropertyChanged;
 
             ElementsCanvas.Children.Clear();
+            ElementsCanvas.Children.Add(GridLayer);
             _elementVisuals.Clear();
             _digitPreviewTexts.Clear();
 
@@ -363,6 +408,9 @@ namespace tdg_dash_studio.Views
                 element.PropertyChanged += OnElementPropertyChanged;
             }
 
+            ElementsCanvas.Children.Add(_snapGuideX);
+            ElementsCanvas.Children.Add(_snapGuideY);
+
             ElementsCanvas.Children.Remove(SelectionFrameControl);
             ElementsCanvas.Children.Add(SelectionFrameControl);
             BarTImageFrameControl.IsVisible = false;
@@ -373,7 +421,7 @@ namespace tdg_dash_studio.Views
             ElementsCanvas.Children.Add(BarLFillFrameControl);
             AddArrowGuideToCanvas();
 
-            UpdateSelectionFrame();
+            ApplyChromeVisibility();
         }
 
         /// <summary>
@@ -536,8 +584,10 @@ namespace tdg_dash_studio.Views
         {
             bool enabled = element.IsEnabledByExpression;
 
-            visual.BorderBrush = new SolidColorBrush(Color.Parse(
-                enabled ? "#2E5C8A" : "#666666"));
+            // Служебная обводка видна только при включённой технической графике.
+            visual.BorderBrush = ShowTechnicalGraphics
+                ? new SolidColorBrush(Color.Parse(enabled ? "#2E5C8A" : "#666666"))
+                : Brushes.Transparent;
 
             if (element is RectangleElement rectangle)
             {
@@ -650,6 +700,13 @@ namespace tdg_dash_studio.Views
             if (_viewModel == null) return;
             if (!e.GetCurrentPoint(ElementsCanvas).Properties.IsLeftButtonPressed) return;
 
+            if ((e.KeyModifiers & KeyModifiers.Alt) != 0 &&
+                TrySelectNextElementUnderPoint(e.GetPosition(ElementsCanvas)))
+            {
+                e.Handled = true;
+                return;
+            }
+
             if (element is ArrowElement arrow &&
                 _viewModel.SelectedElement == arrow &&
                 TryBeginArrowHandleDrag(arrow, e.GetPosition(ElementsCanvas), e))
@@ -670,10 +727,489 @@ namespace tdg_dash_studio.Views
         }
 
         /// <summary>
+        /// Alt+клик перебирает элементы под курсором по Z-order:
+        /// от верхнего к нижнему и снова к верхнему.
+        /// </summary>
+        private bool TrySelectNextElementUnderPoint(Point point)
+        {
+            if (_viewModel == null)
+                return false;
+
+            var candidates = _viewModel.Editor.Elements
+                .Where(element =>
+                    element.Page == _viewModel.Editor.CurrentPage &&
+                    ContainsPoint(element, point))
+                .ToList();
+
+            if (candidates.Count < 2)
+                return false;
+
+            int currentIndex = _viewModel.SelectedElement != null
+                ? candidates.IndexOf(_viewModel.SelectedElement)
+                : -1;
+
+            var next = currentIndex > 0
+                ? candidates[currentIndex - 1]
+                : candidates[candidates.Count - 1];
+
+            _viewModel.SelectedElement = next;
+            return true;
+        }
+
+        /// <summary>
+        /// Проверяет попадание точки в элемент с учётом его поворота.
+        /// </summary>
+        private bool ContainsPoint(Element element, Point point)
+        {
+            var bounds = ElementGeometry.GetBounds(element);
+            var rect = new Rect(bounds.X, bounds.Y, bounds.Width, bounds.Height);
+
+            double rotation = GetDisplayRotation(element);
+            if (Math.Abs(rotation) < 0.01)
+                return rect.Contains(point);
+
+            var origin = GetRotationOrigin(element);
+            double originX = bounds.X + bounds.Width * origin.Point.X;
+            double originY = bounds.Y + bounds.Height * origin.Point.Y;
+
+            double theta = -rotation * Math.PI / 180.0;
+            double cos = Math.Cos(theta);
+            double sin = Math.Sin(theta);
+
+            double dx = point.X - originX;
+            double dy = point.Y - originY;
+
+            var localPoint = new Point(
+                originX + dx * cos - dy * sin,
+                originY + dx * sin + dy * cos);
+
+            return rect.Contains(localPoint);
+        }
+
+        /// <summary>
+        /// Создаёт направляющие линии привязки. Они рисуются над элементами,
+        /// но под рамкой выделения и техническими маркерами.
+        /// </summary>
+        private void CreateSnapGuides()
+        {
+            var brush = new SolidColorBrush(Color.Parse("#FF4D9EFF"));
+
+            _snapGuideX.Stroke = brush;
+            _snapGuideY.Stroke = brush;
+            _snapGuideX.IsVisible = false;
+            _snapGuideY.IsVisible = false;
+            _snapGuideX.IsHitTestVisible = false;
+            _snapGuideY.IsHitTestVisible = false;
+
+            _snapGuideX.ZIndex = 100;
+            _snapGuideY.ZIndex = 100;
+            SelectionFrameControl.ZIndex = 200;
+            BarTImageFrameControl.ZIndex = 200;
+            BarLFillFrameControl.ZIndex = 200;
+
+            ElementsCanvas.Children.Add(_snapGuideX);
+            ElementsCanvas.Children.Add(_snapGuideY);
+        }
+
+        /// <summary>
+        /// Пересчитывает расположение холста, линеек и сетки.
+        /// </summary>
+        private void ApplyView()
+        {
+            _zoom = Math.Clamp(_zoom, MinZoom, MaxZoom);
+
+            ArtboardHost.LayoutTransform = new ScaleTransform(_zoom, _zoom);
+            Canvas.SetLeft(ArtboardHost, _offsetX);
+            Canvas.SetTop(ArtboardHost, _offsetY);
+
+            GridLayer.Scale = _zoom;
+            TopRuler.Scale = _zoom;
+            TopRuler.Offset = _offsetX;
+            LeftRuler.Scale = _zoom;
+            LeftRuler.Offset = _offsetY;
+
+            ZoomResetButton.Content = $"{Math.Round(_zoom * 100)}%";
+
+            double guideThickness = Math.Max(0.5, 1.0 / _zoom);
+            _snapGuideX.StrokeThickness = guideThickness;
+            _snapGuideY.StrokeThickness = guideThickness;
+        }
+
+        /// <summary>
+        /// Вписывает холст в окно с небольшим отступом.
+        /// </summary>
+        private void FitToView()
+        {
+            double viewportWidth = Viewport.Bounds.Width;
+            double viewportHeight = Viewport.Bounds.Height;
+
+            if (viewportWidth <= 1 || viewportHeight <= 1)
+                return;
+
+            double scale = Math.Min(
+                viewportWidth / ArtboardWidth,
+                viewportHeight / ArtboardHeight);
+
+            _zoom = Math.Clamp(scale * 0.97, MinZoom, MaxZoom);
+            _offsetX = (viewportWidth - ArtboardWidth * _zoom) / 2.0;
+            _offsetY = (viewportHeight - ArtboardHeight * _zoom) / 2.0;
+            _isFitMode = true;
+
+            ApplyView();
+        }
+
+        /// <summary>
+        /// Масштабирует холст так, чтобы точка под курсором осталась на месте.
+        /// </summary>
+        private void ZoomAt(Point viewportPoint, double targetZoom)
+        {
+            targetZoom = Math.Clamp(targetZoom, MinZoom, MaxZoom);
+            if (Math.Abs(targetZoom - _zoom) < 0.0001)
+                return;
+
+            double artboardX = (viewportPoint.X - _offsetX) / _zoom;
+            double artboardY = (viewportPoint.Y - _offsetY) / _zoom;
+
+            _zoom = targetZoom;
+            _offsetX = viewportPoint.X - artboardX * _zoom;
+            _offsetY = viewportPoint.Y - artboardY * _zoom;
+
+            _isFitMode = false;
+            ApplyView();
+        }
+
+        private void OnViewportSizeChanged(object? sender, SizeChangedEventArgs e)
+        {
+            if (!_viewInitialized && e.NewSize.Width > 1 && e.NewSize.Height > 1)
+            {
+                _viewInitialized = true;
+                FitToView();
+                return;
+            }
+
+            if (_isFitMode)
+                FitToView();
+        }
+
+        private void OnViewportWheel(object? sender, PointerWheelEventArgs e)
+        {
+            if (Math.Abs(e.Delta.Y) < 0.001)
+                return;
+
+            double factor = e.Delta.Y > 0 ? ZoomStep : 1.0 / ZoomStep;
+            ZoomAt(e.GetPosition(Viewport), _zoom * factor);
+            e.Handled = true;
+        }
+
+        private void OnViewportPointerPressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (!e.GetCurrentPoint(Viewport).Properties.IsMiddleButtonPressed)
+                return;
+
+            _isPanning = true;
+            _panStartMouse = e.GetPosition(Viewport);
+            _panStartOffsetX = _offsetX;
+            _panStartOffsetY = _offsetY;
+            e.Pointer.Capture(Viewport);
+            e.Handled = true;
+        }
+
+        private void OnViewportPointerMoved(object? sender, PointerEventArgs e)
+        {
+            if (!_isPanning)
+                return;
+
+            var current = e.GetPosition(Viewport);
+            _offsetX = _panStartOffsetX + current.X - _panStartMouse.X;
+            _offsetY = _panStartOffsetY + current.Y - _panStartMouse.Y;
+            _isFitMode = false;
+            ApplyView();
+            e.Handled = true;
+        }
+
+        private void OnViewportPointerReleased(object? sender, PointerReleasedEventArgs e)
+        {
+            if (!_isPanning)
+                return;
+
+            _isPanning = false;
+            e.Pointer.Capture(null);
+            e.Handled = true;
+        }
+
+        private void OnZoomInClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            ZoomAt(GetViewportCenter(), _zoom * ZoomStep);
+        }
+
+        private void OnZoomOutClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            ZoomAt(GetViewportCenter(), _zoom / ZoomStep);
+        }
+
+        private void OnZoomResetClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            ZoomAt(GetViewportCenter(), 1.0);
+        }
+
+        private void OnFitClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            FitToView();
+        }
+
+        private Point GetViewportCenter()
+        {
+            return new Point(
+                Viewport.Bounds.Width / 2.0,
+                Viewport.Bounds.Height / 2.0);
+        }
+
+        private void OnGridToggleClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            _gridVisible = GridToggleButton.IsChecked == true;
+            ApplyChromeVisibility();
+        }
+
+        private void OnRulersToggleClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            _rulersVisible = RulersToggleButton.IsChecked == true;
+            ApplyChromeVisibility();
+        }
+
+        private void OnTechGraphicsToggleClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            _techGraphicsVisible = TechGraphicsToggleButton.IsChecked == true;
+            ApplyChromeVisibility();
+        }
+
+        private void OnPreviewToggleClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            _isPreviewMode = PreviewToggleButton.IsChecked == true;
+            ApplyChromeVisibility();
+
+            // После скрытия линеек и панели рабочая область меняется:
+            // вписываем холст, чтобы предпросмотр показывал его целиком.
+            Dispatcher.UIThread.Post(FitToView);
+        }
+
+        private void OnPreviewExitClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            ExitPreviewMode();
+        }
+
+        /// <summary>
+        /// Текущий режим предпросмотра.
+        /// </summary>
+        public bool IsPreviewMode => _isPreviewMode;
+
+        /// <summary>
+        /// Выходит из режима предпросмотра.
+        /// </summary>
+        public void ExitPreviewMode()
+        {
+            if (!_isPreviewMode)
+                return;
+
+            _isPreviewMode = false;
+            PreviewToggleButton.IsChecked = false;
+            ApplyChromeVisibility();
+            Dispatcher.UIThread.Post(FitToView);
+        }
+
+        /// <summary>
+        /// Применяет видимость технической графики, сетки, линеек
+        /// и режима предпросмотра.
+        /// </summary>
+        private void ApplyChromeVisibility()
+        {
+            bool tech = ShowTechnicalGraphics;
+            bool chrome = !_isPreviewMode;
+
+            HorizontalRulerHost.IsVisible = chrome && _rulersVisible;
+            VerticalRulerHost.IsVisible = chrome && _rulersVisible;
+            RulerCorner.IsVisible = chrome && _rulersVisible;
+            ViewControls.IsVisible = chrome;
+            PreviewExitButton.IsVisible = _isPreviewMode;
+            GridLayer.IsVisible = tech && _gridVisible;
+
+            foreach (var pair in _elementVisuals)
+                ApplyElementVisualState(pair.Key, pair.Value);
+
+            if (!tech)
+            {
+                SelectionFrameControl.IsVisible = false;
+                BarTImageFrameControl.IsVisible = false;
+                BarLFillFrameControl.IsVisible = false;
+                SetArrowGuideVisibility(false);
+                HideSnapGuides();
+                return;
+            }
+
+            UpdateSelectionFrame();
+        }
+
+        private void OnSnapToggleClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            _snapEnabled = SnapToggleButton.IsChecked == true;
+
+            if (!_snapEnabled)
+                HideSnapGuides();
+        }
+
+        /// <summary>
+        /// Привязывает положение элемента к сетке, краям и центрам
+        /// других элементов. Возвращает скорректированные координаты.
+        /// </summary>
+        private (double X, double Y) ApplyDragSnapping(
+            Element element,
+            double proposedX,
+            double proposedY)
+        {
+            HideSnapGuides();
+
+            if (!_snapEnabled || !ShowTechnicalGraphics || _viewModel == null)
+                return (proposedX, proposedY);
+
+            var bounds = ElementGeometry.GetBounds(element);
+            double offsetX = bounds.X - element.X;
+            double offsetY = bounds.Y - element.Y;
+
+            double left = proposedX + offsetX;
+            double top = proposedY + offsetY;
+            double centerX = left + bounds.Width / 2.0;
+            double centerY = top + bounds.Height / 2.0;
+            double right = left + bounds.Width;
+            double bottom = top + bounds.Height;
+
+            double threshold = SnapThresholdScreen / Math.Max(_zoom, 0.01);
+
+            var xTargets = BuildSnapTargets(element, horizontal: true);
+            var yTargets = BuildSnapTargets(element, horizontal: false);
+
+            double bestDx = 0;
+            double bestDy = 0;
+            double bestDistanceX = double.MaxValue;
+            double bestDistanceY = double.MaxValue;
+            double guideX = 0;
+            double guideY = 0;
+
+            foreach (double target in xTargets)
+            {
+                foreach (double edge in new[] { left, centerX, right })
+                {
+                    double distance = Math.Abs(target - edge);
+                    if (distance <= threshold && distance < bestDistanceX)
+                    {
+                        bestDistanceX = distance;
+                        bestDx = target - edge;
+                        guideX = target;
+                    }
+                }
+            }
+
+            foreach (double target in yTargets)
+            {
+                foreach (double edge in new[] { top, centerY, bottom })
+                {
+                    double distance = Math.Abs(target - edge);
+                    if (distance <= threshold && distance < bestDistanceY)
+                    {
+                        bestDistanceY = distance;
+                        bestDy = target - edge;
+                        guideY = target;
+                    }
+                }
+            }
+
+            if (bestDistanceX < double.MaxValue)
+                ShowSnapGuideX(guideX);
+
+            if (bestDistanceY < double.MaxValue)
+                ShowSnapGuideY(guideY);
+
+            return (proposedX + bestDx, proposedY + bestDy);
+        }
+
+        /// <summary>
+        /// Собирает координаты для привязки: границы холста, линии сетки
+        /// и края/центры остальных элементов текущей страницы.
+        /// </summary>
+        private List<double> BuildSnapTargets(Element element, bool horizontal)
+        {
+            var targets = new List<double>();
+            double length = horizontal ? ArtboardWidth : ArtboardHeight;
+
+            targets.Add(0);
+            targets.Add(length / 2.0);
+            targets.Add(length);
+
+            if (GridToggleButton.IsChecked == true)
+            {
+                for (double value = GridStep; value < length; value += GridStep)
+                    targets.Add(value);
+            }
+
+            if (_viewModel == null)
+                return targets;
+
+            foreach (var other in _viewModel.Editor.Elements)
+            {
+                if (other == element || other.Page != _viewModel.Editor.CurrentPage)
+                    continue;
+
+                var otherBounds = ElementGeometry.GetBounds(other);
+
+                if (horizontal)
+                {
+                    targets.Add(otherBounds.X);
+                    targets.Add(otherBounds.X + otherBounds.Width / 2.0);
+                    targets.Add(otherBounds.Right);
+                }
+                else
+                {
+                    targets.Add(otherBounds.Y);
+                    targets.Add(otherBounds.Y + otherBounds.Height / 2.0);
+                    targets.Add(otherBounds.Bottom);
+                }
+            }
+
+            return targets;
+        }
+
+        private void ShowSnapGuideX(double x)
+        {
+            _snapGuideX.StartPoint = new Point(x, 0);
+            _snapGuideX.EndPoint = new Point(x, ArtboardHeight);
+            _snapGuideX.IsVisible = true;
+        }
+
+        private void ShowSnapGuideY(double y)
+        {
+            _snapGuideY.StartPoint = new Point(0, y);
+            _snapGuideY.EndPoint = new Point(ArtboardWidth, y);
+            _snapGuideY.IsVisible = true;
+        }
+
+        private void HideSnapGuides()
+        {
+            _snapGuideX.IsVisible = false;
+            _snapGuideY.IsVisible = false;
+        }
+
+        /// <summary>
         /// Обновляет позицию и видимость рамки выделения.
         /// </summary>
         private void UpdateSelectionFrame()
         {
+            if (!ShowTechnicalGraphics)
+            {
+                SelectionFrameControl.IsVisible = false;
+                BarTImageFrameControl.IsVisible = false;
+                BarLFillFrameControl.IsVisible = false;
+                SetArrowGuideVisibility(false);
+                return;
+            }
+
             if (_viewModel?.SelectedElement == null)
             {
                 SelectionFrameControl.IsVisible = false;
@@ -812,22 +1348,7 @@ namespace tdg_dash_studio.Views
         private static (double Left, double Top) GetBarTImageTopLeft(BarTElement barT)
         {
             double progress = RangePreviewService.GetProgress(barT);
-            double range = Math.Max(0, barT.Range);
-            double travel = progress * range;
-
-            var (boundsWidth, boundsHeight) = barT.GetImageBounds();
-            if (boundsWidth <= 0 || boundsHeight <= 0)
-            {
-                boundsWidth = barT.ImageWidth;
-                boundsHeight = barT.ImageHeight;
-            }
-
-            double offsetX = (boundsWidth - barT.ImageWidth) / 2.0;
-            double offsetY = (boundsHeight - barT.ImageHeight) / 2.0;
-
-            return (
-                barT.X + (barT.Orientation == BarOrientation.Horizontal ? travel : 0) + offsetX,
-                barT.Y + (barT.Orientation == BarOrientation.Vertical ? travel : 0) + offsetY);
+            return barT.GetImageTopLeft(progress);
         }
 
         /// <summary>
@@ -1096,9 +1617,14 @@ namespace tdg_dash_studio.Views
             var currentMouse = e.GetPosition(ElementsCanvas);
             var deltaX = currentMouse.X - _dragStartMouse.X;
             var deltaY = currentMouse.Y - _dragStartMouse.Y;
-            
-            _draggedElement.X = _dragStartX + deltaX;
-            _draggedElement.Y = _dragStartY + deltaY;
+
+            var (x, y) = ApplyDragSnapping(
+                _draggedElement,
+                _dragStartX + deltaX,
+                _dragStartY + deltaY);
+
+            _draggedElement.X = x;
+            _draggedElement.Y = y;
         }
 
         /// <summary>
@@ -1125,6 +1651,7 @@ namespace tdg_dash_studio.Views
             }
 
             _draggedElement = null;
+            HideSnapGuides();
             e.Pointer.Capture(null);
         }
 
@@ -1193,7 +1720,7 @@ namespace tdg_dash_studio.Views
             var element = _viewModel.SelectedElement;
             if (element is ArrowElement arrowElement)
             {
-                UpdateArrowResize(arrowElement, currentMouse);
+                UpdateArrowResize(arrowElement, currentMouse, e.KeyModifiers);
                 return;
             }
 
@@ -1211,6 +1738,9 @@ namespace tdg_dash_studio.Views
             const double minSize = 10.0;
             double newWidth = Math.Max(minSize, _resizeStartWidth + sx * localDeltaX);
             double newHeight = Math.Max(minSize, _resizeStartHeight + sy * localDeltaY);
+
+            ApplyProportionalResize(ref newWidth, ref newHeight, sx, sy, e.KeyModifiers);
+            ApplyResizeSnapping(element, ref newWidth, ref newHeight, sx, sy, e.KeyModifiers);
 
             double startCenterX = _resizeStartX + _resizeStartWidth / 2.0;
             double startCenterY = _resizeStartY + _resizeStartHeight / 2.0;
@@ -1241,11 +1771,146 @@ namespace tdg_dash_studio.Views
         }
 
         /// <summary>
+        /// Shift на угловом маркере сохраняет пропорции элемента:
+        /// масштаб берётся по оси, которая изменилась сильнее.
+        /// </summary>
+        private void ApplyProportionalResize(
+            ref double newWidth,
+            ref double newHeight,
+            int sx,
+            int sy,
+            KeyModifiers modifiers)
+        {
+            if ((modifiers & KeyModifiers.Shift) == 0)
+                return;
+
+            if (sx == 0 || sy == 0)
+                return;
+
+            if (_resizeStartWidth <= 0 || _resizeStartHeight <= 0)
+                return;
+
+            double scaleX = newWidth / _resizeStartWidth;
+            double scaleY = newHeight / _resizeStartHeight;
+            double scale = Math.Abs(scaleX - 1.0) >= Math.Abs(scaleY - 1.0)
+                ? scaleX
+                : scaleY;
+
+            const double minSize = 10.0;
+            newWidth = Math.Max(minSize, _resizeStartWidth * scale);
+            newHeight = Math.Max(minSize, _resizeStartHeight * scale);
+        }
+
+        /// <summary>
+        /// Привязка края при изменении размера. Работает для неповёрнутых
+        /// элементов с якорем в левом верхнем углу.
+        /// </summary>
+        private void ApplyResizeSnapping(
+            Element element,
+            ref double newWidth,
+            ref double newHeight,
+            int sx,
+            int sy,
+            KeyModifiers modifiers)
+        {
+            HideSnapGuides();
+
+            if (!_snapEnabled || !ShowTechnicalGraphics || element.Anchor != ElementAnchor.TopLeft)
+                return;
+            if ((modifiers & KeyModifiers.Shift) != 0)
+                return;
+
+            double rotation = NormalizeRotation(GetDisplayRotation(element));
+            if (rotation > 0.5 && rotation < 359.5)
+                return;
+
+            double threshold = SnapThresholdScreen / Math.Max(_zoom, 0.01);
+            const double minSize = 10.0;
+
+            if (sx > 0)
+            {
+                double target = FindNearestTarget(
+                    BuildSnapTargets(element, horizontal: true),
+                    _resizeStartX + newWidth,
+                    threshold);
+
+                if (!double.IsNaN(target))
+                {
+                    newWidth = Math.Max(minSize, target - _resizeStartX);
+                    ShowSnapGuideX(target);
+                }
+            }
+            else if (sx < 0)
+            {
+                double fixedRight = _resizeStartX + _resizeStartWidth;
+                double target = FindNearestTarget(
+                    BuildSnapTargets(element, horizontal: true),
+                    fixedRight - newWidth,
+                    threshold);
+
+                if (!double.IsNaN(target))
+                {
+                    newWidth = Math.Max(minSize, fixedRight - target);
+                    ShowSnapGuideX(target);
+                }
+            }
+
+            if (sy > 0)
+            {
+                double target = FindNearestTarget(
+                    BuildSnapTargets(element, horizontal: false),
+                    _resizeStartY + newHeight,
+                    threshold);
+
+                if (!double.IsNaN(target))
+                {
+                    newHeight = Math.Max(minSize, target - _resizeStartY);
+                    ShowSnapGuideY(target);
+                }
+            }
+            else if (sy < 0)
+            {
+                double fixedBottom = _resizeStartY + _resizeStartHeight;
+                double target = FindNearestTarget(
+                    BuildSnapTargets(element, horizontal: false),
+                    fixedBottom - newHeight,
+                    threshold);
+
+                if (!double.IsNaN(target))
+                {
+                    newHeight = Math.Max(minSize, fixedBottom - target);
+                    ShowSnapGuideY(target);
+                }
+            }
+        }
+
+        private static double FindNearestTarget(
+            List<double> targets,
+            double value,
+            double threshold)
+        {
+            double best = double.NaN;
+            double bestDistance = double.MaxValue;
+
+            foreach (double target in targets)
+            {
+                double distance = Math.Abs(target - value);
+                if (distance <= threshold && distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    best = target;
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>
         /// Изменение размера стрелки. Рамка вращается вокруг точки вращения,
         /// поэтому противоположный маркер удерживается в мировых координатах
         /// отдельно от логики статических элементов.
         /// </summary>
-        private void UpdateArrowResize(ArrowElement arrow, Point currentMouse)
+        private void UpdateArrowResize(ArrowElement arrow, Point currentMouse, KeyModifiers modifiers)
         {
             double deltaX = currentMouse.X - _resizeStartMouse.X;
             double deltaY = currentMouse.Y - _resizeStartMouse.Y;
@@ -1262,6 +1927,8 @@ namespace tdg_dash_studio.Views
             const double minSize = 10.0;
             double newWidth = Math.Max(minSize, _resizeStartWidth + sx * localDeltaX);
             double newHeight = Math.Max(minSize, _resizeStartHeight + sy * localDeltaY);
+
+            ApplyProportionalResize(ref newWidth, ref newHeight, sx, sy, modifiers);
 
             double fractionX = _resizeStartWidth > 0
                 ? _resizeStartXc / _resizeStartWidth
@@ -1369,6 +2036,7 @@ namespace tdg_dash_studio.Views
             }
 
             _resizeHandleIndex = -1;
+            HideSnapGuides();
             e.Pointer.Capture(null);
         }
 
@@ -1822,17 +2490,7 @@ namespace tdg_dash_studio.Views
             imageVisual.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
 
             double progress = RangePreviewService.GetProgress(element);
-            double range = Math.Max(0, element.Range);
-
-            var (boundsWidth, boundsHeight) = element.GetImageBounds();
-            if (boundsWidth <= 0 || boundsHeight <= 0)
-            {
-                boundsWidth = imageWidth;
-                boundsHeight = imageHeight;
-            }
-
-            double offsetX = (boundsWidth - imageWidth) / 2.0;
-            double offsetY = (boundsHeight - imageHeight) / 2.0;
+            var (markerLeft, markerTop) = element.GetImageTopLeft(progress);
 
             var canvas = new Canvas
             {
@@ -1841,14 +2499,8 @@ namespace tdg_dash_studio.Views
                 IsHitTestVisible = false
             };
 
-            double travel = progress * range;
-
-            Canvas.SetLeft(
-                imageVisual,
-                (element.Orientation == BarOrientation.Horizontal ? travel : 0) + offsetX);
-            Canvas.SetTop(
-                imageVisual,
-                (element.Orientation == BarOrientation.Vertical ? travel : 0) + offsetY);
+            Canvas.SetLeft(imageVisual, markerLeft - element.X);
+            Canvas.SetTop(imageVisual, markerTop - element.Y);
 
             canvas.Children.Add(imageVisual);
             return canvas;
@@ -2203,8 +2855,13 @@ namespace tdg_dash_studio.Views
                                    (element.LastValue - element.FirstValue) * t;
                     double radians = angle * Math.PI / 180.0;
 
-                    x = centerX + Math.Sin(radians) * radius;
-                    y = centerY - Math.Cos(radians) * radius;
+                    // Радиус задаёт внешнюю границу шкалы, как у BAR_S.
+                    // Центр картинки деления сдвигается внутрь на её
+                    // половину по радиусу.
+                    double tickRadius = Math.Max(0, radius - imageHeight / 2.0);
+
+                    x = centerX + Math.Sin(radians) * tickRadius;
+                    y = centerY - Math.Cos(radians) * tickRadius;
                     rotation = angle;
                 }
                 else if (element.ScaleType == BarType.Horizontal)

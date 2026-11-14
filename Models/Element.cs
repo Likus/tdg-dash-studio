@@ -9,6 +9,7 @@
 // ============================================================================
 
 using System;
+using System.Text.Json.Serialization;
 
 namespace tdg_dash_studio.Models
 {
@@ -35,6 +36,12 @@ namespace tdg_dash_studio.Models
         /// Тип элемента. Определяется наследником.
         /// </summary>
         public abstract ElementType Type { get; }
+
+        /// <summary>
+        /// Emoji-иконка типа для списков и палитр.
+        /// </summary>
+        [JsonIgnore]
+        public string TypeIcon => ElementTypeInfo.GetIcon(Type);
 
         /// <summary>
         /// Смысл координат X/Y у элемента.

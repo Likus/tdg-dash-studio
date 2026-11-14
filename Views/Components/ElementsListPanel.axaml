@@ -17,10 +17,18 @@
             
             <ListBox.ItemTemplate>
                 <DataTemplate>
-                    <TextBlock Text="{Binding Name}" 
-                               Foreground="White" 
-                               Padding="4"
-                               Opacity="{Binding ListOpacity}"/>
+                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2">
+                        <TextBlock Text="{Binding TypeIcon}"
+                                   FontSize="13"
+                                   VerticalAlignment="Center"
+                                   Opacity="{Binding ListOpacity}"/>
+                        <TextBlock Text="{Binding Name}"
+                                   Foreground="White"
+                                   Padding="2,4"
+                                   VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis"
+                                   Opacity="{Binding ListOpacity}"/>
+                    </StackPanel>
                 </DataTemplate>
             </ListBox.ItemTemplate>
             

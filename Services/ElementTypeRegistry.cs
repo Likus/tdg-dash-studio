@@ -4,7 +4,7 @@
 // Реестр типов элементов.
 // 
 // Автор: Likus
-// 07.11.2026
+// 14.11.2026
 // ============================================================================
 
 using System.Collections.Generic;
@@ -26,7 +26,7 @@ namespace tdg_dash_studio.Services
             {
                 Type = ElementType.Rectangle,
                 DisplayName = "Прямоугольник",
-                Icon = "🟧",
+                Icon = ElementTypeInfo.GetIcon(ElementType.Rectangle),
                 IsImplemented = true,
                 DefaultWidth = 100,
                 DefaultHeight = 100,
@@ -38,7 +38,7 @@ namespace tdg_dash_studio.Services
             {
                 Type = ElementType.Text,
                 DisplayName = "Текст",
-                Icon = "🔤",
+                Icon = ElementTypeInfo.GetIcon(ElementType.Text),
                 IsImplemented = true,
                 DefaultWidth = 150,
                 DefaultHeight = 30,
@@ -51,7 +51,7 @@ namespace tdg_dash_studio.Services
             {
                 Type = ElementType.Image,
                 DisplayName = "Изображение",
-                Icon = "🖼️",
+                Icon = ElementTypeInfo.GetIcon(ElementType.Image),
                 IsImplemented = true,
                 DefaultWidth = 100,
                 DefaultHeight = 100,
@@ -63,7 +63,7 @@ namespace tdg_dash_studio.Services
             {
                 Type = ElementType.Pictogram,
                 DisplayName = "Пиктограмма",
-                Icon = "🎨",
+                Icon = ElementTypeInfo.GetIcon(ElementType.Pictogram),
                 IsImplemented = true,
                 DefaultWidth = 100,
                 DefaultHeight = 100,
@@ -76,7 +76,7 @@ namespace tdg_dash_studio.Services
             {
                 Type = ElementType.Arrow,
                 DisplayName = "Стрелка",
-                Icon = "➡️",
+                Icon = ElementTypeInfo.GetIcon(ElementType.Arrow),
                 IsImplemented = true,
                 DefaultWidth = 100,
                 DefaultHeight = 100,
@@ -87,7 +87,7 @@ namespace tdg_dash_studio.Services
             {
                 Type = ElementType.BarT,
                 DisplayName = "Бар (T)",
-                Icon = "▬",
+                Icon = ElementTypeInfo.GetIcon(ElementType.BarT),
                 IsImplemented = true,
                 DefaultWidth = 300,
                 DefaultHeight = 64,
@@ -98,7 +98,7 @@ namespace tdg_dash_studio.Services
             {
                 Type = ElementType.BarL,
                 DisplayName = "Бар (L)",
-                Icon = "☰",
+                Icon = ElementTypeInfo.GetIcon(ElementType.BarL),
                 IsImplemented = true,
                 DefaultWidth = 300,
                 DefaultHeight = 32,
@@ -109,19 +109,19 @@ namespace tdg_dash_studio.Services
             {
                 Type = ElementType.BarS,
                 DisplayName = "Бар (S)",
-                Icon = "◔",
+                Icon = ElementTypeInfo.GetIcon(ElementType.BarS),
                 IsImplemented = true,
                 DefaultWidth = 12,
                 DefaultHeight = 120,
                 RequiresColor = true,
                 RotationPolicy = RotationPolicy.AnglesOnly
             });
-            Register(new ElementTypeDescriptor { Type = ElementType.Digit, DisplayName = "Цифры", Icon = "🔢", IsImplemented = true, DefaultWidth = 100, DefaultHeight = 40, RequiresFont = true, RequiresColor = true, RotationPolicy = RotationPolicy.None });
+            Register(new ElementTypeDescriptor { Type = ElementType.Digit, DisplayName = "Цифры", Icon = ElementTypeInfo.GetIcon(ElementType.Digit), IsImplemented = true, DefaultWidth = 100, DefaultHeight = 40, RequiresFont = true, RequiresColor = true, RotationPolicy = RotationPolicy.None });
             Register(new ElementTypeDescriptor
             {
                 Type = ElementType.Ticks,
                 DisplayName = "Шкала",
-                Icon = "📏",
+                Icon = ElementTypeInfo.GetIcon(ElementType.Ticks),
                 IsImplemented = true,
                 DefaultWidth = 100,
                 DefaultHeight = 100,

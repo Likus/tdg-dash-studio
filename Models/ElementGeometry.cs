@@ -72,7 +72,7 @@ namespace tdg_dash_studio.Models
             {
                 BarType.Circular => GetCenteredSquare(
                     ticks,
-                    radius + Math.Max(imageWidth, imageHeight) / 2.0),
+                    radius + 1.0),
 
                 BarType.Horizontal => new Rect(
                     ticks.X - radius - imageWidth / 2.0,

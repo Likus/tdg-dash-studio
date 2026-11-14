@@ -139,14 +139,31 @@
             
         </Grid>
 
-        <views:CanvasView Grid.Row="1" Grid.Column="1"/>
+        <views:CanvasView Grid.Row="1" Grid.Column="1" x:Name="CanvasViewControl"/>
 
-        <Grid Grid.Row="1" Grid.Column="2" Width="250" Background="#252526" RowDefinitions="*,*" Margin="0">
+        <Grid Grid.Row="1" Grid.Column="2" x:Name="RightPanel" Width="250" Background="#252526" Margin="0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
             
             <Border Grid.Row="0" Padding="8" BorderBrush="#3F3F46" BorderThickness="1,0,0,0">
                 <Grid RowDefinitions="Auto,*">
                     
-                    <components:PropertiesPanel Grid.Row="1" DataContext="{Binding}"/>
+                    <Button Grid.Row="0"
+                            x:Name="PropertiesToggleButton"
+                            Content="▾ Свойства"
+                            Click="OnTogglePropertiesClick"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Foreground="White"
+                            FontWeight="Bold"
+                            Padding="0,0,0,6"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            ToolTip.Tip="Свернуть или развернуть панель свойств"/>
+
+                    <components:PropertiesPanel Grid.Row="1" x:Name="PropertiesPanelControl" DataContext="{Binding}"/>
                     
                 </Grid>
             </Border>

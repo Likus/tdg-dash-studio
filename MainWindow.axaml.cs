@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 
 namespace tdg_dash_studio
 {
@@ -10,6 +11,7 @@ namespace tdg_dash_studio
 
         private bool _isClosingConfirmed = false;
         private Views.LogicEditorWindow? _logicWindow;
+        private bool _isPropertiesCollapsed;
 
         public MainWindow()
         {
@@ -51,9 +53,37 @@ namespace tdg_dash_studio
                 return;
             }
 
+            if (e.Key == Key.Escape && CanvasViewControl.IsPreviewMode)
+            {
+                CanvasViewControl.ExitPreviewMode();
+                e.Handled = true;
+                return;
+            }
+
             if (e.Key == Key.Escape && vm.SelectedElement != null)
             {
                 vm.SelectedElement = null;
+                e.Handled = true;
+                return;
+            }
+
+            if (e.Key == Key.C && e.KeyModifiers == KeyModifiers.Control && !IsTextEditing(e.Source))
+            {
+                vm.EditorVM.CopySelectedElement();
+                e.Handled = true;
+                return;
+            }
+
+            if (e.Key == Key.V && e.KeyModifiers == KeyModifiers.Control && !IsTextEditing(e.Source))
+            {
+                vm.EditorVM.PasteElement();
+                e.Handled = true;
+                return;
+            }
+
+            if (e.Key == Key.D && e.KeyModifiers == KeyModifiers.Control && !IsTextEditing(e.Source))
+            {
+                vm.EditorVM.DuplicateSelectedElement();
                 e.Handled = true;
                 return;
             }
@@ -108,6 +138,27 @@ namespace tdg_dash_studio
             _logicWindow?.Close();
             _logicWindow = null;
             base.OnClosed(e);
+        }
+
+        private bool IsTextEditing(object? source)
+        {
+            return source is TextBox ||
+                   (source is Control control &&
+                    control.FindAncestorOfType<TextBox>() != null);
+        }
+
+        private void OnTogglePropertiesClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            _isPropertiesCollapsed = !_isPropertiesCollapsed;
+
+            PropertiesPanelControl.IsVisible = !_isPropertiesCollapsed;
+            RightPanel.RowDefinitions[0].Height = _isPropertiesCollapsed
+                ? GridLength.Auto
+                : new GridLength(1, GridUnitType.Star);
+
+            PropertiesToggleButton.Content = _isPropertiesCollapsed
+                ? "▸ Свойства"
+                : "▾ Свойства";
         }
 
         private async void OnCreateProjectClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)

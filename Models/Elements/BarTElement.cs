@@ -4,7 +4,7 @@
 // Горизонтальный или вертикальный бар с перемещаемой картинкой.
 // 
 // Автор: Likus
-// 07.11.2026
+// 14.11.2026
 // ============================================================================
 
 using System;
@@ -169,9 +169,42 @@ namespace tdg_dash_studio.Models
             double cos = Math.Abs(Math.Cos(radians));
             double sin = Math.Abs(Math.Sin(radians));
 
+            // Небольшая поправка на погрешность синуса/косинуса:
+            // иначе ровно целый габарит превращается в +1 пиксель.
+            const double epsilon = 1e-9;
+
             return (
-                Math.Ceiling(ImageWidth * cos + ImageHeight * sin),
-                Math.Ceiling(ImageWidth * sin + ImageHeight * cos));
+                Math.Ceiling(ImageWidth * cos + ImageHeight * sin - epsilon),
+                Math.Ceiling(ImageWidth * sin + ImageHeight * cos - epsilon));
+        }
+
+        /// <summary>
+        /// Левый верхний угол картинки-маркера для прогресса 0..1.
+        /// Вдоль оси центр картинки стоит в точке значения, поперёк —
+        /// по центру элемента с учётом поворота.
+        /// </summary>
+        public (double Left, double Top) GetImageTopLeft(double progress)
+        {
+            double range = Math.Max(0, Range);
+            double travel = Math.Clamp(progress, 0.0, 1.0) * range;
+
+            var (boundsWidth, boundsHeight) = GetImageBounds();
+            if (boundsWidth <= 0 || boundsHeight <= 0)
+            {
+                boundsWidth = ImageWidth;
+                boundsHeight = ImageHeight;
+            }
+
+            double offsetX = (boundsWidth - ImageWidth) / 2.0;
+            double offsetY = (boundsHeight - ImageHeight) / 2.0;
+
+            return (
+                X + (Orientation == BarOrientation.Horizontal
+                    ? travel - ImageWidth / 2.0
+                    : offsetX),
+                Y + (Orientation == BarOrientation.Vertical
+                    ? travel - ImageHeight / 2.0
+                    : offsetY));
         }
 
         /// <summary>

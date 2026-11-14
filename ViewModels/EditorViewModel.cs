@@ -4,7 +4,7 @@
 // Управляет выделением элементов, их свойствами и манипуляциями на холсте.
 // 
 // Автор: Likus
-// 08.11.2026
+// 14.11.2026
 // ============================================================================
 
 using System;
@@ -32,6 +32,9 @@ namespace tdg_dash_studio.ViewModels
         private readonly Action _onStateChanged;
         private readonly CommandHistory _history;
         private readonly ElementTypeRegistry _typeRegistry;
+
+        private Element? _clipboardElement;
+        private int _pasteCount;
 
         public EditorViewModel(
             EditorState editor,
@@ -1877,6 +1880,62 @@ namespace tdg_dash_studio.ViewModels
                 _history.Execute(command);
                 SelectedElement = null;
             }
+        }
+
+        /// <summary>
+        /// Копирует выделенный элемент в буфер обмена редактора.
+        /// </summary>
+        public void CopySelectedElement()
+        {
+            if (SelectedElement == null)
+                return;
+
+            _clipboardElement = ElementCloner.Clone(SelectedElement);
+            _pasteCount = 0;
+
+            _notificationService.ShowInfo($"\"{SelectedElement.Name}\" скопирован");
+        }
+
+        /// <summary>
+        /// Вставляет элемент из буфера со смещением от оригинала.
+        /// </summary>
+        public void PasteElement()
+        {
+            if (_clipboardElement == null)
+            {
+                _notificationService.ShowInfo("Буфер обмена пуст");
+                return;
+            }
+
+            var copy = ElementCloner.Clone(_clipboardElement);
+            _pasteCount++;
+
+            copy.Name = $"{_clipboardElement.Name} копия";
+            copy.Page = _editor.CurrentPage;
+            copy.X += 10 * _pasteCount;
+            copy.Y += 10 * _pasteCount;
+
+            _history.Execute(new AddElement(_editor, copy));
+            SelectedElement = copy;
+        }
+
+        /// <summary>
+        /// Создаёт дубликат выделенного элемента со смещением.
+        /// </summary>
+        public void DuplicateSelectedElement()
+        {
+            if (SelectedElement == null)
+                return;
+
+            var original = SelectedElement;
+            var copy = ElementCloner.Clone(original);
+
+            copy.Name = $"{original.Name} копия";
+            copy.X += 10;
+            copy.Y += 10;
+
+            _history.Execute(new AddElement(_editor, copy));
+            SelectedElement = copy;
         }
 
         public void AddElementOfType(ElementType type)
