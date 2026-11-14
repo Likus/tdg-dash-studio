@@ -5,7 +5,7 @@
 // Импорт всегда создаёт новый проект, а не вливает данные в текущий.
 // 
 // Автор: Likus
-// 08.11.2026
+// 14.11.2026
 // ============================================================================
 
 using System.Collections.Generic;
@@ -38,7 +38,7 @@ namespace tdg_dash_studio.Services.Import
         /// <summary>Элементы нового проекта в порядке страниц.</summary>
         public List<Element> Elements { get; } = new();
 
-        /// <summary>Граф логики. Пока не импортируется.</summary>
+        /// <summary>Импортированный граф логики и CAN.</summary>
         public LogicGraphDocument? Logic { get; set; }
 
         /// <summary>Сообщения парсера и маппинга.</summary>

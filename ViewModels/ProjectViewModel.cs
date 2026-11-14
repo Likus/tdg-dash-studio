@@ -5,7 +5,7 @@
 // отслеживание изменений и загрузка последнего сеанса.
 // 
 // Автор: Likus
-// 12.11.2026
+// 14.11.2026
 // ============================================================================
 
 using System;
@@ -327,6 +327,8 @@ namespace tdg_dash_studio.ViewModels
             builder.AppendLine($"Цветов: {result.Assets.Colors.Count}");
             builder.AppendLine($"Шрифтов: {result.Assets.Fonts.Count}");
             builder.AppendLine($"Элементов: {result.Elements.Count}");
+            builder.AppendLine(
+                $"Нод логики: {result.Logic?.Nodes.Count ?? 0}");
             builder.AppendLine($"Предупреждений: {result.WarningCount}");
             builder.AppendLine(
                 $"Ошибок: {result.Diagnostics.Count(item => item.IsError)}");

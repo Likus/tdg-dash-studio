@@ -2,10 +2,10 @@
 // ScrImportService.cs
 // ============================================================================
 // Маппинг разобранного scr.txt в новый проект:
-// ассеты, страницы и элементы. Логика/CAN и ресурсы System/ — следующие шаги.
+// ассеты, страницы, элементы и граф логики.
 // 
 // Автор: Likus
-// 08.11.2026
+// 14.11.2026
 // ============================================================================
 
 using System;
@@ -119,6 +119,10 @@ namespace tdg_dash_studio.Services.Import
 
             LoadAssets(document, context);
             MapElements(document, context);
+
+            var logicImporter = new ScrLogicImporter();
+            result.Logic = logicImporter.Import(document.Logic, result.Diagnostics);
+
             ReportUnsupportedSections(document, context);
 
             return result;
@@ -1199,14 +1203,6 @@ namespace tdg_dash_studio.Services.Import
             ScrDocument document,
             ImportContext context)
         {
-            if (document.Logic.Count > 0)
-            {
-                AddDiagnostic(
-                    context,
-                    0,
-                    $"Логика и CAN: {document.Logic.Count} строк пока не импортируются.");
-            }
-
             foreach (ScrStatement statement in document.Other)
             {
                 if (string.Equals(

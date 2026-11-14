@@ -1070,6 +1070,169 @@ namespace tdg_dash_studio.Models.Logic
         }
 
         /// <summary>
+        /// Находит существующую ноду-источник по выражению или создаёт
+        /// стандартную ноду для известного сигнала. Нужно для импорта
+        /// элементов, у которых ENABLE/INPUT заданы текстом.
+        /// </summary>
+        public LogicNode? EnsureSourceNodeForExpression(
+            string? expression,
+            double x = 0,
+            double y = 0)
+        {
+            string value = (expression ?? "").Trim();
+            if (value.Length == 0)
+                return null;
+
+            var existing = FindSourceNodeByExpression(value);
+            if (existing is not null)
+                return existing;
+
+            var node = CreateSourceNodeForExpression(value, x, y);
+            if (node is null)
+                return null;
+
+            Nodes.Add(node);
+            return node;
+        }
+
+        private LogicNode? FindSourceNodeByExpression(string expression) =>
+            Nodes.FirstOrDefault(node =>
+                !node.IsFixed &&
+                node.Kind != LogicNodeKind.ElementSink &&
+                node.Outputs.Count > 0 &&
+                string.Equals(
+                    GetSourceExpression(node),
+                    expression,
+                    StringComparison.OrdinalIgnoreCase));
+
+        private LogicNode? CreateSourceNodeForExpression(
+            string expression,
+            double x,
+            double y)
+        {
+            if (string.Equals(expression, "HI", StringComparison.OrdinalIgnoreCase))
+                return CreateInputNode(LogicNodeKind.ConstantTrue, x, y, 1);
+
+            if (string.Equals(expression, "LO", StringComparison.OrdinalIgnoreCase))
+                return CreateInputNode(LogicNodeKind.ConstantFalse, x, y, 1);
+
+            if (string.Equals(expression, "IGNITION_ST", StringComparison.OrdinalIgnoreCase))
+                return CreateInputNode(LogicNodeKind.IgnitionSt, x, y, 1);
+
+            if (TryParseChannelExpression(expression, "ADC.", 1, 8, out int adc))
+                return CreateInputNode(LogicNodeKind.Adc, x, y, adc);
+
+            if (TryParseChannelExpression(expression, "DI.", 1, DiChannelCount, out int di))
+                return CreateDiNode(x, y, di);
+
+            if (string.Equals(expression, SystemSignalCatalog.Data, StringComparison.OrdinalIgnoreCase))
+                return CreateReadOnlyValueNode(LogicNodeKind.Data, SystemSignalCatalog.Data, x, y);
+
+            if (string.Equals(expression, SystemSignalCatalog.TimeHHMM, StringComparison.OrdinalIgnoreCase))
+                return CreateReadOnlyValueNode(LogicNodeKind.TimeHHMM, SystemSignalCatalog.TimeHHMM, x, y);
+
+            if (string.Equals(expression, SystemSignalCatalog.TimeHHMMSS, StringComparison.OrdinalIgnoreCase))
+                return CreateReadOnlyValueNode(LogicNodeKind.TimeHHMMSS, SystemSignalCatalog.TimeHHMMSS, x, y);
+
+            if (GpsSignalCatalog.IsKnown(expression))
+                return CreateGpsNode(x, y, GpsSignalCatalog.Normalize(expression));
+
+            if (DashSignalCatalog.IsKnown(expression))
+                return CreateDashNode(x, y, DashSignalCatalog.Normalize(expression));
+
+            if (CanChannelCatalog.TryParseNodeName(
+                    expression,
+                    LogicNodeKind.Can1Channel,
+                    out int can1))
+            {
+                var node = CreateCanChannelNode(LogicNodeKind.Can1Channel, x, y);
+                SetCanChannelNumber(node, can1);
+                return node;
+            }
+
+            if (CanChannelCatalog.TryParseNodeName(
+                    expression,
+                    LogicNodeKind.Can2Channel,
+                    out int can2))
+            {
+                var node = CreateCanChannelNode(LogicNodeKind.Can2Channel, x, y);
+                SetCanChannelNumber(node, can2);
+                return node;
+            }
+
+            if (AxisCatalog.TryParseNodeName(expression, out int axis))
+            {
+                var node = CreateAxisNode(x, y);
+                SetNumberField(node, AxisCatalog.NumberKey, axis);
+                NormalizeNodeSettings(node);
+                return node;
+            }
+
+            if (ConvertCatalog.TryParseNodeName(expression, out int convert))
+            {
+                var node = CreateConvertNode(x, y);
+                SetNumberField(node, ConvertCatalog.NumberKey, convert);
+                NormalizeNodeSettings(node);
+                return node;
+            }
+
+            foreach (var kind in new[]
+                     {
+                         LogicNodeKind.Compare,
+                         LogicNodeKind.And,
+                         LogicNodeKind.Or,
+                         LogicNodeKind.Not,
+                         LogicNodeKind.CheckBit
+                     })
+            {
+                if (!GateCatalog.TryParseNodeName(kind, expression, out int gate))
+                    continue;
+
+                var node = CreateGateNode(kind, x, y);
+                SetNumberField(node, GateCatalog.NumberKey, gate);
+                NormalizeNodeSettings(node);
+                return node;
+            }
+
+            return null;
+        }
+
+        private static bool TryParseChannelExpression(
+            string expression,
+            string prefix,
+            int min,
+            int max,
+            out int channel)
+        {
+            channel = 0;
+
+            if (!expression.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            return int.TryParse(
+                       expression[prefix.Length..],
+                       out channel) &&
+                   channel >= min &&
+                   channel <= max;
+        }
+
+        private static void SetNumberField(
+            LogicNode node,
+            string key,
+            int number)
+        {
+            var field = node.Fields.FirstOrDefault(item => item.Key == key);
+            if (field is not null)
+                field.Value = number.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static void SetCanChannelNumber(LogicNode node, int channel)
+        {
+            SetNumberField(node, CanChannelCatalog.ChannelKey, channel);
+            node.Title = CanChannelCatalog.FormatNodeName(node.Kind, channel);
+        }
+
+        /// <summary>
         /// Относятся ли ноды к одной логической группе:
         /// одинаковый тип и одинаковый идентификатор.
         /// DASH обрабатывается отдельно.
@@ -3467,50 +3630,55 @@ namespace tdg_dash_studio.Models.Logic
             if (!HasConnection(sink.Id, EnablePortId))
             {
                 string expression = (element.EnableExpression ?? "").Trim();
-                LogicNodeKind? kind = null;
+                if (expression.Length == 0)
+                    expression = "HI";
 
-                if (string.Equals(expression, "LO", StringComparison.OrdinalIgnoreCase))
-                    kind = LogicNodeKind.ConstantFalse;
-                else if (expression.Length == 0 ||
-                         string.Equals(expression, "HI", StringComparison.OrdinalIgnoreCase))
-                    kind = LogicNodeKind.ConstantTrue;
-
-                if (kind is not null)
-                    AddDefaultConnection(sink, kind.Value, EnablePortId, 1);
+                var source = EnsureSourceNodeForExpression(expression);
+                if (source is not null)
+                    ConnectSourceNode(sink, source, EnablePortId);
             }
 
             if (element is ISignalInput signalInput &&
                 !HasConnection(sink.Id, InputPortId))
             {
                 string expression = (signalInput.Input ?? "").Trim();
-                int channel;
+                if (expression.Length == 0)
+                {
+                    expression = "ADC.1";
+                    signalInput.Input = expression;
+                }
 
-                if (TryParseAdcChannel(expression, out channel))
-                {
-                    AddDefaultConnection(sink, LogicNodeKind.Adc, InputPortId, channel);
-                }
-                else if (expression.Length == 0)
-                {
-                    channel = 1;
-                    signalInput.Input = "ADC.1";
-                    AddDefaultConnection(sink, LogicNodeKind.Adc, InputPortId, channel);
-                }
+                var source = EnsureSourceNodeForExpression(expression);
+                if (source is not null)
+                    ConnectSourceNode(sink, source, InputPortId);
             }
         }
 
-        private void AddDefaultConnection(
+        /// <summary>
+        /// Подключает готовую ноду-источник к входному порту элемента.
+        /// Несовместимые типы молча пропускаются: битый импорт не должен
+        /// создавать заведомо неверную связь.
+        /// </summary>
+        private void ConnectSourceNode(
             LogicNode sink,
-            LogicNodeKind kind,
-            string targetPortId,
-            int adcChannel)
+            LogicNode source,
+            string targetPortId)
         {
-            var source = CreateInputNode(kind, 0, 0, adcChannel);
-            Nodes.Add(source);
+            var sourcePort = source.Outputs.FirstOrDefault();
+            var targetPort = sink.Inputs.FirstOrDefault(port =>
+                port.Id == targetPortId);
+
+            if (sourcePort is null ||
+                targetPort is null ||
+                !CanConnect(sourcePort.ValueType, targetPort.ValueType))
+            {
+                return;
+            }
 
             Connections.Add(new LogicConnection
             {
                 SourceNodeId = source.Id,
-                SourcePortId = ValuePortId,
+                SourcePortId = sourcePort.Id,
                 TargetNodeId = sink.Id,
                 TargetPortId = targetPortId
             });
@@ -3534,20 +3702,6 @@ namespace tdg_dash_studio.Models.Logic
             return Connections.Any(connection =>
                 groupIds.Contains(connection.TargetNodeId) &&
                 connection.TargetPortId == portId);
-        }
-
-        private static bool TryParseAdcChannel(string expression, out int channel)
-        {
-            channel = 0;
-
-            if (!expression.StartsWith("ADC.", StringComparison.OrdinalIgnoreCase))
-                return false;
-
-            return int.TryParse(
-                       expression.Substring("ADC.".Length),
-                       out channel) &&
-                   channel >= 1 &&
-                   channel <= 8;
         }
 
         private void AddConnectionIfValid(LogicConnection connection)

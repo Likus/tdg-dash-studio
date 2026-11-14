@@ -6,7 +6,7 @@
 // project.json в _work/.
 // 
 // Автор: Likus
-// 12.11.2026
+// 14.11.2026
 // ============================================================================
 
 using System;
@@ -83,7 +83,7 @@ namespace tdg_dash_studio.Services.Import
             }
 
             ElementAutoSizeService.Fit(editor.Elements, assets);
-            logic.Reconcile(editor.Elements);
+            logic.LoadFromDocument(result.Logic, editor.Elements);
 
             // Сразу фиксируем импорт в _work/, чтобы он восстановился
             // при следующем запуске даже без сохранения .tdgds.
