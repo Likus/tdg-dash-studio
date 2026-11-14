@@ -5,7 +5,7 @@
 // Отвечает за фильтрацию, сортировку и групповые операции с элементами.
 // 
 // Автор: Likus
-// 20.10.2026
+// 14.11.2026
 // ============================================================================
 
 using System;
@@ -104,10 +104,20 @@ namespace tdg_dash_studio.Models
         /// </summary>
         public void MoveElementUp(Element element)
         {
-            var index = _elements.IndexOf(element);
-            if (index <= 0) return;
-            
-            _elements.Move(index, index - 1);
+            int index = _elements.IndexOf(element);
+            if (index <= 0)
+                return;
+
+            // Список показывает только текущую страницу. Меняем порядок
+            // с ближайшим элементом той же страницы, а не с чужим.
+            for (int target = index - 1; target >= 0; target--)
+            {
+                if (_elements[target].Page != element.Page)
+                    continue;
+
+                _elements.Move(index, target);
+                return;
+            }
         }
 
         /// <summary>
@@ -115,10 +125,18 @@ namespace tdg_dash_studio.Models
         /// </summary>
         public void MoveElementDown(Element element)
         {
-            var index = _elements.IndexOf(element);
-            if (index < 0 || index >= _elements.Count - 1) return;
-            
-            _elements.Move(index, index + 1);
+            int index = _elements.IndexOf(element);
+            if (index < 0)
+                return;
+
+            for (int target = index + 1; target < _elements.Count; target++)
+            {
+                if (_elements[target].Page != element.Page)
+                    continue;
+
+                _elements.Move(index, target);
+                return;
+            }
         }
 
         /// <summary>

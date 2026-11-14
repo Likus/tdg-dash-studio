@@ -65,7 +65,10 @@
             
         </TabControl>
 
-        <Button Grid.Row="1" Content="Удалить выбранный" Margin="4,8,4,4" Click="OnRemoveClick" 
-                IsEnabled="{Binding HasSelectedAsset}"/>
+        <StackPanel Grid.Row="1" Spacing="4" Margin="4,8,4,4">
+            <Button Content="Удалить выбранный" Click="OnRemoveClick"
+                    IsEnabled="{Binding HasSelectedAsset}"/>
+            <Button Content="Удалить неиспользуемые" Click="OnRemoveUnusedClick"/>
+        </StackPanel>
     </Grid>
 </UserControl>

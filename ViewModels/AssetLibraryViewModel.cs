@@ -4,7 +4,7 @@
 // Управляет библиотекой ресурсов: добавление, удаление и выделение ассетов.
 // 
 // Автор: Likus
-// 05.11.2026
+// 14.11.2026
 // ============================================================================
 
 using System;
@@ -124,6 +124,36 @@ namespace tdg_dash_studio.ViewModels
                 _onStateChanged();
             }
             catch (Exception ex) { _notificationService.ShowError($"Ошибка добавления шрифта: {ex.Message}"); }
+        }
+
+        /// <summary>
+        /// Удаляет из библиотеки ассеты, на которые не ссылается ни один
+        /// элемент текущего проекта.
+        /// </summary>
+        public async Task RemoveUnusedAssetsAsync()
+        {
+            if (!await _dialogService.ShowConfirmAsync(
+                    "Удалить неиспользуемые",
+                    "Удалить из библиотеки все ассеты, которые не используются элементами?"))
+            {
+                return;
+            }
+
+            var removed = _assets.RemoveUnusedAssets(_editor.Elements);
+            int total = removed.ImagesRemoved +
+                        removed.ColorsRemoved +
+                        removed.FontsRemoved;
+
+            if (total == 0)
+            {
+                _notificationService.ShowInfo("Неиспользуемых ассетов нет.");
+                return;
+            }
+
+            _notificationService.ShowSuccess(
+                $"Удалено: изображений — {removed.ImagesRemoved}, " +
+                $"цветов — {removed.ColorsRemoved}, шрифтов — {removed.FontsRemoved}.");
+            _onStateChanged();
         }
 
         public async Task RemoveSelectedAssetAsync()

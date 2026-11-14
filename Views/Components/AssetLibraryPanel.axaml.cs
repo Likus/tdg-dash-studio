@@ -4,7 +4,7 @@
 // Панель библиотеки ассетов (изображения, цвета, шрифты).
 // 
 // Автор: Likus
-// 05.11.2026
+// 14.11.2026
 // ============================================================================
 
 using Avalonia.Controls;
@@ -34,6 +34,11 @@ namespace tdg_dash_studio.Views.Components
         private async void OnRemoveClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
             if (DataContext is MainViewModel vm) await vm.AssetsVM.RemoveSelectedAssetAsync();
+        }
+
+        private async void OnRemoveUnusedClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            if (DataContext is MainViewModel vm) await vm.AssetsVM.RemoveUnusedAssetsAsync();
         }
 
         private void OnTabSelectionChanged(object? sender, SelectionChangedEventArgs e)

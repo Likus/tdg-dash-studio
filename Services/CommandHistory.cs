@@ -4,7 +4,7 @@
 // Сервис истории команд. Хранит стек выполненных и отменённых операций.
 // 
 // Автор: Likus
-// 12.11.2026
+// 14.11.2026
 // ============================================================================
 
 using System;
@@ -43,6 +43,9 @@ namespace tdg_dash_studio.Services
         /// </summary>
         public void Execute(IEditorCommand command)
         {
+            if (command.IsNoOp)
+                return;
+
             command.Execute();
             _undoStack.Add(command);
             _redoStack.Clear();

@@ -5,7 +5,7 @@
 // Хранит только общие свойства; всё специфичное — в наследниках.
 // 
 // Автор: Likus
-// 07.11.2026
+// 14.11.2026
 // ============================================================================
 
 using System;
@@ -65,7 +65,7 @@ namespace tdg_dash_studio.Models
         public double X
         {
             get => _x;
-            set => SetProperty(ref _x, value);
+            set => SetProperty(ref _x, RoundPixel(value));
         }
 
         /// <summary>
@@ -74,7 +74,7 @@ namespace tdg_dash_studio.Models
         public double Y
         {
             get => _y;
-            set => SetProperty(ref _y, value);
+            set => SetProperty(ref _y, RoundPixel(value));
         }
 
         /// <summary>
@@ -83,7 +83,7 @@ namespace tdg_dash_studio.Models
         public double Width
         {
             get => _width;
-            set => SetProperty(ref _width, value);
+            set => SetProperty(ref _width, RoundPixel(value));
         }
 
         /// <summary>
@@ -92,7 +92,7 @@ namespace tdg_dash_studio.Models
         public double Height
         {
             get => _height;
-            set => SetProperty(ref _height, value);
+            set => SetProperty(ref _height, RoundPixel(value));
         }
 
         /// <summary>
@@ -134,5 +134,13 @@ namespace tdg_dash_studio.Models
             get => _group;
             set => SetProperty(ref _group, value);
         }
+
+        /// <summary>
+        /// Нативный формат хранит координаты и размеры целыми пикселями.
+        /// </summary>
+        private static double RoundPixel(double value) =>
+            double.IsFinite(value)
+                ? Math.Round(value, MidpointRounding.AwayFromZero)
+                : 0;
     }
 }
