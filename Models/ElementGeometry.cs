@@ -4,7 +4,7 @@
 // Перевод якоря элемента в прямоугольник на холсте.
 // 
 // Автор: Likus
-// 07.11.2026
+// 14.11.2026
 // ============================================================================
 
 using System;
@@ -23,7 +23,8 @@ namespace tdg_dash_studio.Models
         public static Rect GetBounds(Element element)
         {
             // У BAR_S X/Y — центр, а Width/Height — нативные W/H:
-            // толщина и радиус (длина). Поэтому габариты считаются отдельно.
+            // толщина и радиус (внешний для C) или длина. Поэтому
+            // габариты считаются отдельно.
             if (element is BarSElement barS)
                 return GetBarSBounds(barS);
 
@@ -108,11 +109,13 @@ namespace tdg_dash_studio.Models
 
             return barS.BarType switch
             {
+                // H — внешний радиус: W уходит только внутрь дуги,
+                // поэтому габарит равен 2H, без добавки толщины.
                 BarType.Circular => new Rect(
-                    barS.X - size - thickness / 2.0,
-                    barS.Y - size - thickness / 2.0,
-                    (size + thickness / 2.0) * 2.0,
-                    (size + thickness / 2.0) * 2.0),
+                    barS.X - size,
+                    barS.Y - size,
+                    size * 2.0,
+                    size * 2.0),
 
                 BarType.Horizontal => new Rect(
                     barS.X - size / 2.0,

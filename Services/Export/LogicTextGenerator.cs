@@ -3,11 +3,11 @@
 // ============================================================================
 // Генерация нативного текста логики для блока после GREND;.
 // Генерируются назначения DASH_*, строки CAN, AXIS, CONVERT,
-// COMPARE, AND/OR/NOT и CHECK_BIT. Строки TIM и COUNTER появятся
-// вместе с этими нодами.
+// COMPARE, AND/OR/NOT, CHECK_BIT и логгера. Строки TIM и COUNTER
+// появятся вместе с этими нодами.
 // 
 // Автор: Likus
-// 12.11.2026
+// 14.11.2026
 // ============================================================================
 
 using System;
@@ -51,6 +51,7 @@ namespace tdg_dash_studio.Services.Export
             var exportedAxes = new HashSet<int>();
             var exportedConverts = new HashSet<int>();
             var exportedGates = new HashSet<(LogicNodeKind, int)>();
+            bool loggerSetupExported = false;
 
             foreach (var node in logic.Nodes
                          .Where(node => !node.IsFixed)
@@ -114,9 +115,17 @@ namespace tdg_dash_studio.Services.Export
                     continue;
                 }
 
-                string? line = BuildNodeLine(node);
-                if (!string.IsNullOrWhiteSpace(line))
-                    lines.Add(line);
+                if (node.Kind == LogicNodeKind.LoggerSetup && loggerSetupExported)
+                    continue;
+
+                string? line = BuildNodeLine(logic, node);
+                if (string.IsNullOrWhiteSpace(line))
+                    continue;
+
+                if (node.Kind == LogicNodeKind.LoggerSetup)
+                    loggerSetupExported = true;
+
+                lines.Add(line);
             }
 
             return lines;
@@ -251,11 +260,15 @@ namespace tdg_dash_studio.Services.Export
         /// <summary>
         /// Строка нативного текста для одной промежуточной ноды.
         /// </summary>
-        private static string? BuildNodeLine(LogicNode node) => node.Kind switch
+        private static string? BuildNodeLine(
+            LogicState logic,
+            LogicNode node) => node.Kind switch
         {
             LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel =>
                 BuildCanChannelLine(node),
             LogicNodeKind.Axis => BuildAxisLine(node),
+            LogicNodeKind.LoggerSetup => BuildLoggerSetupLine(logic, node),
+            LogicNodeKind.LoggerItem => BuildLoggerItemLine(logic, node),
             _ => null
         };
 
@@ -322,6 +335,97 @@ namespace tdg_dash_studio.Services.Export
 
             return $"{name}={binding.Inputs.FirstOrDefault()};";
         }
+
+        /// <summary>
+        /// Строка включения логгера.
+        /// </summary>
+        private static string? BuildLoggerSetupLine(
+            LogicState logic,
+            LogicNode node)
+        {
+            string? enable = logic.GetInputExpression(
+                node,
+                LogicState.EnablePortId);
+
+            return enable is null
+                ? null
+                : $"LOGGER_SETUP=ENABLE:{enable};";
+        }
+
+        /// <summary>
+        /// Строка записываемого параметра логгера.
+        /// </summary>
+        private static string? BuildLoggerItemLine(
+            LogicState logic,
+            LogicNode node)
+        {
+            string? input = logic.GetInputExpression(
+                node,
+                LogicState.InputPortId);
+
+            if (input is null)
+                return null;
+
+            string name = GetLoggerText(
+                node,
+                LoggerCatalog.NameKey,
+                LoggerCatalog.DefaultName);
+            string unit = GetLoggerText(
+                node,
+                LoggerCatalog.UnitKey,
+                LoggerCatalog.DefaultUnit);
+
+            int rate = LoggerCatalog.TryParseRate(
+                GetLoggerField(node, LoggerCatalog.RateKey),
+                out int parsedRate)
+                ? parsedRate
+                : LoggerCatalog.DefaultRate;
+
+            string dataType = LoggerCatalog.NormalizeDataType(
+                GetLoggerField(node, LoggerCatalog.DataTypeKey));
+
+            int decimals = LoggerCatalog.TryParseDecimal(
+                GetLoggerField(node, LoggerCatalog.DecimalKey),
+                out int parsedDecimals)
+                ? parsedDecimals
+                : LoggerCatalog.DefaultDecimal;
+
+            double min = LoggerCatalog.TryParseValue(
+                GetLoggerField(node, LoggerCatalog.MinKey),
+                out double parsedMin)
+                ? parsedMin
+                : LoggerCatalog.DefaultMin;
+
+            double max = LoggerCatalog.TryParseValue(
+                GetLoggerField(node, LoggerCatalog.MaxKey),
+                out double parsedMax)
+                ? parsedMax
+                : LoggerCatalog.DefaultMax;
+
+            return $"LOGGER_ITEM=NAME:\"{EscapeLoggerText(name)}\"" +
+                   $"|UNIT:\"{EscapeLoggerText(unit)}\"" +
+                   $"|RATE:{rate}" +
+                   $"|DATA_TYPE:{dataType}" +
+                   $"|INPUT:{input}" +
+                   $"|DECIMAL:{decimals}" +
+                   $"|MIN:{LoggerCatalog.FormatNumber(min)}" +
+                   $"|MAX:{LoggerCatalog.FormatNumber(max)};";
+        }
+
+        private static string GetLoggerField(LogicNode node, string key) =>
+            node.Fields.FirstOrDefault(field => field.Key == key)?.Value ?? "";
+
+        private static string GetLoggerText(
+            LogicNode node,
+            string key,
+            string fallback)
+        {
+            string value = GetLoggerField(node, key).Trim();
+            return value.Length == 0 ? fallback : value;
+        }
+
+        private static string EscapeLoggerText(string? value) =>
+            (value ?? "").Replace("\"", "'");
 
         /// <summary>
         /// Строка приёма CAN: основные поля и, при включённом флаге,

@@ -5,7 +5,7 @@
 // Подписывается на изменения EditorState и обновляет визуальное представление.
 // 
 // Автор: Likus
-// 07.11.2026
+// 14.11.2026
 // ============================================================================
 
 using System;
@@ -1947,7 +1947,8 @@ namespace tdg_dash_studio.Views
 
             if (element.BarType == BarType.Circular)
             {
-                double outerRadius = size + thickness / 2.0;
+                // H — внешний радиус дуги, W уходит только внутрь.
+                double outerRadius = size;
                 double canvasSize = outerRadius * 2.0;
                 double center = outerRadius;
 
@@ -1957,6 +1958,10 @@ namespace tdg_dash_studio.Views
                     Height = canvasSize,
                     IsHitTestVisible = false
                 };
+
+                // На дисплее такой BAR_S не отображается вообще.
+                if (element.LastAngle < element.FirstAngle)
+                    return canvas;
 
                 double sweep = Math.Clamp(
                     element.LastAngle - element.FirstAngle,
@@ -1968,21 +1973,34 @@ namespace tdg_dash_studio.Views
                     double valueSweep = sweep * progress;
                     double remainingSweep = sweep - valueSweep;
 
-                    // Для кругового типа цвета идут наоборот:
-                    // COLOUR2 — от начала до значения, COLOUR1 — остаток.
+                    // При инвертированном диапазоне входов дисплей меняет
+                    // цвета частей местами относительно обычного режима.
+                    bool invertedInput = element.LastInput < element.FirstInput;
+                    IBrush valueBrush = invertedInput ? color1 : color2;
+                    IBrush remainderBrush = invertedInput ? color2 : color1;
+
+                    double arcThickness = Math.Clamp(
+                        thickness,
+                        1,
+                        Math.Max(1, size * 2.0 - 1.0));
+                    double arcRadius = Math.Max(
+                        0.5,
+                        size - arcThickness / 2.0);
+
                     if (Math.Abs(valueSweep) >= 0.01)
                     {
                         canvas.Children.Add(CreateArcVisual(
-                            center, center, size, element.FirstAngle, valueSweep,
-                            thickness, color2));
+                            center, center, arcRadius,
+                            element.FirstAngle, valueSweep,
+                            arcThickness, valueBrush));
                     }
 
                     if (Math.Abs(remainingSweep) >= 0.01)
                     {
                         canvas.Children.Add(CreateArcVisual(
-                            center, center, size,
+                            center, center, arcRadius,
                             element.FirstAngle + valueSweep,
-                            remainingSweep, thickness, color1));
+                            remainingSweep, arcThickness, remainderBrush));
                     }
                 }
 

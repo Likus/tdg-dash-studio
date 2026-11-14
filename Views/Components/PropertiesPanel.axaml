@@ -668,7 +668,7 @@
                 <StackPanel Spacing="12" IsVisible="{Binding IsBarSSelected}">
                     <TextBlock Text="Свойства бара (S)" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
 
-                    <TextBlock Text="Цвета делят шкалу по текущему значению. H/V: COLOUR1 — от начала до значения, COLOUR2 — остаток. C: наоборот. Ширина — толщина; высота — радиус дуги (для кругового) или длина полосы."
+                    <TextBlock Text="Цвета делят шкалу по текущему значению. H/V: COLOUR1 — от начала до значения, COLOUR2 — остаток. C: COLOUR2 — от начала до значения, COLOUR1 — остаток; при FIRST_INPUT больше LAST_INPUT цвета меняются местами. Ширина — толщина, уходит внутрь дуги; высота — внешний радиус дуги (C) или длина полосы (H/V)."
                                Foreground="#888888"
                                FontSize="11"
                                TextWrapping="Wrap"/>

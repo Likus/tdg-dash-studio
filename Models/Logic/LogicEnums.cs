@@ -4,7 +4,7 @@
 // Перечисления для графа логики.
 // 
 // Автор: Likus
-// 12.11.2026
+// 14.11.2026
 // ============================================================================
 
 namespace tdg_dash_studio.Models.Logic
@@ -73,7 +73,16 @@ namespace tdg_dash_studio.Models.Logic
         Not = 23,
 
         /// <summary>Проверка бита числа.</summary>
-        CheckBit = 24
+        CheckBit = 24,
+
+        /// <summary>Включение логгера.</summary>
+        LoggerSetup = 25,
+
+        /// <summary>Записываемый параметр логгера.</summary>
+        LoggerItem = 26,
+
+        /// <summary>Состояние зажигания.</summary>
+        IgnitionSt = 27
     }
 
     /// <summary>

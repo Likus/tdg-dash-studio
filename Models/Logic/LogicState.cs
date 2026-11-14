@@ -5,7 +5,7 @@
 // и связи между ними.
 // 
 // Автор: Likus
-// 12.11.2026
+// 14.11.2026
 // ============================================================================
 
 using System;
@@ -439,7 +439,8 @@ namespace tdg_dash_studio.Models.Logic
                 or LogicNodeKind.Data
                 or LogicNodeKind.TimeHHMM
                 or LogicNodeKind.TimeHHMMSS
-                or LogicNodeKind.Gps;
+                or LogicNodeKind.Gps
+                or LogicNodeKind.IgnitionSt;
 
         /// <summary>
         /// Канал ADC (1–8). Если поле некорректно, возвращает 1.
@@ -1059,6 +1060,16 @@ namespace tdg_dash_studio.Models.Logic
         }
 
         /// <summary>
+        /// Выражение источника, подключённого к входному порту ноды.
+        /// Возвращает null, если порт свободен.
+        /// </summary>
+        public string? GetInputExpression(LogicNode node, string portId)
+        {
+            var source = GetConnectionSource(node.Id, portId);
+            return source is null ? null : GetSourceExpression(source);
+        }
+
+        /// <summary>
         /// Относятся ли ноды к одной логической группе:
         /// одинаковый тип и одинаковый идентификатор.
         /// DASH обрабатывается отдельно.
@@ -1456,6 +1467,127 @@ namespace tdg_dash_studio.Models.Logic
 
             error = "Неизвестное поле логической ноды.";
             return false;
+        }
+
+        /// <summary>
+        /// Проверяет и сохраняет поле параметра логгера.
+        /// </summary>
+        public bool TrySetLoggerField(
+            LogicNode node,
+            LogicField field,
+            string value,
+            out string error)
+        {
+            error = "";
+
+            if (node.Kind != LogicNodeKind.LoggerItem)
+            {
+                error = "Нода не является параметром логгера.";
+                return false;
+            }
+
+            var actualField = node.Fields.FirstOrDefault(item =>
+                item.Key == field.Key);
+
+            if (actualField is null)
+            {
+                error = "Поле параметра логгера не найдено.";
+                return false;
+            }
+
+            field = actualField;
+
+            if (field.Key == LoggerCatalog.NameKey)
+            {
+                string name = (value ?? "").Trim();
+                field.Value = name.Length == 0
+                    ? LoggerCatalog.DefaultName
+                    : name;
+                UpdateLoggerItemTitle(node);
+                NotifyChanged();
+                return true;
+            }
+
+            if (field.Key == LoggerCatalog.UnitKey)
+            {
+                field.Value = (value ?? "").Trim();
+                NotifyChanged();
+                return true;
+            }
+
+            if (field.Key == LoggerCatalog.RateKey)
+            {
+                if (!LoggerCatalog.TryParseRate(value, out int rate))
+                {
+                    error = "RATE должен быть одним из: " +
+                            string.Join(", ", LoggerCatalog.Rates) + " Гц.";
+                    return false;
+                }
+
+                field.Value = rate.ToString(CultureInfo.InvariantCulture);
+                NotifyChanged();
+                return true;
+            }
+
+            if (field.Key == LoggerCatalog.DataTypeKey)
+            {
+                string dataType = (value ?? "").Trim().ToUpperInvariant();
+
+                if (!LoggerCatalog.DataTypes.Contains(dataType))
+                {
+                    error = "DATA_TYPE: " +
+                            string.Join(", ", LoggerCatalog.DataTypes) + ".";
+                    return false;
+                }
+
+                field.Value = dataType;
+                NotifyChanged();
+                return true;
+            }
+
+            if (field.Key == LoggerCatalog.DecimalKey)
+            {
+                if (!LoggerCatalog.TryParseDecimal(value, out int decimals))
+                {
+                    error = $"DECIMAL — целое число от 0 до " +
+                            $"{LoggerCatalog.MaxDecimal}.";
+                    return false;
+                }
+
+                field.Value = decimals.ToString(CultureInfo.InvariantCulture);
+                NotifyChanged();
+                return true;
+            }
+
+            if (field.Key is LoggerCatalog.MinKey or LoggerCatalog.MaxKey)
+            {
+                if (!LoggerCatalog.TryParseValue(value, out double number))
+                {
+                    error = "MIN и MAX должны быть числами.";
+                    return false;
+                }
+
+                field.Value = LoggerCatalog.FormatNumber(number);
+                NotifyChanged();
+                return true;
+            }
+
+            error = "Неизвестное поле параметра логгера.";
+            return false;
+        }
+
+        /// <summary>
+        /// Обновляет заголовок параметра логгера по имени.
+        /// </summary>
+        private static void UpdateLoggerItemTitle(LogicNode node)
+        {
+            string name = node.Fields
+                .FirstOrDefault(field => field.Key == LoggerCatalog.NameKey)
+                ?.Value ?? "";
+
+            node.Title = string.IsNullOrWhiteSpace(name)
+                ? LoggerCatalog.ItemTitle
+                : name.Trim();
         }
 
         /// <summary>
@@ -2143,6 +2275,13 @@ namespace tdg_dash_studio.Models.Logic
             if (GateCatalog.IsGateKind(kind))
                 return CreateGateNode(kind, x, y);
 
+            if (LoggerCatalog.IsLoggerKind(kind))
+            {
+                return kind == LogicNodeKind.LoggerSetup
+                    ? CreateLoggerSetupNode(x, y)
+                    : CreateLoggerItemNode(x, y);
+            }
+
             if (kind == LogicNodeKind.Dash)
                 return CreateDashNode(x, y, DashSignalCatalog.DefaultSignal);
 
@@ -2192,7 +2331,13 @@ namespace tdg_dash_studio.Models.Logic
             return new LogicNode
             {
                 Kind = kind,
-                Title = kind == LogicNodeKind.ConstantTrue ? "HI" : "LO",
+                Title = kind switch
+                {
+                    LogicNodeKind.ConstantTrue => "HI",
+                    LogicNodeKind.ConstantFalse => "LO",
+                    LogicNodeKind.IgnitionSt => "IGNITION_ST",
+                    _ => kind.ToString()
+                },
                 X = x,
                 Y = y,
                 IsFixed = false,
@@ -2573,6 +2718,168 @@ namespace tdg_dash_studio.Models.Logic
             });
 
             EnsureReadOnlyNumericOutput(node);
+        }
+
+        /// <summary>
+        /// Создаёт ноду включения логгера.
+        /// </summary>
+        private static LogicNode CreateLoggerSetupNode(double x, double y)
+        {
+            var node = new LogicNode
+            {
+                Kind = LogicNodeKind.LoggerSetup,
+                Title = LoggerCatalog.SetupTitle,
+                X = x,
+                Y = y,
+                IsFixed = false
+            };
+
+            EnsureLoggerSetupPorts(node);
+            return node;
+        }
+
+        /// <summary>
+        /// Создаёт ноду записываемого параметра логгера.
+        /// </summary>
+        private static LogicNode CreateLoggerItemNode(double x, double y)
+        {
+            var node = new LogicNode
+            {
+                Kind = LogicNodeKind.LoggerItem,
+                Title = LoggerCatalog.ItemTitle,
+                X = x,
+                Y = y,
+                IsFixed = false
+            };
+
+            EnsureLoggerItemFields(node);
+            EnsureLoggerItemPorts(node);
+            UpdateLoggerItemTitle(node);
+            return node;
+        }
+
+        private static void EnsureLoggerSetupPorts(LogicNode node)
+        {
+            node.Inputs.Clear();
+            node.Inputs.Add(new LogicPort
+            {
+                Id = EnablePortId,
+                Name = "ENABLE",
+                ValueType = LogicValueType.Logical
+            });
+
+            node.Outputs.Clear();
+        }
+
+        private static void EnsureLoggerItemPorts(LogicNode node)
+        {
+            node.Inputs.Clear();
+            node.Inputs.Add(new LogicPort
+            {
+                Id = InputPortId,
+                Name = "INPUT",
+                ValueType = LogicValueType.Numeric
+            });
+
+            node.Outputs.Clear();
+        }
+
+        /// <summary>
+        /// Приводит поля параметра логгера к справочнику.
+        /// </summary>
+        private static void EnsureLoggerItemFields(LogicNode node)
+        {
+            var fields = new List<LogicField>();
+
+            var name = GetOrCreateLoggerField(
+                node,
+                LoggerCatalog.NameKey,
+                "Имя",
+                LogicFieldType.Text);
+            if (string.IsNullOrWhiteSpace(name.Value))
+                name.Value = LoggerCatalog.DefaultName;
+            fields.Add(name);
+
+            var unit = GetOrCreateLoggerField(
+                node,
+                LoggerCatalog.UnitKey,
+                "Единица",
+                LogicFieldType.Text);
+            fields.Add(unit);
+
+            var rate = GetOrCreateLoggerField(
+                node,
+                LoggerCatalog.RateKey,
+                "Частота, Гц",
+                LogicFieldType.Enum);
+            rate.Options = LoggerCatalog.Rates
+                .Select(value => value.ToString(CultureInfo.InvariantCulture))
+                .ToList();
+            rate.Value = LoggerCatalog.TryParseRate(rate.Value, out int parsedRate)
+                ? parsedRate.ToString(CultureInfo.InvariantCulture)
+                : LoggerCatalog.DefaultRate.ToString(CultureInfo.InvariantCulture);
+            fields.Add(rate);
+
+            var dataType = GetOrCreateLoggerField(
+                node,
+                LoggerCatalog.DataTypeKey,
+                "Тип данных",
+                LogicFieldType.Enum);
+            dataType.Options = LoggerCatalog.DataTypes.ToList();
+            dataType.Value = LoggerCatalog.NormalizeDataType(dataType.Value);
+            fields.Add(dataType);
+
+            var decimals = GetOrCreateLoggerField(
+                node,
+                LoggerCatalog.DecimalKey,
+                "Знаков после запятой",
+                LogicFieldType.Number);
+            decimals.Value = LoggerCatalog.TryParseDecimal(
+                decimals.Value,
+                out int parsedDecimals)
+                ? parsedDecimals.ToString(CultureInfo.InvariantCulture)
+                : LoggerCatalog.DefaultDecimal.ToString(CultureInfo.InvariantCulture);
+            fields.Add(decimals);
+
+            var min = GetOrCreateLoggerField(
+                node,
+                LoggerCatalog.MinKey,
+                "MIN",
+                LogicFieldType.Number);
+            min.Value = LoggerCatalog.TryParseValue(min.Value, out double parsedMin)
+                ? LoggerCatalog.FormatNumber(parsedMin)
+                : LoggerCatalog.FormatNumber(LoggerCatalog.DefaultMin);
+            fields.Add(min);
+
+            var max = GetOrCreateLoggerField(
+                node,
+                LoggerCatalog.MaxKey,
+                "MAX",
+                LogicFieldType.Number);
+            max.Value = LoggerCatalog.TryParseValue(max.Value, out double parsedMax)
+                ? LoggerCatalog.FormatNumber(parsedMax)
+                : LoggerCatalog.FormatNumber(LoggerCatalog.DefaultMax);
+            fields.Add(max);
+
+            node.Fields.Clear();
+            node.Fields.AddRange(fields);
+        }
+
+        private static LogicField GetOrCreateLoggerField(
+            LogicNode node,
+            string key,
+            string label,
+            LogicFieldType fieldType)
+        {
+            var field = node.Fields.FirstOrDefault(item =>
+                item.Key == key) ?? new LogicField
+            {
+                Key = key
+            };
+
+            field.Label = label;
+            field.FieldType = fieldType;
+            return field;
         }
 
         /// <summary>
@@ -3000,6 +3307,14 @@ namespace tdg_dash_studio.Models.Logic
                     break;
                 }
 
+                case LogicNodeKind.IgnitionSt:
+                {
+                    node.Title = "IGNITION_ST";
+                    node.Inputs.Clear();
+                    EnsureLogicalOutput(node);
+                    break;
+                }
+
                 case LogicNodeKind.Data:
                 case LogicNodeKind.TimeHHMM:
                 case LogicNodeKind.TimeHHMMSS:
@@ -3058,6 +3373,21 @@ namespace tdg_dash_studio.Models.Logic
                 case LogicNodeKind.CheckBit:
                 {
                     NormalizeGateNode(node);
+                    break;
+                }
+
+                case LogicNodeKind.LoggerSetup:
+                {
+                    node.Title = LoggerCatalog.SetupTitle;
+                    EnsureLoggerSetupPorts(node);
+                    break;
+                }
+
+                case LogicNodeKind.LoggerItem:
+                {
+                    EnsureLoggerItemFields(node);
+                    EnsureLoggerItemPorts(node);
+                    UpdateLoggerItemTitle(node);
                     break;
                 }
             }
@@ -3340,6 +3670,7 @@ namespace tdg_dash_studio.Models.Logic
             LogicNodeKind.TimeHHMM => SystemSignalCatalog.TimeHHMM,
             LogicNodeKind.TimeHHMMSS => SystemSignalCatalog.TimeHHMMSS,
             LogicNodeKind.Gps => GetGpsSignal(source),
+            LogicNodeKind.IgnitionSt => "IGNITION_ST",
             LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel =>
                 CanChannelCatalog.FormatNodeName(source.Kind, GetCanChannel(source)),
             LogicNodeKind.Axis => AxisCatalog.FormatNodeName(GetAxisNumber(source)),

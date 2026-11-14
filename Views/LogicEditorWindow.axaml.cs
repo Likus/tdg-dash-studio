@@ -6,7 +6,7 @@
 // элементов. Ноды цепляются друг к другу как пазлы, без линий связи.
 // 
 // Автор: Likus
-// 12.11.2026
+// 14.11.2026
 // ============================================================================
 
 using System;
@@ -64,6 +64,10 @@ namespace tdg_dash_studio.Views
         private static readonly IBrush AxisBackground = new SolidColorBrush(Color.Parse("#22333A"));
         private static readonly IBrush ConvertBackground = new SolidColorBrush(Color.Parse("#252A45"));
         private static readonly IBrush GateBackground = new SolidColorBrush(Color.Parse("#34232D"));
+        private static readonly IBrush LoggerBackground = new SolidColorBrush(Color.Parse("#24352E"));
+        private static readonly IBrush LoggerBorder = new SolidColorBrush(Color.Parse("#5FB88A"));
+        private static readonly IBrush IgnitionBackground = new SolidColorBrush(Color.Parse("#2B3320"));
+        private static readonly IBrush IgnitionBorder = new SolidColorBrush(Color.Parse("#C7D96B"));
         private static readonly IBrush NodeBorder = new SolidColorBrush(Color.Parse("#5A5A66"));
         private static readonly IBrush SinkBorder = new SolidColorBrush(Color.Parse("#39C6D6"));
         private static readonly IBrush TrueBorder = new SolidColorBrush(Color.Parse("#3CCB7F"));
@@ -149,6 +153,7 @@ namespace tdg_dash_studio.Views
                      {
                          LogicNodeKind.ConstantTrue,
                          LogicNodeKind.ConstantFalse,
+                         LogicNodeKind.IgnitionSt,
                          LogicNodeKind.Adc,
                          LogicNodeKind.Di,
                          LogicNodeKind.Data,
@@ -174,6 +179,17 @@ namespace tdg_dash_studio.Views
                          LogicNodeKind.Or,
                          LogicNodeKind.Not,
                          LogicNodeKind.CheckBit
+                     })
+            {
+                InputPalettePanel.Children.Add(CreatePaletteItem(kind));
+            }
+
+            InputPalettePanel.Children.Add(CreatePaletteSection("Логгер"));
+
+            foreach (var kind in new[]
+                     {
+                         LogicNodeKind.LoggerSetup,
+                         LogicNodeKind.LoggerItem
                      })
             {
                 InputPalettePanel.Children.Add(CreatePaletteItem(kind));
@@ -262,6 +278,7 @@ namespace tdg_dash_studio.Views
         {
             LogicNodeKind.ConstantTrue => ("HI", "true"),
             LogicNodeKind.ConstantFalse => ("LO", "false"),
+            LogicNodeKind.IgnitionSt => ("IGNITION_ST", "состояние зажигания"),
             LogicNodeKind.Di => ("DI", "цифровой вход 1…5"),
             LogicNodeKind.Data => ("DATA", "дата из системы"),
             LogicNodeKind.TimeHHMM => ("TIME_HHMM", "время ЧЧ:ММ"),
@@ -277,6 +294,8 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.Or => ("OR", "логическое ИЛИ"),
             LogicNodeKind.Not => ("NOT", "логическое НЕ"),
             LogicNodeKind.CheckBit => ("CHECK_BIT", "проверка бита"),
+            LogicNodeKind.LoggerSetup => ("LOGGER_SETUP", "включение логгера"),
+            LogicNodeKind.LoggerItem => ("LOGGER_ITEM", "параметр логгера"),
             _ => ("ADC", "канал 1…8")
         };
 
@@ -718,6 +737,7 @@ namespace tdg_dash_studio.Views
             {
                 LogicNodeKind.ConstantTrue => "true",
                 LogicNodeKind.ConstantFalse => "false",
+                LogicNodeKind.IgnitionSt => "зажигание",
                 LogicNodeKind.Adc => GetAdcSubtitle(node),
                 LogicNodeKind.Data => "дата · из системы",
                 LogicNodeKind.TimeHHMM => "время · ЧЧ:ММ",
@@ -734,6 +754,8 @@ namespace tdg_dash_studio.Views
                     LogicNodeKind.Or or LogicNodeKind.Not or
                     LogicNodeKind.CheckBit =>
                     GetGateSubtitle(node),
+                LogicNodeKind.LoggerSetup => GetLoggerSetupSubtitle(node),
+                LogicNodeKind.LoggerItem => GetLoggerItemSubtitle(node),
                 LogicNodeKind.ElementSink => DescribeElement(node),
                 _ => null
             };
@@ -821,6 +843,31 @@ namespace tdg_dash_studio.Views
                 return "НЕ";
 
             return $"входов: {LogicState.GetGateInputCount(node)}";
+        }
+
+        private string GetLoggerSetupSubtitle(LogicNode node)
+        {
+            string? enable = _vm.Logic.GetInputExpression(
+                node,
+                LogicState.EnablePortId);
+
+            return enable is null
+                ? "ENABLE не подключён"
+                : $"ENABLE: {enable}";
+        }
+
+        private string GetLoggerItemSubtitle(LogicNode node)
+        {
+            string? input = _vm.Logic.GetInputExpression(
+                node,
+                LogicState.InputPortId);
+            string rate = node.Fields
+                .FirstOrDefault(field => field.Key == LoggerCatalog.RateKey)
+                ?.Value ?? LoggerCatalog.DefaultRate.ToString();
+
+            return input is null
+                ? $"{rate} Гц · INPUT не подключён"
+                : $"{rate} Гц · {input}";
         }
 
         private string GetDashSubtitle(LogicNode node)
@@ -1050,6 +1097,7 @@ namespace tdg_dash_studio.Views
             {
                 LogicNodeKind.ConstantTrue => "HI",
                 LogicNodeKind.ConstantFalse => "LO",
+                LogicNodeKind.IgnitionSt => "IGNITION",
                 LogicNodeKind.Di => "DI",
                 LogicNodeKind.Data => "DATA",
                 LogicNodeKind.TimeHHMM => "TIME_HHMM",
@@ -1065,6 +1113,8 @@ namespace tdg_dash_studio.Views
                 LogicNodeKind.Or => "OR",
                 LogicNodeKind.Not => "NOT",
                 LogicNodeKind.CheckBit => "CHECK_BIT",
+                LogicNodeKind.LoggerSetup => "LOG SETUP",
+                LogicNodeKind.LoggerItem => "LOG ITEM",
                 _ => "ADC"
             };
 
@@ -1518,6 +1568,10 @@ namespace tdg_dash_studio.Views
                 AddConvertSummary(_selectedNode);
             else if (GateCatalog.IsGateKind(_selectedNode.Kind))
                 AddGateSummary(_selectedNode);
+            else if (_selectedNode.Kind == LogicNodeKind.LoggerSetup)
+                AddLoggerSetupSummary(_selectedNode);
+            else if (_selectedNode.Kind == LogicNodeKind.LoggerItem)
+                AddLoggerItemSummary(_selectedNode);
 
             if (_selectedNode.Kind == LogicNodeKind.Adc)
             {
@@ -1530,6 +1584,12 @@ namespace tdg_dash_studio.Views
                 AddInspectorText(
                     $"Всего цифровых входов: {LogicState.DiChannelCount} " +
                     $"(DI.1–DI.{LogicState.DiChannelCount}).");
+            }
+            else if (_selectedNode.Kind == LogicNodeKind.IgnitionSt)
+            {
+                AddInspectorText(
+                    "Состояние зажигания панели. Логический выход: " +
+                    "подключается к ENABLE и логическим входам.");
             }
             else if (_selectedNode.Kind is
                      LogicNodeKind.Data or
@@ -1603,6 +1663,21 @@ namespace tdg_dash_studio.Views
                     _ =>
                         "Логическое НЕ. Один вход."
                 });
+            }
+            else if (_selectedNode.Kind == LogicNodeKind.LoggerSetup)
+            {
+                AddInspectorText(
+                    "Включает запись логов. Подключите логический ENABLE; " +
+                    "логгер пишет только на карту в папку Log.");
+                AddInspectorText(
+                    "Перед выключением питания логгер нужно выключить, " +
+                    "иначе файл может остаться недописанным.");
+            }
+            else if (_selectedNode.Kind == LogicNodeKind.LoggerItem)
+            {
+                AddInspectorText(
+                    "Записываемый параметр. INPUT — числовой сигнал, " +
+                    $"RATE — частота из списка {string.Join(", ", LoggerCatalog.Rates)} Гц.");
             }
 
             var visibleFields = GetVisibleInspectorFields(_selectedNode).ToList();
@@ -1700,7 +1775,7 @@ namespace tdg_dash_studio.Views
 
             if (connection is null)
             {
-                AddInspectorText("Свободная нода. Перетащите к выходу элемента.");
+                AddInspectorText("Свободная нода. Перетащите к совместимому входу.");
                 return;
             }
 
@@ -1982,6 +2057,84 @@ namespace tdg_dash_studio.Views
                 AddInspectorText($"Выход подключён к: {target.Title}");
         }
 
+        private void AddLoggerSetupSummary(LogicNode node)
+        {
+            string? enable = _vm.Logic.GetInputExpression(
+                node,
+                LogicState.EnablePortId);
+
+            AddInspectorText("LOGGER_SETUP.");
+            AddInspectorText(enable is null
+                ? "ENABLE: не подключён"
+                : $"ENABLE: {enable}");
+
+            int count = _vm.Logic.Nodes.Count(item =>
+                item.Kind == LogicNodeKind.LoggerSetup);
+
+            if (count > 1)
+                AddInspectorText(
+                    $"В графе {count} нод LOGGER_SETUP: экспортируется первая.");
+        }
+
+        private void AddLoggerItemSummary(LogicNode node)
+        {
+            string? input = _vm.Logic.GetInputExpression(
+                node,
+                LogicState.InputPortId);
+            string name = GetLoggerFieldValue(
+                node,
+                LoggerCatalog.NameKey,
+                LoggerCatalog.DefaultName);
+            string unit = GetLoggerFieldValue(
+                node,
+                LoggerCatalog.UnitKey,
+                LoggerCatalog.DefaultUnit);
+            string rate = GetLoggerFieldValue(
+                node,
+                LoggerCatalog.RateKey,
+                LoggerCatalog.DefaultRate.ToString());
+            string dataType = GetLoggerFieldValue(
+                node,
+                LoggerCatalog.DataTypeKey,
+                LoggerCatalog.DefaultDataType);
+            string decimals = GetLoggerFieldValue(
+                node,
+                LoggerCatalog.DecimalKey,
+                LoggerCatalog.DefaultDecimal.ToString());
+            string min = GetLoggerFieldValue(
+                node,
+                LoggerCatalog.MinKey,
+                LoggerCatalog.DefaultMin.ToString());
+            string max = GetLoggerFieldValue(
+                node,
+                LoggerCatalog.MaxKey,
+                LoggerCatalog.DefaultMax.ToString());
+
+            AddInspectorText($"LOGGER_ITEM: {name}" +
+                             (unit.Length == 0 ? "" : $" [{unit}]"));
+            AddInspectorText(input is null
+                ? "INPUT: не подключён"
+                : $"INPUT: {input}");
+            AddInspectorText(
+                $"RATE: {rate} Гц · DATA_TYPE: {dataType} · DECIMAL: {decimals}");
+            AddInspectorText($"MIN: {min} · MAX: {max}");
+            AddInspectorText(input is null
+                ? "Не готов к сборке."
+                : "Готово к сборке.");
+        }
+
+        private static string GetLoggerFieldValue(
+            LogicNode node,
+            string key,
+            string fallback)
+        {
+            string value = node.Fields
+                .FirstOrDefault(field => field.Key == key)
+                ?.Value ?? "";
+
+            return value.Length == 0 ? fallback : value;
+        }
+
         private void AddInspectorText(string text)
         {
             InspectorFieldsPanel.Children.Add(new TextBlock
@@ -1996,6 +2149,7 @@ namespace tdg_dash_studio.Views
         {
             LogicNodeKind.ConstantTrue => "Входная нода · true",
             LogicNodeKind.ConstantFalse => "Входная нода · false",
+            LogicNodeKind.IgnitionSt => "Входная нода · зажигание",
             LogicNodeKind.Adc => "Входная нода · АЦП",
             LogicNodeKind.Di => "Входная нода · цифровой вход",
             LogicNodeKind.Data => "Входная нода · дата из системы",
@@ -2012,6 +2166,8 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.Or => "Логическая нода · ИЛИ",
             LogicNodeKind.Not => "Логическая нода · НЕ",
             LogicNodeKind.CheckBit => "Логическая нода · проверка бита",
+            LogicNodeKind.LoggerSetup => "Служебная нода · включение логгера",
+            LogicNodeKind.LoggerItem => "Служебная нода · параметр логгера",
             LogicNodeKind.ElementSink => "Выходная нода элемента",
             _ => node.Kind.ToString()
         };
@@ -2272,6 +2428,24 @@ namespace tdg_dash_studio.Views
                 return;
             }
 
+            if (_selectedNode is { Kind: LogicNodeKind.LoggerItem } loggerItem)
+            {
+                if (field.Value == value)
+                    return;
+
+                if (!_vm.Logic.TrySetLoggerField(
+                        loggerItem,
+                        field,
+                        value,
+                        out string loggerError))
+                {
+                    _vm.ShowWarning(loggerError);
+                    UpdateInspector();
+                }
+
+                return;
+            }
+
             if (_selectedNode is { Kind: LogicNodeKind.Dash } dash &&
                 field.Key == LogicState.DashSignalFieldKey)
             {
@@ -2371,6 +2545,7 @@ namespace tdg_dash_studio.Views
         {
             LogicNodeKind.ConstantTrue => TrueBackground,
             LogicNodeKind.ConstantFalse => FalseBackground,
+            LogicNodeKind.IgnitionSt => IgnitionBackground,
             LogicNodeKind.Adc => AdcBackground,
             LogicNodeKind.Di => DiBackground,
             LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
@@ -2382,6 +2557,8 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.Compare or LogicNodeKind.And or
                 LogicNodeKind.Or or LogicNodeKind.Not or
                 LogicNodeKind.CheckBit => GateBackground,
+            LogicNodeKind.LoggerSetup or LogicNodeKind.LoggerItem =>
+                LoggerBackground,
             LogicNodeKind.ElementSink => SinkBackground,
             _ => node.Kind == LogicNodeKind.Gps ? GpsBackground : NodeBackground
         };
@@ -2390,6 +2567,7 @@ namespace tdg_dash_studio.Views
         {
             LogicNodeKind.ConstantTrue => TrueBorder,
             LogicNodeKind.ConstantFalse => FalseBorder,
+            LogicNodeKind.IgnitionSt => IgnitionBorder,
             LogicNodeKind.Adc => AdcBorder,
             LogicNodeKind.Di => DiBorder,
             LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
@@ -2401,6 +2579,8 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.Compare or LogicNodeKind.And or
                 LogicNodeKind.Or or LogicNodeKind.Not or
                 LogicNodeKind.CheckBit => GateBorder,
+            LogicNodeKind.LoggerSetup or LogicNodeKind.LoggerItem =>
+                LoggerBorder,
             LogicNodeKind.ElementSink => SinkBorder,
             _ => node.Kind == LogicNodeKind.Gps ? GpsBorder : NodeBorder
         };
@@ -2409,6 +2589,7 @@ namespace tdg_dash_studio.Views
         {
             LogicNodeKind.ConstantTrue => PortLogical,
             LogicNodeKind.ConstantFalse => FalseBorder,
+            LogicNodeKind.IgnitionSt => IgnitionBorder,
             LogicNodeKind.Adc => AdcBorder,
             LogicNodeKind.Di => DiBorder,
             LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
@@ -2420,6 +2601,8 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.Compare or LogicNodeKind.And or
                 LogicNodeKind.Or or LogicNodeKind.Not or
                 LogicNodeKind.CheckBit => GateBorder,
+            LogicNodeKind.LoggerSetup or LogicNodeKind.LoggerItem =>
+                LoggerBorder,
             LogicNodeKind.ElementSink => SinkBorder,
             _ => node.Kind == LogicNodeKind.Gps ? GpsBorder : NodeBorder
         };
@@ -2456,6 +2639,7 @@ namespace tdg_dash_studio.Views
         {
             LogicNodeKind.ConstantTrue => TrueBackground,
             LogicNodeKind.ConstantFalse => FalseBackground,
+            LogicNodeKind.IgnitionSt => IgnitionBackground,
             LogicNodeKind.Adc => AdcBackground,
             LogicNodeKind.Di => DiBackground,
             LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
@@ -2467,6 +2651,8 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.Compare or LogicNodeKind.And or
                 LogicNodeKind.Or or LogicNodeKind.Not or
                 LogicNodeKind.CheckBit => GateBackground,
+            LogicNodeKind.LoggerSetup or LogicNodeKind.LoggerItem =>
+                LoggerBackground,
             _ => kind == LogicNodeKind.Gps ? GpsBackground : NodeBackground
         };
 
@@ -2474,6 +2660,7 @@ namespace tdg_dash_studio.Views
         {
             LogicNodeKind.ConstantTrue => TrueBorder,
             LogicNodeKind.ConstantFalse => FalseBorder,
+            LogicNodeKind.IgnitionSt => IgnitionBorder,
             LogicNodeKind.Adc => AdcBorder,
             LogicNodeKind.Di => DiBorder,
             LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
@@ -2485,6 +2672,8 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.Compare or LogicNodeKind.And or
                 LogicNodeKind.Or or LogicNodeKind.Not or
                 LogicNodeKind.CheckBit => GateBorder,
+            LogicNodeKind.LoggerSetup or LogicNodeKind.LoggerItem =>
+                LoggerBorder,
             _ => kind == LogicNodeKind.Gps ? GpsBorder : NodeBorder
         };
 
@@ -2492,6 +2681,7 @@ namespace tdg_dash_studio.Views
         {
             LogicNodeKind.ConstantTrue => PortLogical,
             LogicNodeKind.ConstantFalse => PortLogical,
+            LogicNodeKind.IgnitionSt => PortLogical,
             LogicNodeKind.Adc => PortNumeric,
             LogicNodeKind.Di => PortLogical,
             LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
@@ -2503,6 +2693,8 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.Compare or LogicNodeKind.And or
                 LogicNodeKind.Or or LogicNodeKind.Not or
                 LogicNodeKind.CheckBit => PortLogical,
+            LogicNodeKind.LoggerSetup => PortLogical,
+            LogicNodeKind.LoggerItem => PortNumeric,
             _ => kind == LogicNodeKind.Gps ? PortNumeric : PortAny
         };
     }
