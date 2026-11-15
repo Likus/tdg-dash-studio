@@ -53,9 +53,14 @@
 
 ## Сборка и запуск
 
+По умолчанию используется конфигурация **Release**
+(`Directory.Build.props`). Для отладочной сборки явно указать `Debug`.
+
 ```powershell
 dotnet build "tdg dash studio.csproj"
 dotnet run --project "tdg dash studio.csproj"
+
+dotnet build "tdg dash studio.csproj" -c Debug
 ```
 
 Сборка без apphost:
@@ -63,6 +68,28 @@ dotnet run --project "tdg dash studio.csproj"
 ```powershell
 dotnet build "tdg dash studio.csproj" -p:UseAppHost=false
 ```
+
+### Портативная Release-сборка
+
+```powershell
+dotnet publish "tdg dash studio.csproj" -p:PublishProfile=Portable
+```
+
+Результат — самодостаточный exe и README:
+
+```text
+dist\win-x64\
+├── TDG Dash Studio.exe
+└── README.md
+```
+
+Внутренние библиотеки .NET, Avalonia и SkiaSharp упакованы в exe
+и не засоряют папку. .NET Runtime на целевой машине не требуется.
+При первом запуске рядом с exe создаётся рабочая папка `_work/`;
+`session.json` появляется после открытия или сохранения проекта.
+
+Профиль сборки: `Properties/PublishProfiles/Portable.pubxml`
+(`win-x64`, self-contained, single-file, сжатие).
 
 ## Документация
 
@@ -74,7 +101,7 @@ dotnet build "tdg dash studio.csproj" -p:UseAppHost=false
 
 ## Статус
 
-`0.0.4.28`, подготовка к первому пробному релизу.
+`0.1.0.0`, подготовка к первому пробному релизу.
 
 Основные ограничения:
 
