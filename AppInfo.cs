@@ -4,7 +4,7 @@
 // Статический класс с метаинформацией о приложении..
 // 
 // Автор: Likus
-// 10.2026
+// 15.11.2026
 // ============================================================================
 
 namespace tdg_dash_studio
@@ -23,7 +23,7 @@ namespace tdg_dash_studio
         /// <summary>
         /// Версия приложения в формате Major.Minor.Patch.Build.
         /// </summary>
-        public const string Version = "0.0.2";
+        public const string Version = "0.0.4.28";
 
         /// <summary>
         /// Полное название для отображения (например, в заголовке "О программе").
@@ -31,7 +31,9 @@ namespace tdg_dash_studio
         public static string FullName => $"{Name} v{Version}";
 
         /// <summary>
-        /// Версия формата сохранения проекта .tdgds
+        /// Версия формата сохранения проекта .tdgds.
+        /// При изменении обновлять docs/spec/project-format.md
+        /// и правила совместимости.
         /// </summary>
         public const string FormatVersion = "1.0";
 

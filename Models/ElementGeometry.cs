@@ -4,9 +4,10 @@
 // Перевод якоря элемента в прямоугольник на холсте.
 // 
 // Автор: Likus
-// 04.11.2026
+// 14.11.2026
 // ============================================================================
 
+using System;
 using Avalonia;
 
 namespace tdg_dash_studio.Models
@@ -21,6 +22,15 @@ namespace tdg_dash_studio.Models
         /// </summary>
         public static Rect GetBounds(Element element)
         {
+            // У BAR_S X/Y — центр, а Width/Height — нативные W/H:
+            // толщина и радиус (внешний для C) или длина. Поэтому
+            // габариты считаются отдельно.
+            if (element is BarSElement barS)
+                return GetBarSBounds(barS);
+
+            if (element is TicksElement ticks)
+                return GetTicksBounds(ticks);
+
             double left = element.X;
             double top = element.Y;
 
@@ -47,6 +57,78 @@ namespace tdg_dash_studio.Models
             }
 
             return new Rect(left, top, element.Width, element.Height);
+        }
+
+        /// <summary>
+        /// Габариты TICKS: центр шкалы плюс выступы изображений делений.
+        /// </summary>
+        private static Rect GetTicksBounds(TicksElement ticks)
+        {
+            double radius = Math.Max(1, ticks.Yc);
+            double imageWidth = ticks.ImageWidth > 0 ? ticks.ImageWidth : 16;
+            double imageHeight = ticks.ImageHeight > 0 ? ticks.ImageHeight : 16;
+
+            return ticks.ScaleType switch
+            {
+                BarType.Circular => GetCenteredSquare(
+                    ticks,
+                    radius + 1.0),
+
+                BarType.Horizontal => new Rect(
+                    ticks.X - radius - imageWidth / 2.0,
+                    ticks.Y - imageHeight / 2.0,
+                    radius * 2.0 + imageWidth,
+                    imageHeight),
+
+                _ => new Rect(
+                    ticks.X - imageHeight / 2.0,
+                    ticks.Y - radius - imageWidth / 2.0,
+                    imageHeight,
+                    radius * 2.0 + imageWidth)
+            };
+        }
+
+        /// <summary>
+        /// Квадрат с центром в точке элемента.
+        /// </summary>
+        private static Rect GetCenteredSquare(Element element, double halfSize) =>
+            new Rect(
+                element.X - halfSize,
+                element.Y - halfSize,
+                halfSize * 2.0,
+                halfSize * 2.0);
+
+        /// <summary>
+        /// Габариты BAR_S: для кругового — внешний диаметр дуги,
+        /// для линейного — длина и толщина полосы.
+        /// </summary>
+        private static Rect GetBarSBounds(BarSElement barS)
+        {
+            double thickness = Math.Max(1, barS.Width);
+            double size = Math.Max(1, barS.Height);
+
+            return barS.BarType switch
+            {
+                // H — внешний радиус: W уходит только внутрь дуги,
+                // поэтому габарит равен 2H, без добавки толщины.
+                BarType.Circular => new Rect(
+                    barS.X - size,
+                    barS.Y - size,
+                    size * 2.0,
+                    size * 2.0),
+
+                BarType.Horizontal => new Rect(
+                    barS.X - size / 2.0,
+                    barS.Y - thickness / 2.0,
+                    size,
+                    thickness),
+
+                _ => new Rect(
+                    barS.X - thickness / 2.0,
+                    barS.Y - size / 2.0,
+                    thickness,
+                    size)
+            };
         }
     }
 }

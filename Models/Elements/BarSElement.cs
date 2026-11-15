@@ -4,7 +4,7 @@
 // Дуговой или линейный бар, задаваемый углами.
 // 
 // Автор: Likus
-// 04.11.2026
+// 07.11.2026
 // ============================================================================
 
 namespace tdg_dash_studio.Models
@@ -22,6 +22,7 @@ namespace tdg_dash_studio.Models
         private double _firstInput;
         private double _lastInput = 100;
         private string _input = "";
+        private double _previewInput;
 
         /// <inheritdoc />
         public override ElementType Type => ElementType.BarS;
@@ -93,6 +94,15 @@ namespace tdg_dash_studio.Models
         {
             get => _input;
             set => SetProperty(ref _input, value);
+        }
+
+        /// <summary>
+        /// Тестовый вход для предпросмотра заполнения дуги.
+        /// </summary>
+        public double PreviewInput
+        {
+            get => _previewInput;
+            set => SetProperty(ref _previewInput, value);
         }
     }
 }

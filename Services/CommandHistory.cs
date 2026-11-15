@@ -4,7 +4,7 @@
 // Сервис истории команд. Хранит стек выполненных и отменённых операций.
 // 
 // Автор: Likus
-// 26.10.2026
+// 14.11.2026
 // ============================================================================
 
 using System;
@@ -17,9 +17,9 @@ namespace tdg_dash_studio.Services
     /// </summary>
     public class CommandHistory
     {
-        private readonly Stack<IEditorCommand> _undoStack = new();
-        private readonly Stack<IEditorCommand> _redoStack = new();
-        private const int MaxHistorySize = 100;
+        private readonly List<IEditorCommand> _undoStack = new();
+        private readonly List<IEditorCommand> _redoStack = new();
+        private const int MaxHistorySize = 500;
 
         /// <summary>
         /// Возникает при изменении состояния стеков (появилась/исчезла возможность Undo/Redo).
@@ -43,12 +43,18 @@ namespace tdg_dash_studio.Services
         /// </summary>
         public void Execute(IEditorCommand command)
         {
+            if (command.IsNoOp)
+                return;
+
             command.Execute();
-            _undoStack.Push(command);
+            _undoStack.Add(command);
             _redoStack.Clear();
 
+            // Удаляем самую старую команду, а не только что добавленную.
+            // Иначе после переполнения новые действия перестают попадать
+            // в историю, и Ctrl+Z откатывает давнее действие.
             if (_undoStack.Count > MaxHistorySize)
-                _undoStack.Pop();
+                _undoStack.RemoveAt(0);
 
             OnHistoryChanged();
         }
@@ -60,9 +66,11 @@ namespace tdg_dash_studio.Services
         {
             if (!CanUndo) return;
 
-            var command = _undoStack.Pop();
+            int index = _undoStack.Count - 1;
+            var command = _undoStack[index];
+            _undoStack.RemoveAt(index);
             command.Undo();
-            _redoStack.Push(command);
+            _redoStack.Add(command);
 
             OnHistoryChanged();
         }
@@ -74,9 +82,11 @@ namespace tdg_dash_studio.Services
         {
             if (!CanRedo) return;
 
-            var command = _redoStack.Pop();
+            int index = _redoStack.Count - 1;
+            var command = _redoStack[index];
+            _redoStack.RemoveAt(index);
             command.Execute();
-            _undoStack.Push(command);
+            _undoStack.Add(command);
 
             OnHistoryChanged();
         }

@@ -4,7 +4,7 @@
 // Стрелка, управляемая входным сигналом.
 // 
 // Автор: Likus
-// 04.11.2026
+// 15.11.2026
 // ============================================================================
 
 namespace tdg_dash_studio.Models
@@ -12,7 +12,7 @@ namespace tdg_dash_studio.Models
     /// <summary>
     /// Стрелка с точкой вращения и сигнальным диапазоном углов.
     /// </summary>
-    public sealed class ArrowElement : Element, IRotatable, IPivotElement, IRangeInput
+    public sealed class ArrowElement : Element, IRotatable, IPivotElement, IRangeInput, IImageAssetElement
     {
         private string _imageAssetId = "";
         private double _xc;
@@ -23,6 +23,8 @@ namespace tdg_dash_studio.Models
         private double _lastInput = 100;
         private string _input = "";
         private double _rotation;
+        private double _previewInput;
+        private bool _showSignalPreview;
 
         /// <inheritdoc />
         public override ElementType Type => ElementType.Arrow;
@@ -98,11 +100,32 @@ namespace tdg_dash_studio.Models
 
         /// <summary>
         /// Базовый поворот в градусах (по часовой стрелке).
+        /// В редакторе он выставляет картинку стрелки вдоль вертикальной
+        /// направляющей; при экспорте запекается, чтобы PNG смотрел вверх.
         /// </summary>
         public double Rotation
         {
             get => _rotation;
-            set => SetProperty(ref _rotation, value);
+            set => SetProperty(ref _rotation, RoundPixel(value));
+        }
+
+        /// <summary>
+        /// Тестовый вход для предпросмотра сигнального поворота.
+        /// </summary>
+        public double PreviewInput
+        {
+            get => _previewInput;
+            set => SetProperty(ref _previewInput, value);
+        }
+
+        /// <summary>
+        /// Добавлять ли сигнальный поворот к предпросмотру на холсте.
+        /// На экспорт не влияет: базовый поворот запекается отдельно.
+        /// </summary>
+        public bool ShowSignalPreview
+        {
+            get => _showSignalPreview;
+            set => SetProperty(ref _showSignalPreview, value);
         }
     }
 }

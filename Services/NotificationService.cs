@@ -8,7 +8,7 @@
 // и работает с коллекцией, привязанной к UI.
 // 
 // Автор: Likus
-// 10.2026
+// 15.11.2026
 // ============================================================================
 
 using System;
@@ -79,6 +79,8 @@ namespace tdg_dash_studio.Services
             var notification = new Notification(message, type);
 
             notification.CloseRequested += (_, _) => Dismiss(notification);
+            notification.PauseRequested += (_, _) => Pause(notification);
+            notification.ResumeRequested += (_, _) => Resume(notification);
 
             var lifetime = new DispatcherTimer { Interval = duration };
             lifetime.Tick += (_, _) =>
@@ -87,9 +89,67 @@ namespace tdg_dash_studio.Services
                 Dismiss(notification);
             };
 
-            _timers[notification.Id] = new NotificationTimers { Lifetime = lifetime };
+            _timers[notification.Id] = new NotificationTimers
+            {
+                Lifetime = lifetime,
+                Remaining = duration,
+                StartedAt = DateTime.UtcNow
+            };
             _notifications.Add(notification);
             lifetime.Start();
+        }
+
+        /// <summary>
+        /// Приостанавливает таймер жизни уведомления, сохраняя остаток.
+        /// </summary>
+        public void Pause(Notification notification)
+        {
+            if (_isDisposed || notification.IsClosing)
+                return;
+
+            if (!_timers.TryGetValue(notification.Id, out var timers) ||
+                timers.IsPaused)
+            {
+                return;
+            }
+
+            timers.Lifetime?.Stop();
+            timers.Remaining -= DateTime.UtcNow - timers.StartedAt;
+
+            if (timers.Remaining < TimeSpan.Zero)
+                timers.Remaining = TimeSpan.Zero;
+
+            timers.IsPaused = true;
+        }
+
+        /// <summary>
+        /// Возобновляет таймер жизни с сохранённым остатком.
+        /// </summary>
+        public void Resume(Notification notification)
+        {
+            if (_isDisposed || notification.IsClosing)
+                return;
+
+            if (!_timers.TryGetValue(notification.Id, out var timers) ||
+                !timers.IsPaused)
+            {
+                return;
+            }
+
+            timers.IsPaused = false;
+
+            if (timers.Remaining <= TimeSpan.Zero)
+            {
+                Dismiss(notification);
+                return;
+            }
+
+            if (timers.Lifetime is null)
+                return;
+
+            timers.Lifetime.Interval = timers.Remaining;
+            timers.StartedAt = DateTime.UtcNow;
+            timers.Lifetime.Start();
         }
 
         private void Remove(Notification notification)
@@ -125,6 +185,9 @@ namespace tdg_dash_studio.Services
         {
             public DispatcherTimer? Lifetime { get; set; }
             public DispatcherTimer? Removal { get; set; }
+            public TimeSpan Remaining { get; set; }
+            public DateTime StartedAt { get; set; }
+            public bool IsPaused { get; set; }
         }
     }
 }

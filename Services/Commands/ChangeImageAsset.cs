@@ -5,7 +5,7 @@
 // При первом назначении подставляет натуральный размер картинки.
 // 
 // Автор: Likus
-// 04.11.2026
+// 07.11.2026
 // ============================================================================
 
 using System;
@@ -27,6 +27,12 @@ namespace tdg_dash_studio.Services.Commands
         private readonly double _newWidth;
         private readonly double _newHeight;
         private readonly bool _resize;
+        private readonly IPivotElement? _pivotElement;
+        private readonly double _oldXc;
+        private readonly double _oldYc;
+        private readonly double _newXc;
+        private readonly double _newYc;
+        private readonly bool _setPivot;
 
         public string Description => string.IsNullOrEmpty(_oldId)
             ? $"Назначено изображение у \"{_element.Name}\""
@@ -40,7 +46,9 @@ namespace tdg_dash_studio.Services.Commands
             string oldId,
             string newId,
             double? naturalWidth,
-            double? naturalHeight)
+            double? naturalHeight,
+            double? pivotX = null,
+            double? pivotY = null)
         {
             _element = element ?? throw new ArgumentNullException(nameof(element));
             _imageElement = element as IImageAssetElement
@@ -58,6 +66,22 @@ namespace tdg_dash_studio.Services.Commands
 
             _newWidth = _resize ? naturalWidth!.Value : _oldWidth;
             _newHeight = _resize ? naturalHeight!.Value : _oldHeight;
+
+            _pivotElement = element as IPivotElement;
+            _setPivot = string.IsNullOrEmpty(_oldId) &&
+                        !string.IsNullOrEmpty(_newId) &&
+                        _pivotElement is not null &&
+                        pivotX.HasValue &&
+                        pivotY.HasValue;
+
+            if (_pivotElement is not null)
+            {
+                _oldXc = _pivotElement.Xc;
+                _oldYc = _pivotElement.Yc;
+            }
+
+            _newXc = _setPivot ? pivotX!.Value : _oldXc;
+            _newYc = _setPivot ? pivotY!.Value : _oldYc;
         }
 
         public void Execute()
@@ -69,6 +93,12 @@ namespace tdg_dash_studio.Services.Commands
                 _element.Width = _newWidth;
                 _element.Height = _newHeight;
             }
+
+            if (_setPivot && _pivotElement is not null)
+            {
+                _pivotElement.Xc = _newXc;
+                _pivotElement.Yc = _newYc;
+            }
         }
 
         public void Undo()
@@ -79,6 +109,12 @@ namespace tdg_dash_studio.Services.Commands
             {
                 _element.Width = _oldWidth;
                 _element.Height = _oldHeight;
+            }
+
+            if (_setPivot && _pivotElement is not null)
+            {
+                _pivotElement.Xc = _oldXc;
+                _pivotElement.Yc = _oldYc;
             }
         }
     }

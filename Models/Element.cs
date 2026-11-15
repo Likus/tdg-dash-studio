@@ -5,10 +5,11 @@
 // Хранит только общие свойства; всё специфичное — в наследниках.
 // 
 // Автор: Likus
-// 04.11.2026
+// 15.11.2026
 // ============================================================================
 
 using System;
+using System.Text.Json.Serialization;
 
 namespace tdg_dash_studio.Models
 {
@@ -35,6 +36,12 @@ namespace tdg_dash_studio.Models
         /// Тип элемента. Определяется наследником.
         /// </summary>
         public abstract ElementType Type { get; }
+
+        /// <summary>
+        /// Emoji-иконка типа для списков и палитр.
+        /// </summary>
+        [JsonIgnore]
+        public string TypeIcon => ElementTypeInfo.GetIcon(Type);
 
         /// <summary>
         /// Смысл координат X/Y у элемента.
@@ -65,7 +72,7 @@ namespace tdg_dash_studio.Models
         public double X
         {
             get => _x;
-            set => SetProperty(ref _x, value);
+            set => SetProperty(ref _x, RoundPixel(value));
         }
 
         /// <summary>
@@ -74,7 +81,7 @@ namespace tdg_dash_studio.Models
         public double Y
         {
             get => _y;
-            set => SetProperty(ref _y, value);
+            set => SetProperty(ref _y, RoundPixel(value));
         }
 
         /// <summary>
@@ -83,7 +90,7 @@ namespace tdg_dash_studio.Models
         public double Width
         {
             get => _width;
-            set => SetProperty(ref _width, value);
+            set => SetProperty(ref _width, RoundPixel(value));
         }
 
         /// <summary>
@@ -92,7 +99,7 @@ namespace tdg_dash_studio.Models
         public double Height
         {
             get => _height;
-            set => SetProperty(ref _height, value);
+            set => SetProperty(ref _height, RoundPixel(value));
         }
 
         /// <summary>
@@ -101,8 +108,30 @@ namespace tdg_dash_studio.Models
         public string EnableExpression
         {
             get => _enableExpression;
-            set => SetProperty(ref _enableExpression, value);
+            set
+            {
+                if (SetProperty(ref _enableExpression, value))
+                {
+                    OnPropertyChanged(nameof(IsEnabledByExpression));
+                    OnPropertyChanged(nameof(ListOpacity));
+                }
+            }
         }
+
+        /// <summary>
+        /// Активен ли элемент по текущему ENABLE.
+        /// LO считается выключенным состоянием.
+        /// </summary>
+        public bool IsEnabledByExpression =>
+            !string.Equals(
+                (EnableExpression ?? "").Trim(),
+                "LO",
+                StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Прозрачность элемента в списке: выключенные элементы приглушаются.
+        /// </summary>
+        public double ListOpacity => IsEnabledByExpression ? 1.0 : 0.35;
 
         /// <summary>
         /// Логическая группа элемента (поле GROUP в scr.txt).
@@ -112,5 +141,13 @@ namespace tdg_dash_studio.Models
             get => _group;
             set => SetProperty(ref _group, value);
         }
+
+        /// <summary>
+        /// Нативный формат хранит координаты и размеры целыми пикселями.
+        /// </summary>
+        protected static double RoundPixel(double value) =>
+            double.IsFinite(value)
+                ? Math.Round(value, MidpointRounding.AwayFromZero)
+                : 0;
     }
 }

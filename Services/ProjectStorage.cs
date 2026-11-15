@@ -5,7 +5,7 @@
 // Отвечает за сохранение/загрузку .tdgds (ZIP), автосейв, контрольные суммы.
 // 
 // Автор: Likus
-// 10.2026
+// 15.11.2026
 // ============================================================================
 
 using System;
@@ -14,6 +14,7 @@ using System.IO.Compression;
 using System.Text.Json;
 using System.Security.Cryptography;
 using System.Collections.Generic;
+using System.Threading;
 using tdg_dash_studio.Models;
 
 namespace tdg_dash_studio.Services
@@ -50,6 +51,8 @@ namespace tdg_dash_studio.Services
         /// </summary>
         public void InitializeWorkDirectory()
         {
+            CleanupOldWorkDirectories();
+
             Directory.CreateDirectory(_workDir);
             Directory.CreateDirectory(Path.Combine(_workDir, "assets", "images"));
             Directory.CreateDirectory(Path.Combine(_workDir, "assets", "fonts"));
@@ -57,15 +60,164 @@ namespace tdg_dash_studio.Services
 
         /// <summary>
         /// Полностью очищает рабочую папку.
-        /// Используется при создании нового проекта или загрузке другого.
+        /// Если файлы ещё заняты открытым проектом, папка сначала
+        /// переименовывается в резервную, а работа продолжается в новой.
+        /// Это не даёт одному занятому шрифту уронить создание/открытие проекта.
         /// </summary>
         public void ClearWorkDirectory()
         {
-            if (Directory.Exists(_workDir))
+            if (!Directory.Exists(_workDir))
             {
-                Directory.Delete(_workDir, recursive: true);
+                InitializeWorkDirectory();
+                return;
             }
+
+            ClearReadOnlyAttributes(_workDir);
+
+            if (TryDeleteDirectory(_workDir))
+            {
+                InitializeWorkDirectory();
+                return;
+            }
+
+            string parent = Path.GetDirectoryName(_workDir)
+                            ?? throw new IOException(
+                                "Не удалось определить папку для _work.");
+            string oldPath = Path.Combine(
+                parent,
+                $"{Path.GetFileName(_workDir)}.old-{DateTime.Now:yyyyMMddHHmmssfff}");
+
+            try
+            {
+                Directory.Move(_workDir, oldPath);
+            }
+            catch (Exception ex)
+            {
+                throw new IOException(
+                    "Не удалось очистить рабочую папку: файлы проекта " +
+                    "остаются занятыми.", ex);
+            }
+
             InitializeWorkDirectory();
+            TryDeleteDirectory(oldPath);
+        }
+
+        /// <summary>
+        /// Удаляет старые рабочие папки, оставшиеся после аварийной замены.
+        /// Занятые файлы будут удалены при следующем запуске.
+        /// </summary>
+        private void CleanupOldWorkDirectories()
+        {
+            string? parent = Path.GetDirectoryName(_workDir);
+            if (string.IsNullOrEmpty(parent) || !Directory.Exists(parent))
+                return;
+
+            string prefix = Path.GetFileName(_workDir) + ".old-";
+
+            try
+            {
+                foreach (string directory in Directory.GetDirectories(
+                             parent,
+                             prefix + "*"))
+                {
+                    TryDeleteDirectory(directory);
+                }
+            }
+            catch
+            {
+                // Уборка не должна мешать открытию проекта.
+            }
+        }
+
+        /// <summary>
+        /// Снимает атрибут ReadOnly с файлов и папок перед удалением.
+        /// File.Copy сохраняет атрибуты источника, а Directory.Delete
+        /// в .NET не удаляет папку, если внутри есть read-only файлы.
+        /// </summary>
+        private static void ClearReadOnlyAttributes(string path)
+        {
+            try
+            {
+                if (!Directory.Exists(path))
+                    return;
+
+                foreach (string file in Directory.EnumerateFiles(
+                             path,
+                             "*",
+                             SearchOption.AllDirectories))
+                {
+                    try
+                    {
+                        var attributes = File.GetAttributes(file);
+                        if ((attributes & FileAttributes.ReadOnly) != 0)
+                            File.SetAttributes(file, attributes & ~FileAttributes.ReadOnly);
+                    }
+                    catch
+                    {
+                        // Файл может быть занят: попытка удаления ниже
+                        // сама сообщит об этом.
+                    }
+                }
+
+                foreach (string directory in Directory.EnumerateDirectories(
+                             path,
+                             "*",
+                             SearchOption.AllDirectories))
+                {
+                    try
+                    {
+                        var attributes = File.GetAttributes(directory);
+                        if ((attributes & FileAttributes.ReadOnly) != 0)
+                            File.SetAttributes(directory, attributes & ~FileAttributes.ReadOnly);
+                    }
+                    catch
+                    {
+                        // См. выше.
+                    }
+                }
+
+                var rootAttributes = File.GetAttributes(path);
+                if ((rootAttributes & FileAttributes.ReadOnly) != 0)
+                    File.SetAttributes(path, rootAttributes & ~FileAttributes.ReadOnly);
+            }
+            catch
+            {
+                // Уборка атрибутов не должна скрывать исходную ошибку удаления.
+            }
+        }
+
+        /// <summary>
+        /// Пытается удалить папку несколько раз: файлы могут освободиться
+        /// с небольшой задержкой после закрытия вьюх и шрифтов.
+        /// </summary>
+        private static bool TryDeleteDirectory(string path)
+        {
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                try
+                {
+                    if (!Directory.Exists(path))
+                        return true;
+
+                    ClearReadOnlyAttributes(path);
+                    Directory.Delete(path, recursive: true);
+                    return true;
+                }
+                catch (IOException) when (attempt < 2)
+                {
+                    Thread.Sleep(100);
+                }
+                catch (UnauthorizedAccessException) when (attempt < 2)
+                {
+                    Thread.Sleep(100);
+                }
+                catch
+                {
+                    return false;
+                }
+            }
+
+            return !Directory.Exists(path);
         }
 
         /// <summary>
@@ -89,6 +241,7 @@ namespace tdg_dash_studio.Services
             }
             
             File.Copy(sourcePath, destPath, overwrite: false);
+            File.SetAttributes(destPath, FileAttributes.Normal);
             return relativePath;
         }
 
@@ -113,9 +266,10 @@ namespace tdg_dash_studio.Services
             }
             
             File.Copy(sourcePath, destPath, overwrite: false);
+            File.SetAttributes(destPath, FileAttributes.Normal);
             return relativePath;
         }
-    
+
         /// <summary>
         /// Сохраняет ProjectDocument в project.json внутри рабочей папки.
         /// </summary>
@@ -130,7 +284,27 @@ namespace tdg_dash_studio.Services
             };
             
             var json = JsonSerializer.Serialize(document, options);
-            File.WriteAllText(jsonPath, json);
+            WriteAtomic(jsonPath, tempPath => File.WriteAllText(tempPath, json));
+        }
+
+        /// <summary>
+        /// Атомарно записывает файл: сначала во временный .tmp, затем заменяет основной.
+        /// Временный файл удаляется в любом случае, чтобы не оставлять мусор.
+        /// </summary>
+        private static void WriteAtomic(string path, Action<string> write)
+        {
+            string tempPath = path + ".tmp";
+
+            try
+            {
+                write(tempPath);
+                File.Move(tempPath, path, overwrite: true);
+            }
+            finally
+            {
+                if (File.Exists(tempPath))
+                    File.Delete(tempPath);
+            }
         }
 
         /// <summary>
@@ -211,6 +385,11 @@ namespace tdg_dash_studio.Services
                 _loadWarnings.Add(
                     $"Проект создан в более новой версии формата ({metadata.Version}). Возможны ошибки отображения.");
             }
+            else if (fileVersion > appVersion)
+            {
+                _loadWarnings.Add(
+                    $"Проект создан в более новой минорной версии формата ({metadata.Version}). Неизвестные поля будут проигнорированы.");
+            }
             else if (fileVersion < appVersion)
             {
                 _loadWarnings.Add(
@@ -264,7 +443,7 @@ namespace tdg_dash_studio.Services
             
             lines.Sort();
             
-            File.WriteAllLines(checksumPath, lines);
+            WriteAtomic(checksumPath, tempPath => File.WriteAllLines(tempPath, lines));
         }
 
         /// <summary>
@@ -316,6 +495,7 @@ namespace tdg_dash_studio.Services
 
         /// <summary>
         /// Упаковывает рабочую папку в .tdgds.
+        /// Архив сначала создаётся во временном .tmp и только потом заменяет основной файл.
         /// Если файл уже существует, создаёт резервную копию (.bak) перед перезаписью.
         /// При ошибке записи автоматически восстанавливает бэкап.
         /// Контрольная сумма вычисляется внутри метода и удаляется из рабочей папки после упаковки.
@@ -328,11 +508,19 @@ namespace tdg_dash_studio.Services
             InitializeWorkDirectory();
 
             var backupPath = filePath + ".bak";
+            var tempPath = filePath + ".tmp";
             bool backupCreated = false;
 
             try
             {
                 CalculateChecksum();
+
+                if (File.Exists(tempPath))
+                {
+                    File.Delete(tempPath);
+                }
+
+                ZipFile.CreateFromDirectory(_workDir, tempPath);
 
                 if (File.Exists(filePath))
                 {
@@ -345,7 +533,7 @@ namespace tdg_dash_studio.Services
                     backupCreated = true;
                 }
 
-                ZipFile.CreateFromDirectory(_workDir, filePath);
+                File.Move(tempPath, filePath);
             }
             catch
             {
@@ -357,6 +545,11 @@ namespace tdg_dash_studio.Services
             }
             finally
             {
+                if (File.Exists(tempPath))
+                {
+                    File.Delete(tempPath);
+                }
+
                 var checksumPath = Path.Combine(_workDir, ChecksumFileName);
                 if (File.Exists(checksumPath))
                 {
@@ -382,6 +575,7 @@ namespace tdg_dash_studio.Services
             try
             {
                 ZipFile.ExtractToDirectory(filePath, _workDir);
+                ClearReadOnlyAttributes(_workDir);
 
                 bool isValid = VerifyChecksum();
 

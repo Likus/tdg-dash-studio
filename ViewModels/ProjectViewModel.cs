@@ -5,17 +5,22 @@
 // отслеживание изменений и загрузка последнего сеанса.
 // 
 // Автор: Likus
-// 04.11.2026
+// 14.11.2026
 // ============================================================================
 
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading.Tasks;
 using Avalonia.Platform.Storage;
 using tdg_dash_studio.Models;
+using tdg_dash_studio.Models.Logic;
 using tdg_dash_studio.Services;
+using tdg_dash_studio.Services.Fonts;
+using tdg_dash_studio.Services.Import;
 using tdg_dash_studio.Views.Components;
 
 namespace tdg_dash_studio.ViewModels
@@ -27,9 +32,11 @@ namespace tdg_dash_studio.ViewModels
     {
         private readonly EditorState _editor;
         private readonly AssetLibrary _assets;
+        private readonly LogicState _logic;
         private readonly DialogService _dialogService;
         private readonly NotificationService _notificationService;
         private readonly AutosaveService _autosave;
+        private readonly SessionStateService _sessionState;
         private readonly Func<ProjectDocument> _getSnapshot;
 
         private string? _currentProjectPath;
@@ -52,12 +59,14 @@ namespace tdg_dash_studio.ViewModels
         public ProjectViewModel(
             EditorState editor,
             AssetLibrary assets,
+            LogicState logic,
             DialogService dialogService,
             NotificationService notificationService,
             Func<ProjectDocument> getSnapshot)
         {
             _editor = editor ?? throw new ArgumentNullException(nameof(editor));
             _assets = assets ?? throw new ArgumentNullException(nameof(assets));
+            _logic = logic ?? throw new ArgumentNullException(nameof(logic));
             _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
             _notificationService = notificationService ?? throw new ArgumentNullException(nameof(notificationService));
             _getSnapshot = getSnapshot ?? throw new ArgumentNullException(nameof(getSnapshot));
@@ -67,6 +76,7 @@ namespace tdg_dash_studio.ViewModels
             var storage = new ProjectStorage();
             storage.InitializeWorkDirectory();
             _autosave  = new AutosaveService(storage, getSnapshot, TimeSpan.FromSeconds(0.6));
+            _sessionState = new SessionStateService();
 
             _editor.PropertyChanged += (_, e) =>
             {
@@ -75,6 +85,7 @@ namespace tdg_dash_studio.ViewModels
             };
             _editor.ElementsCollectionChanged += (_, _) => MarkAsDirty();
             _assets.AssetsChanged += (_, _) => MarkAsDirty();
+            _logic.Changed += (_, _) => MarkAsDirty();
         }
 
         /// <summary>
@@ -93,9 +104,25 @@ namespace tdg_dash_studio.ViewModels
         }
 
         /// <summary>
-        /// Заголовок главного окна с индикатором несохранённых изменений.
+        /// Имя файла открытого проекта или «Без имени» для нового проекта.
         /// </summary>
-        public string WindowTitle => IsDirty ? $"{AppInfo.Name} *" : AppInfo.Name;
+        public string ProjectFileName =>
+            string.IsNullOrEmpty(_currentProjectPath)
+                ? "Без имени"
+                : Path.GetFileName(_currentProjectPath);
+
+        /// <summary>
+        /// Заголовок главного окна: имя файла проекта и индикатор
+        /// несохранённых изменений.
+        /// </summary>
+        public string WindowTitle
+        {
+            get
+            {
+                string dirtyMark = IsDirty ? " *" : "";
+                return $"{AppInfo.Name} — {ProjectFileName}{dirtyMark}";
+            }
+        }
 
         /// <summary>
         /// Помечает проект как изменённый и запускает таймер автосейва.
@@ -124,16 +151,31 @@ namespace tdg_dash_studio.ViewModels
             if (IsDirty && !await _dialogService.ShowConfirmAsync("Создать новый проект", "Все несохранённые изменения будут потеряны. Продолжить?"))
                 return;
 
-            var storage = new ProjectStorage();
-            storage.ClearWorkDirectory();
-            _editor.Clear();
-            _assets.Clear();
-            
-            _currentProjectPath = null;
-            _createdAt = DateTimeOffset.UtcNow;
-            MarkAsClean();
-            History.Clear();
-            _notificationService.ShowSuccess("Создан новый проект");
+            try
+            {
+                // Сначала отпускаем шрифты и кэш текста: иначе Windows
+                // может не дать удалить файлы шрифтов открытого проекта.
+                _assets.ReleaseResources();
+                TextBitmapCache.Clear();
+
+                var storage = new ProjectStorage();
+                storage.ClearWorkDirectory();
+                _editor.Clear();
+                _assets.Clear();
+                _logic.Clear();
+                _logic.Reconcile(_editor.Elements);
+
+                RememberProjectPath(null);
+                _createdAt = DateTimeOffset.UtcNow;
+                MarkAsClean();
+                History.Clear();
+                _notificationService.ShowSuccess("Создан новый проект");
+            }
+            catch (Exception ex)
+            {
+                _notificationService.ShowError(
+                    $"Не удалось создать новый проект: {ex.Message}");
+            }
         }
 
         /// <summary>
@@ -151,6 +193,11 @@ namespace tdg_dash_studio.ViewModels
             try
             {
                 _notificationService.ShowInfo("Загрузка проекта...");
+
+                // Освобождаем файлы текущего проекта до очистки _work/.
+                _assets.ReleaseResources();
+                TextBitmapCache.Clear();
+
                 var storage = new ProjectStorage();
                 bool isChecksumValid = await Task.Run(() => storage.LoadFromFile(filePath));
                 var document = storage.LoadProjectJson();
@@ -158,6 +205,7 @@ namespace tdg_dash_studio.ViewModels
                 if (document != null)
                 {
                     LoadFromDocument(document, filePath);
+                    RememberProjectPath(filePath);
 
                     if (isChecksumValid)
                     {
@@ -184,6 +232,128 @@ namespace tdg_dash_studio.ViewModels
         }
 
         /// <summary>
+        /// Импортирует проект Dash7 из scr.txt в новый проект.
+        /// Текущий проект заменяется, исходные файлы только читаются.
+        /// </summary>
+        public async Task ImportProjectAsync()
+        {
+            if (IsDirty && !await _dialogService.ShowConfirmAsync(
+                    "Импорт проекта",
+                    "Текущий проект будет заменён импортированным. Продолжить?"))
+            {
+                return;
+            }
+
+            var filters = new FilePickerFileType[]
+            {
+                new("scr.txt") { Patterns = new[] { "scr.txt", "*.txt" } }
+            };
+
+            string? scrPath = await _dialogService.ShowOpenFileDialogAsync(
+                "Импорт проекта Dash7",
+                filters);
+
+            if (string.IsNullOrEmpty(scrPath))
+                return;
+
+            try
+            {
+                _notificationService.ShowInfo("Импорт проекта...");
+
+                string? systemDirectory = Path.GetDirectoryName(scrPath);
+                var importer = new ScrImportService();
+                ScrImportResult result = await Task.Run(() =>
+                    importer.ImportFile(scrPath, systemDirectory));
+
+                if (result.HasErrors &&
+                    !await _dialogService.ShowConfirmAsync(
+                        "Импорт с ошибками",
+                        "В файле есть ошибки разбора. Импортировать доступные данные?"))
+                {
+                    return;
+                }
+
+                var projectImporter = new ScrProjectImporter();
+                var resourceDiagnostics = projectImporter.Apply(
+                    result,
+                    systemDirectory,
+                    _editor,
+                    _assets,
+                    _logic,
+                    new ProjectStorage(),
+                    GetSnapshot);
+
+                foreach (var diagnostic in resourceDiagnostics)
+                {
+                    if (!result.Diagnostics.Any(item =>
+                            item.Message == diagnostic.Message))
+                    {
+                        result.Diagnostics.Add(diagnostic);
+                    }
+                }
+
+                RememberProjectPath(null);
+                _createdAt = DateTimeOffset.UtcNow;
+                MarkAsDirty();
+                History.Clear();
+
+                string header = result.HasErrors
+                    ? "Импорт завершён с ошибками"
+                    : "Импорт завершён";
+
+                _notificationService.ShowSuccess(
+                    $"Импортирован проект: {result.Elements.Count} элементов, " +
+                    $"{result.Assets.Images.Count} изображений.");
+
+                await _dialogService.ShowReportAsync(
+                    "Импорт проекта",
+                    header,
+                    BuildImportReport(scrPath, result));
+            }
+            catch (Exception ex)
+            {
+                _notificationService.ShowError($"Ошибка импорта: {ex.Message}");
+            }
+        }
+
+        private static string BuildImportReport(
+            string scrPath,
+            ScrImportResult result)
+        {
+            var builder = new StringBuilder();
+            builder.AppendLine($"Файл: {scrPath}");
+            builder.AppendLine($"Версия: {result.Version ?? "—"}");
+            builder.AppendLine($"Изображений: {result.Assets.Images.Count}");
+            builder.AppendLine($"Цветов: {result.Assets.Colors.Count}");
+            builder.AppendLine($"Шрифтов: {result.Assets.Fonts.Count}");
+            builder.AppendLine($"Элементов: {result.Elements.Count}");
+            builder.AppendLine(
+                $"Нод логики: {result.Logic?.Nodes.Count ?? 0}");
+            builder.AppendLine($"Предупреждений: {result.WarningCount}");
+            builder.AppendLine(
+                $"Ошибок: {result.Diagnostics.Count(item => item.IsError)}");
+
+            if (result.Diagnostics.Count > 0)
+            {
+                builder.AppendLine();
+                builder.AppendLine("Сообщения:");
+
+                foreach (var item in result.Diagnostics
+                             .OrderBy(item => item.LineNumber)
+                             .ThenBy(item => item.Message))
+                {
+                    string kind = item.IsError ? "Ошибка" : "Предупреждение";
+                    string line = item.LineNumber > 0
+                        ? $"Строка {item.LineNumber}: "
+                        : "";
+                    builder.AppendLine($"{kind}: {line}{item.Message}");
+                }
+            }
+
+            return builder.ToString().TrimEnd();
+        }
+
+        /// <summary>
         /// Сохраняет текущий проект (или вызывает SaveProjectAsAsync, если путь не задан).
         /// </summary>
         public async Task SaveProjectAsync()
@@ -205,8 +375,8 @@ namespace tdg_dash_studio.ViewModels
             var filePath = await _dialogService.ShowSaveFileDialogAsync("Сохранить проект как", AppInfo.ProjectFileExtension, filters);
             if (string.IsNullOrEmpty(filePath)) return;
 
-            _currentProjectPath = filePath;
-            await ExecuteSaveAsync(_currentProjectPath);
+            SetCurrentProjectPath(filePath);
+            await ExecuteSaveAsync(filePath);
         }
 
         /// <summary>
@@ -247,6 +417,13 @@ namespace tdg_dash_studio.ViewModels
                     if (hasElements || hasAssets)
                     {
                         LoadFromDocument(document, null);
+
+                        // Восстанавливаем путь к файлу, чтобы «Сохранить»
+                        // перезаписывал открытый ранее проект без диалога.
+                        string? lastPath = _sessionState.LoadLastProjectPath();
+                        if (!string.IsNullOrEmpty(lastPath) && File.Exists(lastPath))
+                            SetCurrentProjectPath(lastPath);
+
                         _notificationService.ShowInfo("Загружен последний сеанс работы");
 
                         foreach (var warning in storage.LoadWarnings)
@@ -268,7 +445,9 @@ namespace tdg_dash_studio.ViewModels
 
             _editor.Clear();
             _assets.Clear();
-            _currentProjectPath = null;
+            RememberProjectPath(null);
+            _logic.Clear();
+            _logic.Reconcile(_editor.Elements);
             _createdAt = DateTimeOffset.UtcNow;
             MarkAsClean();
             _notificationService.ShowInfo("Создан новый пустой проект");
@@ -276,29 +455,65 @@ namespace tdg_dash_studio.ViewModels
 
         private void LoadFromDocument(ProjectDocument document, string? filePath)
         {
-            _editor.Clear();
-            _assets.Clear();
+            _logic.BeginLoad();
 
-            if (document.Assets != null)
+            try
             {
-                if (document.Assets.Images != null) foreach (var img in document.Assets.Images) _assets.AddImage(img);
-                if (document.Assets.Colors != null) foreach (var col in document.Assets.Colors) _assets.AddColor(col);
-                if (document.Assets.Fonts != null) foreach (var font in document.Assets.Fonts) _assets.AddFont(font);
+                _editor.Clear();
+                _assets.Clear();
+
+                if (document.Assets != null)
+                {
+                    if (document.Assets.Images != null) foreach (var img in document.Assets.Images) _assets.AddImage(img);
+                    if (document.Assets.Colors != null) foreach (var col in document.Assets.Colors) _assets.AddColor(col);
+                    if (document.Assets.Fonts != null) foreach (var font in document.Assets.Fonts) _assets.AddFont(font);
+                }
+
+                if (document.Elements != null)
+                {
+                    foreach (var element in document.Elements) _editor.AddElement(element);
+                }
+            }
+            finally
+            {
+                _logic.EndLoad();
             }
 
-            if (document.Elements != null)
-            {
-                foreach (var element in document.Elements) _editor.AddElement(element);
-            }
-
-            _currentProjectPath = filePath;
+            ElementAutoSizeService.Fit(_editor.Elements, _assets);
+            _logic.LoadFromDocument(document.Logic, _editor.Elements);
+            SetCurrentProjectPath(filePath);
 
             if (DateTimeOffset.TryParse(document.Metadata?.CreatedAt, out var createdAt))
                 _createdAt = createdAt;
             else
                 _createdAt = DateTimeOffset.UtcNow;
 
+            // Команды прошлого проекта не должны откатывать элементы
+            // только что открытого проекта.
+            History.Clear();
             MarkAsClean();
+        }
+
+        /// <summary>
+        /// Обновляет путь к файлу проекта и заголовок окна.
+        /// </summary>
+        private void SetCurrentProjectPath(string? filePath)
+        {
+            if (string.Equals(_currentProjectPath, filePath, StringComparison.Ordinal))
+                return;
+
+            _currentProjectPath = filePath;
+            OnPropertyChanged(nameof(ProjectFileName));
+            OnPropertyChanged(nameof(WindowTitle));
+        }
+
+        /// <summary>
+        /// Обновляет путь к проекту и запоминает его между запусками.
+        /// </summary>
+        private void RememberProjectPath(string? filePath)
+        {
+            SetCurrentProjectPath(filePath);
+            _sessionState.SaveLastProjectPath(filePath);
         }
 
         private async Task ExecuteSaveAsync(string filePath)
@@ -313,6 +528,7 @@ namespace tdg_dash_studio.ViewModels
                 await Task.Run(() => storage.SaveToFile(filePath));
                 
                 MarkAsClean();
+                _sessionState.SaveLastProjectPath(filePath);
                 _notificationService.ShowSuccess($"Проект сохранён: {Path.GetFileName(filePath)}");
             }
             catch (Exception ex)

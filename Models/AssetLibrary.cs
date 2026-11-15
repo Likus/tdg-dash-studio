@@ -9,7 +9,7 @@
 // копирует только те файлы, что присутствуют в коллекциях.
 //
 // Автор: Likus
-// 04.11.2026
+// 12.11.2026
 // ============================================================================
 
 using System;
@@ -219,6 +219,16 @@ namespace tdg_dash_studio.Models
             foreach (var fnt in unusedFonts) _fonts.Remove(fnt);
 
             return (unusedImages.Count, unusedColors.Count, unusedFonts.Count);
+        }
+
+        /// <summary>
+        /// Освобождает файловые ресурсы ассетов, которые могут держать
+        /// рабочую папку занятой. Вызывать перед очисткой `_work/`.
+        /// </summary>
+        public void ReleaseResources()
+        {
+            foreach (var font in _fonts)
+                font.Release();
         }
 
         /// <summary>

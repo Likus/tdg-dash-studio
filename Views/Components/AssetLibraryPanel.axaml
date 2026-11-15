@@ -50,7 +50,10 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal" Spacing="8" Margin="4">
-                                    <TextBlock Text="Aa" FontSize="20" Foreground="White" Width="32" TextAlignment="Center"/>
+                                    <Image Source="{Binding PreviewImage}"
+                                           Width="32"
+                                           Height="24"
+                                           Stretch="Uniform"/>
                                     <TextBlock Text="{Binding FileName}" VerticalAlignment="Center" Foreground="White"/>
                                 </StackPanel>
                             </DataTemplate>
@@ -62,7 +65,10 @@
             
         </TabControl>
 
-        <Button Grid.Row="1" Content="Удалить выбранный" Margin="4,8,4,4" Click="OnRemoveClick" 
-                IsEnabled="{Binding HasSelectedAsset}"/>
+        <StackPanel Grid.Row="1" Spacing="4" Margin="4,8,4,4">
+            <Button Content="Удалить выбранный" Click="OnRemoveClick"
+                    IsEnabled="{Binding HasSelectedAsset}"/>
+            <Button Content="Удалить неиспользуемые" Click="OnRemoveUnusedClick"/>
+        </StackPanel>
     </Grid>
 </UserControl>

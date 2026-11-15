@@ -5,7 +5,7 @@
 // SlideIn при появлении, FadeOut по сигналу IsClosing от сервиса.
 // 
 // Автор: Likus
-// 10.2026
+// 15.11.2026
 // ============================================================================
 
 using System;
@@ -31,6 +31,12 @@ namespace tdg_dash_studio.Views.Components
 
             var border = this.FindControl<Border>("RootBorder");
             _slide = border?.RenderTransform as TranslateTransform;
+
+            if (border is not null)
+            {
+                border.PointerEntered += (_, _) => _notification?.RequestPause();
+                border.PointerExited += (_, _) => _notification?.RequestResume();
+            }
         }
 
         protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -59,6 +65,7 @@ namespace tdg_dash_studio.Views.Components
         protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
         {
             _attached = false;
+            _notification?.RequestResume();
             SyncModelSubscription();
             base.OnDetachedFromVisualTree(e);
         }

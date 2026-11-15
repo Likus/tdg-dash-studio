@@ -4,13 +4,13 @@
 // Бар из двух изображений: фон и заливка.
 // 
 // Автор: Likus
-// 04.11.2026
+// 07.11.2026
 // ============================================================================
 
 namespace tdg_dash_studio.Models
 {
     /// <summary>
-    /// Бар BAR_L.
+    /// Бар BAR_L: фоновое изображение и заливка поверх него.
     /// </summary>
     public sealed class BarLElement : Element, IRangeInput
     {
@@ -20,6 +20,9 @@ namespace tdg_dash_studio.Models
         private double _firstInput;
         private double _lastInput = 100;
         private string _input = "";
+        private double _previewInput;
+        private double _fillWidth;
+        private double _fillHeight;
 
         /// <inheritdoc />
         public override ElementType Type => ElementType.BarL;
@@ -70,6 +73,33 @@ namespace tdg_dash_studio.Models
         {
             get => _input;
             set => SetProperty(ref _input, value);
+        }
+
+        /// <summary>
+        /// Тестовый вход для предпросмотра заполнения.
+        /// </summary>
+        public double PreviewInput
+        {
+            get => _previewInput;
+            set => SetProperty(ref _previewInput, value);
+        }
+
+        /// <summary>
+        /// Ширина изображения заливки. Фон масштабируется по Width элемента.
+        /// </summary>
+        public double FillWidth
+        {
+            get => _fillWidth;
+            set => SetProperty(ref _fillWidth, value);
+        }
+
+        /// <summary>
+        /// Высота изображения заливки. Фон масштабируется по Height элемента.
+        /// </summary>
+        public double FillHeight
+        {
+            get => _fillHeight;
+            set => SetProperty(ref _fillHeight, value);
         }
     }
 }

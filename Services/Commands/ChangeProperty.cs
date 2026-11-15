@@ -6,10 +6,11 @@
 // даже если SelectedElement изменился между Execute и Undo.
 // 
 // Автор: Likus
-// 31.10.2026
+// 14.11.2026
 // ============================================================================
 
 using System;
+using System.Collections.Generic;
 using tdg_dash_studio.Models;
 using tdg_dash_studio.Services;
 
@@ -28,6 +29,10 @@ namespace tdg_dash_studio.Services.Commands
         private readonly string _propertyName;
 
         public string Description => $"Изменено \"{_propertyName}\" у \"{_targetElement.Name}\"";
+
+        /// <inheritdoc />
+        public bool IsNoOp =>
+            EqualityComparer<T>.Default.Equals(_oldValue, _newValue);
 
         /// <summary>
         /// Создаёт команду изменения свойства.

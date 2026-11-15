@@ -5,7 +5,7 @@
 // Отображает рамку с 8 маркерами ресайза и 1 маркером поворота.
 // 
 // Автор: Likus
-// 04.11.2026
+// 07.11.2026
 // ============================================================================
 
 using System;
@@ -24,6 +24,8 @@ namespace tdg_dash_studio.Views.Components
     {
         public List<Border> Handles { get; } = new();
         public Border RotateHandle { get; private set;} = null!;
+
+        private double _handleInset;
 
         /// <summary>
         /// Конструктор без параметров, требуемый для использования в XAML.
@@ -50,31 +52,76 @@ namespace tdg_dash_studio.Views.Components
         }
 
         /// <summary>
+        /// Сдвигает маркеры относительно края рамки.
+        /// Положительное значение — внутрь, отрицательное — наружу.
+        /// </summary>
+        public void SetHandleInset(double inset)
+        {
+            _handleInset = inset;
+        }
+
+        /// <summary>
+        /// Меняет цвет рамки и маркеров.
+        /// </summary>
+        public void SetAccent(Color color)
+        {
+            var brush = new SolidColorBrush(color);
+            FrameBorder.BorderBrush = brush;
+
+            foreach (var handle in Handles)
+                handle.BorderBrush = brush;
+
+            RotateHandle.BorderBrush = brush;
+        }
+
+        /// <summary>
         /// Обновляет размер и поворот рамки выделения.
         /// Позиция (X, Y) задаётся извне через Canvas.SetLeft / Canvas.SetTop для самого UserControl.
         /// </summary>
-        public void UpdatePosition(double width, double height, double rotation)
+        /// <param name="pivotLocal">
+        /// Точка вращения внутри рамки (например, XC/YC у ARROW).
+        /// Если не задана, вращение идёт вокруг центра рамки.
+        /// </param>
+        public void UpdatePosition(
+            double width,
+            double height,
+            double rotation,
+            Point? pivotLocal = null)
         {
             this.Width = width;
             this.Height = height;
 
             this.RenderTransform = new RotateTransform(rotation);
-            this.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
+
+            if (pivotLocal is { } pivot && width > 0 && height > 0)
+            {
+                this.RenderTransformOrigin = new RelativePoint(
+                    pivot.X / width,
+                    pivot.Y / height,
+                    RelativeUnit.Relative);
+            }
+            else
+            {
+                this.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
+            }
 
             FrameBorder.Width = width;
             FrameBorder.Height = height;
 
             double hw = 10, hh = 10;
+            double insetX = Math.Min(_handleInset, width / 3.0);
+            double insetY = Math.Min(_handleInset, height / 3.0);
+
             var positions = new[]
             {
-                new Point(-hw/2, -hh/2),
-                new Point(width/2 - hw/2, -hh/2),
-                new Point(width - hw/2, -hh/2),
-                new Point(width - hw/2, height/2 - hh/2),
-                new Point(width - hw/2, height - hh/2),
-                new Point(width/2 - hw/2, height - hh/2),
-                new Point(-hw/2, height - hh/2),
-                new Point(-hw/2, height/2 - hh/2)
+                new Point(-hw/2 + insetX, -hh/2 + insetY),
+                new Point(width/2 - hw/2, -hh/2 + insetY),
+                new Point(width - hw/2 - insetX, -hh/2 + insetY),
+                new Point(width - hw/2 - insetX, height/2 - hh/2),
+                new Point(width - hw/2 - insetX, height - hh/2 - insetY),
+                new Point(width/2 - hw/2, height - hh/2 - insetY),
+                new Point(-hw/2 + insetX, height - hh/2 - insetY),
+                new Point(-hw/2 + insetX, height/2 - hh/2)
             };
 
             for (int i = 0; i < 8; i++)
