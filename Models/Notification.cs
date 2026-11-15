@@ -4,7 +4,7 @@
 // Модель уведомления для системы тостов.
 // 
 // Автор: Likus
-// 10.2026
+// 15.11.2026
 // ============================================================================
 
 using System;
@@ -53,6 +53,16 @@ namespace tdg_dash_studio.Models
         /// </summary>
         public event EventHandler? CloseRequested;
 
+        /// <summary>
+        /// Курсор наведён на уведомление: таймер жизни нужно приостановить.
+        /// </summary>
+        public event EventHandler? PauseRequested;
+
+        /// <summary>
+        /// Курсор ушёл с уведомления: таймер жизни продолжается.
+        /// </summary>
+        public event EventHandler? ResumeRequested;
+
         public Notification(string message, NotificationType type)
         {
             Message = message;
@@ -63,5 +73,15 @@ namespace tdg_dash_studio.Models
         /// Запрашивает закрытие уведомления у сервиса.
         /// </summary>
         public void RequestClose() => CloseRequested?.Invoke(this, EventArgs.Empty);
+
+        /// <summary>
+        /// Приостанавливает таймер жизни, пока курсор на уведомлении.
+        /// </summary>
+        public void RequestPause() => PauseRequested?.Invoke(this, EventArgs.Empty);
+
+        /// <summary>
+        /// Возобновляет таймер жизни после ухода курсора.
+        /// </summary>
+        public void RequestResume() => ResumeRequested?.Invoke(this, EventArgs.Empty);
     }
 }

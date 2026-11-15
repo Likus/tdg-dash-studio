@@ -6,7 +6,7 @@
 // команды возвращает в диагностику, не теряя остальные данные.
 // 
 // Автор: Likus
-// 14.11.2026
+// 15.11.2026
 // ============================================================================
 
 using System;
@@ -51,6 +51,12 @@ namespace tdg_dash_studio.Services.Import
         private void ImportLine(ScrStatement statement)
         {
             string command = statement.Command.Trim();
+
+            if (command.Equals("WIFI_SETUP", StringComparison.OrdinalIgnoreCase))
+            {
+                ImportWifi(statement);
+                return;
+            }
 
             if (command.Equals("LOGGER_SETUP", StringComparison.OrdinalIgnoreCase))
             {
@@ -127,13 +133,39 @@ namespace tdg_dash_studio.Services.Import
             Warn(statement, $"Логическая команда {command} пока не импортируется.");
         }
 
+        private void ImportWifi(ScrStatement statement)
+        {
+            var node = _logic.Nodes.FirstOrDefault(item =>
+                item.Kind == LogicNodeKind.Wifi);
+
+            if (node is null)
+                node = AddNode(LogicNodeKind.Wifi, statement);
+            else
+                Warn(statement, "Повторный WIFI_SETUP: используется первый.");
+
+            foreach (var definition in WifiCatalog.Fields)
+            {
+                string? value = Field(statement, definition.Key);
+                if (value is null)
+                    continue;
+
+                var field = node.Fields.FirstOrDefault(item =>
+                    item.Key == definition.Key);
+
+                if (field is not null)
+                    field.Value = value.Trim();
+            }
+
+            WifiCatalog.EnsureFields(node);
+        }
+
         private void ImportLoggerSetup(ScrStatement statement)
         {
             var node = _logic.Nodes.FirstOrDefault(item =>
                 item.Kind == LogicNodeKind.LoggerSetup);
 
             if (node is null)
-                node = AddNode(LogicNodeKind.LoggerSetup);
+                node = AddNode(LogicNodeKind.LoggerSetup, statement);
             else
                 Warn(statement, "Повторный LOGGER_SETUP: используется первый.");
 
@@ -153,7 +185,7 @@ namespace tdg_dash_studio.Services.Import
 
         private void ImportLoggerItem(ScrStatement statement)
         {
-            var node = AddNode(LogicNodeKind.LoggerItem);
+            var node = AddNode(LogicNodeKind.LoggerItem, statement);
 
             foreach (var key in new[]
                      {
@@ -207,7 +239,7 @@ namespace tdg_dash_studio.Services.Import
 
             if (node is null)
             {
-                node = AddNode(LogicNodeKind.Dash);
+                node = AddNode(LogicNodeKind.Dash, statement);
                 _logic.SetDashSignal(node, normalized);
             }
             else
@@ -240,7 +272,7 @@ namespace tdg_dash_studio.Services.Import
 
             if (node is null)
             {
-                node = AddNode(kind);
+                node = AddNode(kind, statement);
                 var channelField = node.Fields.FirstOrDefault(field =>
                     field.Key == CanChannelCatalog.ChannelKey);
                 string channelError = "";
@@ -290,7 +322,7 @@ namespace tdg_dash_studio.Services.Import
 
             if (node is null)
             {
-                node = AddNode(LogicNodeKind.Axis);
+                node = AddNode(LogicNodeKind.Axis, statement);
                 var numberField = node.Fields.FirstOrDefault(field =>
                     field.Key == AxisCatalog.NumberKey);
                 string error = "";
@@ -334,7 +366,7 @@ namespace tdg_dash_studio.Services.Import
 
             if (node is null)
             {
-                node = AddNode(LogicNodeKind.Convert);
+                node = AddNode(LogicNodeKind.Convert, statement);
                 var numberField = node.Fields.FirstOrDefault(field =>
                     field.Key == ConvertCatalog.NumberKey);
                 string error = "";
@@ -368,7 +400,7 @@ namespace tdg_dash_studio.Services.Import
 
         private void ImportCompare(ScrStatement statement, int number)
         {
-            var node = GetOrCreateGate(LogicNodeKind.Compare, number);
+            var node = GetOrCreateGate(LogicNodeKind.Compare, number, statement);
             var bare = BareValues(statement).ToList();
             string expression = bare.FirstOrDefault() ?? (statement.Value ?? "").Trim();
 
@@ -404,7 +436,7 @@ namespace tdg_dash_studio.Services.Import
             LogicNodeKind kind,
             int number)
         {
-            var node = GetOrCreateGate(kind, number);
+            var node = GetOrCreateGate(kind, number, statement);
             var inputs = BareValues(statement).ToList();
 
             if (inputs.Count < GateCatalog.MinInputs)
@@ -435,7 +467,7 @@ namespace tdg_dash_studio.Services.Import
 
         private void ImportNot(ScrStatement statement, int number)
         {
-            var node = GetOrCreateGate(LogicNodeKind.Not, number);
+            var node = GetOrCreateGate(LogicNodeKind.Not, number, statement);
             string input = BareValues(statement).FirstOrDefault() ??
                            (statement.Value ?? "").Trim();
 
@@ -450,7 +482,7 @@ namespace tdg_dash_studio.Services.Import
 
         private void ImportCheckBit(ScrStatement statement, int number)
         {
-            var node = GetOrCreateGate(LogicNodeKind.CheckBit, number);
+            var node = GetOrCreateGate(LogicNodeKind.CheckBit, number, statement);
             string? bit = Field(statement, "BIT");
 
             if (!string.IsNullOrWhiteSpace(bit))
@@ -463,7 +495,10 @@ namespace tdg_dash_studio.Services.Import
                 "INPUT");
         }
 
-        private LogicNode GetOrCreateGate(LogicNodeKind kind, int number)
+        private LogicNode GetOrCreateGate(
+            LogicNodeKind kind,
+            int number,
+            ScrStatement statement)
         {
             var node = _logic.Nodes.FirstOrDefault(item =>
                 item.Kind == kind &&
@@ -472,7 +507,7 @@ namespace tdg_dash_studio.Services.Import
             if (node is not null)
                 return node;
 
-            node = AddNode(kind);
+            node = AddNode(kind, statement);
             var field = node.Fields.FirstOrDefault(item =>
                 item.Key == GateCatalog.NumberKey);
 
@@ -602,10 +637,14 @@ namespace tdg_dash_studio.Services.Import
             }
         }
 
-        private LogicNode AddNode(LogicNodeKind kind)
+        private LogicNode AddNode(LogicNodeKind kind, ScrStatement statement)
         {
             var node = _logic.AddInputNode(kind, NextX(), NextY());
             _nodeIndex++;
+
+            if (!string.IsNullOrWhiteSpace(statement.TrailingComment))
+                node.DisplayName = statement.TrailingComment.Trim();
+
             return node;
         }
 

@@ -5,7 +5,7 @@
 // Хранит только общие свойства; всё специфичное — в наследниках.
 // 
 // Автор: Likus
-// 14.11.2026
+// 15.11.2026
 // ============================================================================
 
 using System;
@@ -145,7 +145,7 @@ namespace tdg_dash_studio.Models
         /// <summary>
         /// Нативный формат хранит координаты и размеры целыми пикселями.
         /// </summary>
-        private static double RoundPixel(double value) =>
+        protected static double RoundPixel(double value) =>
             double.IsFinite(value)
                 ? Math.Round(value, MidpointRounding.AwayFromZero)
                 : 0;

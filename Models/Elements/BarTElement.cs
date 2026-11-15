@@ -4,7 +4,7 @@
 // Горизонтальный или вертикальный бар с перемещаемой картинкой.
 // 
 // Автор: Likus
-// 14.11.2026
+// 15.11.2026
 // ============================================================================
 
 using System;
@@ -152,7 +152,7 @@ namespace tdg_dash_studio.Models
             get => _imageRotation;
             set
             {
-                if (SetProperty(ref _imageRotation, value))
+                if (SetProperty(ref _imageRotation, RoundPixel(value)))
                     UpdateBounds();
             }
         }

@@ -7,7 +7,7 @@
 // появятся вместе с этими нодами.
 // 
 // Автор: Likus
-// 14.11.2026
+// 15.11.2026
 // ============================================================================
 
 using System;
@@ -44,7 +44,19 @@ namespace tdg_dash_studio.Services.Export
             {
                 string? expression = logic.GetDashWriterExpression(signal);
                 if (expression is not null)
-                    lines.Add($"{signal}={expression};");
+                {
+                    string dashLine = $"{signal}={expression};";
+                    var dashNode = logic.Nodes.FirstOrDefault(node =>
+                        node.Kind == LogicNodeKind.Dash &&
+                        string.Equals(
+                            LogicState.GetDashSignal(node),
+                            signal,
+                            StringComparison.OrdinalIgnoreCase));
+
+                    lines.Add(dashNode is null
+                        ? dashLine
+                        : WithDisplayName(dashLine, dashNode));
+                }
             }
 
             var exportedCanChannels = new HashSet<(LogicNodeKind, int)>();
@@ -52,6 +64,7 @@ namespace tdg_dash_studio.Services.Export
             var exportedConverts = new HashSet<int>();
             var exportedGates = new HashSet<(LogicNodeKind, int)>();
             bool loggerSetupExported = false;
+            bool wifiExported = false;
 
             foreach (var node in logic.Nodes
                          .Where(node => !node.IsFixed)
@@ -96,7 +109,7 @@ namespace tdg_dash_studio.Services.Export
                         continue;
 
                     exportedConverts.Add(number);
-                    lines.Add(convertLine);
+                    lines.Add(WithDisplayName(convertLine, node));
                     continue;
                 }
 
@@ -111,11 +124,14 @@ namespace tdg_dash_studio.Services.Export
                         continue;
 
                     exportedGates.Add(key);
-                    lines.Add(gateLine);
+                    lines.Add(WithDisplayName(gateLine, node));
                     continue;
                 }
 
                 if (node.Kind == LogicNodeKind.LoggerSetup && loggerSetupExported)
+                    continue;
+
+                if (node.Kind == LogicNodeKind.Wifi && wifiExported)
                     continue;
 
                 string? line = BuildNodeLine(logic, node);
@@ -125,10 +141,35 @@ namespace tdg_dash_studio.Services.Export
                 if (node.Kind == LogicNodeKind.LoggerSetup)
                     loggerSetupExported = true;
 
-                lines.Add(line);
+                if (node.Kind == LogicNodeKind.Wifi)
+                    wifiExported = true;
+
+                lines.Add(WithDisplayName(line, node));
             }
 
             return lines;
+        }
+
+        /// <summary>
+        /// Добавляет к строке логики имя ноды как комментарий.
+        /// </summary>
+        private static string WithDisplayName(string line, LogicNode node)
+        {
+            string name = SanitizeComment(LogicState.GetDisplayName(node));
+            return name.Length == 0 ? line : $"{line} // {name}";
+        }
+
+        private static string SanitizeComment(string? name)
+        {
+            string value = (name ?? "")
+                .Replace("\r", " ")
+                .Replace("\n", " ")
+                .Trim();
+
+            while (value.Contains("  ", StringComparison.Ordinal))
+                value = value.Replace("  ", " ", StringComparison.Ordinal);
+
+            return value;
         }
 
         /// <summary>
@@ -269,6 +310,7 @@ namespace tdg_dash_studio.Services.Export
             LogicNodeKind.Axis => BuildAxisLine(node),
             LogicNodeKind.LoggerSetup => BuildLoggerSetupLine(logic, node),
             LogicNodeKind.LoggerItem => BuildLoggerItemLine(logic, node),
+            LogicNodeKind.Wifi => WifiCatalog.FormatLine(node),
             _ => null
         };
 

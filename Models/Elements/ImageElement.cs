@@ -4,7 +4,7 @@
 // Статичное изображение без тонировки.
 // 
 // Автор: Likus
-// 04.11.2026
+// 15.11.2026
 // ============================================================================
 
 namespace tdg_dash_studio.Models
@@ -35,7 +35,7 @@ namespace tdg_dash_studio.Models
         public double Rotation
         {
             get => _rotation;
-            set => SetProperty(ref _rotation, value);
+            set => SetProperty(ref _rotation, RoundPixel(value));
         }
     }
 }

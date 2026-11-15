@@ -5,7 +5,7 @@
 // и связи между ними.
 // 
 // Автор: Likus
-// 14.11.2026
+// 15.11.2026
 // ============================================================================
 
 using System;
@@ -63,6 +63,9 @@ namespace tdg_dash_studio.Models.Logic
 
         /// <summary>Ключ поля GPS-сигнала.</summary>
         public const string GpsSignalFieldKey = "signal";
+
+        /// <summary>Ключ поля сигнала аварии ALARM_*.</summary>
+        public const string AlarmSignalFieldKey = "signal";
 
         private readonly Dictionary<string, Element> _elementsById = new();
         private bool _suppressChanged;
@@ -241,6 +244,7 @@ namespace tdg_dash_studio.Models.Logic
                 Title = node.Title,
                 X = node.X + 24,
                 Y = node.Y + 24,
+                HasManualPosition = node.HasManualPosition,
                 IsFixed = false
             };
 
@@ -308,7 +312,7 @@ namespace tdg_dash_studio.Models.Logic
             if (WouldCreateCycle(source, target))
                 return;
 
-            if (GetSharedInputConnection(target, targetPort.Id) is not null)
+            if (IsInputBlockedByOtherInstance(target, targetPort.Id))
                 return;
 
             var targetGroupIds = GetSharedGroupIds(target);
@@ -1138,14 +1142,7 @@ namespace tdg_dash_studio.Models.Logic
                 return CreateInputNode(LogicNodeKind.IgnitionSt, x, y, 1);
 
             if (NativeSignalCatalog.IsAlarm(expression))
-            {
-                return CreateNativeSignalNode(
-                    LogicNodeKind.AlarmSignal,
-                    NativeSignalCatalog.Normalize(expression),
-                    LogicValueType.Logical,
-                    x,
-                    y);
-            }
+                return CreateAlarmNode(x, y, NativeSignalCatalog.Normalize(expression));
 
             if (NativeSignalCatalog.IsLaptime(expression))
             {
@@ -1382,6 +1379,19 @@ namespace tdg_dash_studio.Models.Logic
             Connections.Any(connection =>
                 connection.TargetNodeId == node.Id &&
                 connection.TargetPortId == portId);
+
+        /// <summary>
+        /// Занят ли вход другим экземпляром логической группы.
+        /// Собственное подключение ноды не блокирует замену источника.
+        /// </summary>
+        public bool IsInputBlockedByOtherInstance(
+            LogicNode node,
+            string portId)
+        {
+            var connection = GetSharedInputConnection(node, portId);
+            return connection is not null &&
+                   connection.TargetNodeId != node.Id;
+        }
 
         /// <summary>
         /// Отключает вход у всей логической группы.
@@ -2087,6 +2097,44 @@ namespace tdg_dash_studio.Models.Logic
         }
 
         /// <summary>
+        /// Сигнал аварии ноды.
+        /// </summary>
+        public static string GetAlarmSignal(LogicNode node)
+        {
+            var field = node.Fields.FirstOrDefault(item =>
+                item.Key == AlarmSignalFieldKey);
+
+            if (NativeSignalCatalog.IsAlarm(field?.Value))
+                return NativeSignalCatalog.Normalize(field!.Value);
+
+            if (NativeSignalCatalog.IsAlarm(node.Title))
+                return NativeSignalCatalog.Normalize(node.Title);
+
+            return NativeSignalCatalog.DefaultAlarm;
+        }
+
+        /// <summary>
+        /// Меняет сигнал аварии ноды.
+        /// </summary>
+        public void SetAlarmSignal(LogicNode node, string signal)
+        {
+            if (node.Kind != LogicNodeKind.AlarmSignal)
+                return;
+
+            string normalized = NativeSignalCatalog.NormalizeAlarm(signal);
+
+            EnsureEnumField(
+                node,
+                AlarmSignalFieldKey,
+                "Сигнал",
+                normalized,
+                NativeSignalCatalog.GetAlarmOptions(normalized));
+
+            node.Title = normalized;
+            NotifyChanged();
+        }
+
+        /// <summary>
         /// Меняет системную переменную ноды. Экземпляры одной переменной
         /// делят значение, поэтому вторая запись в ту же переменную
         /// не создаётся: приоритет остаётся у уже назначенного источника.
@@ -2485,6 +2533,12 @@ namespace tdg_dash_studio.Models.Logic
 
             if (kind == LogicNodeKind.Dash)
                 return CreateDashNode(x, y, DashSignalCatalog.DefaultSignal);
+
+            if (kind == LogicNodeKind.AlarmSignal)
+                return CreateAlarmNode(x, y, NativeSignalCatalog.DefaultAlarm);
+
+            if (kind == LogicNodeKind.Wifi)
+                return CreateWifiNode(x, y);
 
             if (kind == LogicNodeKind.Di)
                 return CreateDiNode(x, y, 1);
@@ -2919,6 +2973,24 @@ namespace tdg_dash_studio.Models.Logic
             });
 
             EnsureReadOnlyNumericOutput(node);
+        }
+
+        /// <summary>
+        /// Создаёт ноду настройки Wi-Fi.
+        /// </summary>
+        private static LogicNode CreateWifiNode(double x, double y)
+        {
+            var node = new LogicNode
+            {
+                Kind = LogicNodeKind.Wifi,
+                Title = WifiCatalog.Title,
+                X = x,
+                Y = y,
+                IsFixed = false
+            };
+
+            WifiCatalog.EnsureFields(node);
+            return node;
         }
 
         /// <summary>
@@ -3421,6 +3493,37 @@ namespace tdg_dash_studio.Models.Logic
         };
 
         /// <summary>
+        /// Создаёт ноду сигнала аварии с выбором имени из списка.
+        /// Неизвестное имя, пришедшее из импорта, сохраняется и
+        /// добавляется в варианты выбора.
+        /// </summary>
+        private static LogicNode CreateAlarmNode(
+            double x,
+            double y,
+            string signal)
+        {
+            string normalized = NativeSignalCatalog.NormalizeAlarm(signal);
+
+            var node = CreateNativeSignalNode(
+                LogicNodeKind.AlarmSignal,
+                normalized,
+                LogicValueType.Logical,
+                x,
+                y);
+
+            node.Fields.Add(new LogicField
+            {
+                Key = AlarmSignalFieldKey,
+                Label = "Сигнал",
+                FieldType = LogicFieldType.Enum,
+                Value = normalized,
+                Options = NativeSignalCatalog.GetAlarmOptions(normalized)
+            });
+
+            return node;
+        }
+
+        /// <summary>
         /// Создаёт ноду GPS с выбором сигнала из списка.
         /// Значение приходит от GPS-приёмника, поэтому у ноды есть только
         /// числовой выход и нет порта назначения.
@@ -3544,7 +3647,14 @@ namespace tdg_dash_studio.Models.Logic
 
                 case LogicNodeKind.AlarmSignal:
                 {
-                    node.Title = NativeSignalCatalog.Normalize(node.Title);
+                    string signal = GetAlarmSignal(node);
+                    EnsureEnumField(
+                        node,
+                        AlarmSignalFieldKey,
+                        "Сигнал",
+                        signal,
+                        NativeSignalCatalog.GetAlarmOptions(signal));
+                    node.Title = signal;
                     node.Inputs.Clear();
                     EnsureLogicalOutput(node);
                     break;
@@ -3631,6 +3741,12 @@ namespace tdg_dash_studio.Models.Logic
                     EnsureLoggerItemFields(node);
                     EnsureLoggerItemPorts(node);
                     UpdateLoggerItemTitle(node);
+                    break;
+                }
+
+                case LogicNodeKind.Wifi:
+                {
+                    WifiCatalog.EnsureFields(node);
                     break;
                 }
             }
@@ -3924,6 +4040,90 @@ namespace tdg_dash_studio.Models.Logic
         }
 
         /// <summary>
+        /// Имя ноды для человека: пользовательское или автоматическое.
+        /// </summary>
+        public static string GetDisplayName(LogicNode node)
+        {
+            string custom = (node.DisplayName ?? "").Trim();
+            return custom.Length > 0 ? custom : GetDefaultDisplayName(node);
+        }
+
+        /// <summary>
+        /// Задаёт имя ноды. Пустое значение возвращает автоматическое имя.
+        /// </summary>
+        public void SetDisplayName(LogicNode node, string? name)
+        {
+            string value = (name ?? "").Trim();
+
+            if (string.Equals(
+                    (node.DisplayName ?? "").Trim(),
+                    value,
+                    StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            node.DisplayName = value;
+            NotifyChanged();
+        }
+
+        /// <summary>
+        /// Автоматическое имя ноды по её типу и настройкам.
+        /// </summary>
+        public static string GetDefaultDisplayName(LogicNode node)
+        {
+            if (node.Kind == LogicNodeKind.ElementSink)
+                return string.IsNullOrWhiteSpace(node.Title) ? "Элемент" : node.Title;
+
+            string? name = node.Kind switch
+            {
+                LogicNodeKind.ConstantTrue => "Всегда включено",
+                LogicNodeKind.ConstantFalse => "Всегда выключено",
+                LogicNodeKind.IgnitionSt => "Зажигание",
+                LogicNodeKind.Adc => $"Аналоговый вход {GetAdcChannel(node)}",
+                LogicNodeKind.Di => $"Цифровой вход {GetDiChannel(node)}",
+                LogicNodeKind.Data => "Дата",
+                LogicNodeKind.TimeHHMM => "Время ЧЧ:ММ",
+                LogicNodeKind.TimeHHMMSS => "Время ЧЧ:ММ:СС",
+                LogicNodeKind.Gps => GpsSignalCatalog.GetDescription(
+                    GetGpsSignal(node)),
+                LogicNodeKind.AlarmSignal => NativeSignalCatalog.GetAlarmDescription(
+                    GetAlarmSignal(node)),
+                LogicNodeKind.Laptime => "Время круга",
+                LogicNodeKind.Dash => DashSignalCatalog.GetDescription(
+                    GetDashSignal(node)),
+                LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel =>
+                    $"CAN {CanChannelCatalog.GetBusNumber(node.Kind)}, " +
+                    $"канал {GetCanChannel(node)}",
+                LogicNodeKind.Axis => $"Ось {GetAxisNumber(node)}",
+                LogicNodeKind.Convert => $"Преобразование {GetConvertNumber(node)}",
+                LogicNodeKind.Compare => $"Сравнение {GetGateNumber(node)}",
+                LogicNodeKind.And => $"Логическое И {GetGateNumber(node)}",
+                LogicNodeKind.Or => $"Логическое ИЛИ {GetGateNumber(node)}",
+                LogicNodeKind.Not => $"Логическое НЕ {GetGateNumber(node)}",
+                LogicNodeKind.CheckBit => $"Проверка бита {GetGateNumber(node)}",
+                LogicNodeKind.LoggerSetup => "Включение логгера",
+                LogicNodeKind.LoggerItem => GetLoggerDisplayName(node),
+                LogicNodeKind.Wifi => "Wi-Fi",
+                _ => null
+            };
+
+            return string.IsNullOrWhiteSpace(name) ? node.Title : name;
+        }
+
+        private static string GetLoggerDisplayName(LogicNode node)
+        {
+            string name = node.Fields
+                              .FirstOrDefault(field =>
+                                  field.Key == LoggerCatalog.NameKey)
+                              ?.Value
+                              ?.Trim()
+                          ?? "";
+
+            return name.Length > 0 ? name : "Параметр логгера";
+        }
+
+        /// <summary>
         /// Выражение, которым нода-источник записывается в нативный текст.
         /// </summary>
         public static string GetSourceExpression(LogicNode source) => source.Kind switch
@@ -3937,6 +4137,9 @@ namespace tdg_dash_studio.Models.Logic
             LogicNodeKind.TimeHHMM => SystemSignalCatalog.TimeHHMM,
             LogicNodeKind.TimeHHMMSS => SystemSignalCatalog.TimeHHMMSS,
             LogicNodeKind.Gps => GetGpsSignal(source),
+            LogicNodeKind.AlarmSignal => GetAlarmSignal(source),
+            LogicNodeKind.Laptime => NativeSignalCatalog.Normalize(source.Title),
+            LogicNodeKind.Wifi => WifiCatalog.Title,
             LogicNodeKind.IgnitionSt => "IGNITION_ST",
             LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel =>
                 CanChannelCatalog.FormatNodeName(source.Kind, GetCanChannel(source)),

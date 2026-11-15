@@ -6,7 +6,7 @@
 // Парсер не меняет исходный файл и не строит модель проекта.
 // 
 // Автор: Likus
-// 08.11.2026
+// 15.11.2026
 // ============================================================================
 
 using System;
@@ -27,10 +27,10 @@ namespace tdg_dash_studio.Services.Import
         /// <summary>Команды элементов страниц.</summary>
         Elements,
 
-        /// <summary>Логика и CAN после GREND;.</summary>
+        /// <summary>Логика, CAN и Wi-Fi после GREND;.</summary>
         Logic,
 
-        /// <summary>Служебные блоки, включая WIFI_SETUP.</summary>
+        /// <summary>Прочие команды вне логики.</summary>
         Other
     }
 
@@ -158,10 +158,10 @@ namespace tdg_dash_studio.Services.Import
         /// <summary>Команды элементов.</summary>
         public List<ScrStatement> Elements { get; } = new();
 
-        /// <summary>Логика и CAN после GREND;.</summary>
+        /// <summary>Логика, CAN и Wi-Fi после GREND;.</summary>
         public List<ScrStatement> Logic { get; } = new();
 
-        /// <summary>Служебные команды, включая WIFI_SETUP.</summary>
+        /// <summary>Прочие команды вне логики.</summary>
         public List<ScrStatement> Other { get; } = new();
 
         /// <summary>Маркеры страниц.</summary>
@@ -175,7 +175,7 @@ namespace tdg_dash_studio.Services.Import
 
         /// <summary>Команда WIFI_SETUP, если есть.</summary>
         public ScrStatement? WifiSetup =>
-            Other.FirstOrDefault(item =>
+            Statements.FirstOrDefault(item =>
                 string.Equals(item.Command, "WIFI_SETUP", StringComparison.OrdinalIgnoreCase));
     }
 
@@ -391,14 +391,7 @@ namespace tdg_dash_studio.Services.Import
             bool afterGrend)
         {
             if (afterGrend)
-            {
-                return string.Equals(
-                    command,
-                    "WIFI_SETUP",
-                    StringComparison.OrdinalIgnoreCase)
-                    ? ScrSection.Other
-                    : ScrSection.Logic;
-            }
+                return ScrSection.Logic;
 
             if (IsAssetCommand(command))
                 return ScrSection.Assets;

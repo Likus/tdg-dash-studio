@@ -6,7 +6,7 @@
 // элементов. Ноды цепляются друг к другу как пазлы, без линий связи.
 // 
 // Автор: Likus
-// 14.11.2026
+// 15.11.2026
 // ============================================================================
 
 using System;
@@ -14,12 +14,15 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Avalonia;
+using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Threading;
 using tdg_dash_studio.Models;
 using tdg_dash_studio.Models.Logic;
 using tdg_dash_studio.Services.Export;
@@ -34,21 +37,20 @@ namespace tdg_dash_studio.Views
     {
         private const double NodeWidth = 170;
         private const double InputNodeWidth = 140;
-        private const double SourceGap = 8;
-        private const double SourceGapX = 16;
-        private const double AutoRowHeight = 200;
+        private const double RowHeight = 22;
+        private const double AutoRowHeight = 120;
         private const double CanvasMargin = 120;
         private const double MinCanvasWidth = 1160;
         private const double MinCanvasHeight = 700;
-        private const double InputNodeHeight = 22;
-        private const double HeaderHeight = 34;
-        private const double PortSpacing = 44;
-        private const double NodePadding = 10;
+        private const double InputNodeHeight = RowHeight;
         private const double SnapDistance = 40;
-        private const double SinkSpacing = 160;
-        private const double DashPortOffset = 26;
-        private const double DashNodeHeight = 54;
+        private const double MagnetDistance = 6;
+        private const double CreateMagnetDistance = 18;
+        private const double LinkDistance = 0.5;
+        private const double SinkSpacing = 100;
         private const double PortSize = 14;
+        private const double MiniMapWidth = 180;
+        private const double MiniMapHeight = 120;
 
         private static readonly IBrush NodeBackground = new SolidColorBrush(Color.Parse("#252B33"));
         private static readonly IBrush SinkBackground = new SolidColorBrush(Color.Parse("#17313B"));
@@ -66,8 +68,12 @@ namespace tdg_dash_studio.Views
         private static readonly IBrush GateBackground = new SolidColorBrush(Color.Parse("#34232D"));
         private static readonly IBrush LoggerBackground = new SolidColorBrush(Color.Parse("#24352E"));
         private static readonly IBrush LoggerBorder = new SolidColorBrush(Color.Parse("#5FB88A"));
+        private static readonly IBrush WifiBackground = new SolidColorBrush(Color.Parse("#232C3D"));
+        private static readonly IBrush WifiBorder = new SolidColorBrush(Color.Parse("#8FA8FF"));
         private static readonly IBrush IgnitionBackground = new SolidColorBrush(Color.Parse("#2B3320"));
         private static readonly IBrush IgnitionBorder = new SolidColorBrush(Color.Parse("#C7D96B"));
+        private static readonly IBrush AlarmBackground = new SolidColorBrush(Color.Parse("#3A2320"));
+        private static readonly IBrush AlarmBorder = new SolidColorBrush(Color.Parse("#E0805A"));
         private static readonly IBrush NodeBorder = new SolidColorBrush(Color.Parse("#5A5A66"));
         private static readonly IBrush SinkBorder = new SolidColorBrush(Color.Parse("#39C6D6"));
         private static readonly IBrush TrueBorder = new SolidColorBrush(Color.Parse("#3CCB7F"));
@@ -109,6 +115,20 @@ namespace tdg_dash_studio.Views
         private double _palettePreviewX;
         private double _palettePreviewY;
 
+        private Canvas? _linkLayer;
+        private bool _miniMapDragging;
+        private double _miniMapScaleX = 1;
+        private double _miniMapScaleY = 1;
+        private double _miniMapOffsetX;
+        private double _miniMapOffsetY;
+        private Rectangle? _miniMapViewport;
+        private string _inspectorStatus = "";
+        private DateTime _inspectorStatusUntil;
+        private readonly DispatcherTimer _statusTimer = new()
+        {
+            Interval = TimeSpan.FromSeconds(1.4)
+        };
+
         /// <summary>
         /// Создаёт окно без ViewModel. Нужен только XAML-загрузчику.
         /// </summary>
@@ -127,10 +147,30 @@ namespace tdg_dash_studio.Views
 
             InitializeComponent();
 
+            _statusTimer.Tick += (_, _) =>
+            {
+                _statusTimer.Stop();
+                _inspectorStatus = "";
+                _inspectorStatusUntil = default;
+                InspectorStatus.IsVisible = false;
+            };
+
             Opened += (_, _) =>
             {
                 BuildInputPalette();
                 _vm.Logic.Refreshed += OnLogicRefreshed;
+
+                GraphScrollViewer.ScrollChanged += (_, _) => UpdateMiniMapViewport();
+                GraphScrollViewer.SizeChanged += (_, _) => UpdateMiniMap();
+                MiniMapCanvas.PointerPressed += OnMiniMapPointerPressed;
+                MiniMapCanvas.PointerMoved += OnMiniMapPointerMoved;
+                MiniMapCanvas.PointerReleased += OnMiniMapPointerReleased;
+                InspectorTitle.PointerPressed += (_, _) =>
+                {
+                    if (_selectedNode is not null)
+                        CenterOnNode(_selectedNode);
+                };
+
                 Rebuild();
             };
 
@@ -154,6 +194,7 @@ namespace tdg_dash_studio.Views
                          LogicNodeKind.ConstantTrue,
                          LogicNodeKind.ConstantFalse,
                          LogicNodeKind.IgnitionSt,
+                         LogicNodeKind.AlarmSignal,
                          LogicNodeKind.Adc,
                          LogicNodeKind.Di,
                          LogicNodeKind.Data,
@@ -184,12 +225,13 @@ namespace tdg_dash_studio.Views
                 InputPalettePanel.Children.Add(CreatePaletteItem(kind));
             }
 
-            InputPalettePanel.Children.Add(CreatePaletteSection("Логгер"));
+            InputPalettePanel.Children.Add(CreatePaletteSection("Служебные"));
 
             foreach (var kind in new[]
                      {
                          LogicNodeKind.LoggerSetup,
-                         LogicNodeKind.LoggerItem
+                         LogicNodeKind.LoggerItem,
+                         LogicNodeKind.Wifi
                      })
             {
                 InputPalettePanel.Children.Add(CreatePaletteItem(kind));
@@ -279,6 +321,7 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.ConstantTrue => ("HI", "true"),
             LogicNodeKind.ConstantFalse => ("LO", "false"),
             LogicNodeKind.IgnitionSt => ("IGNITION_ST", "состояние зажигания"),
+            LogicNodeKind.AlarmSignal => ("ALARM", "сигнал аварии"),
             LogicNodeKind.Di => ("DI", "цифровой вход 1…5"),
             LogicNodeKind.Data => ("DATA", "дата из системы"),
             LogicNodeKind.TimeHHMM => ("TIME_HHMM", "время ЧЧ:ММ"),
@@ -296,6 +339,7 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.CheckBit => ("CHECK_BIT", "проверка бита"),
             LogicNodeKind.LoggerSetup => ("LOGGER_SETUP", "включение логгера"),
             LogicNodeKind.LoggerItem => ("LOGGER_ITEM", "параметр логгера"),
+            LogicNodeKind.Wifi => ("WIFI", "настройка Wi-Fi"),
             _ => ("ADC", "канал 1…8")
         };
 
@@ -334,7 +378,8 @@ namespace tdg_dash_studio.Views
             }
 
             int autoIndex = 0;
-            foreach (var node in _vm.Logic.Nodes.Where(node => !node.IsFixed && !IsAttached(node)))
+            foreach (var node in _vm.Logic.Nodes.Where(node =>
+                         !node.IsFixed && !node.HasManualPosition))
             {
                 if (Math.Abs(node.X) < 0.01 && Math.Abs(node.Y) < 0.01)
                 {
@@ -348,9 +393,19 @@ namespace tdg_dash_studio.Views
             LayoutGraphSources(sinks);
             UpdateCanvasSize();
 
+            _linkLayer = new Canvas
+            {
+                Width = GraphCanvas.Width,
+                Height = GraphCanvas.Height,
+                IsHitTestVisible = false
+            };
+            GraphCanvas.Children.Add(_linkLayer);
+
             foreach (var node in _vm.Logic.Nodes)
                 CreateNodeVisual(node);
 
+            RedrawLinks();
+            UpdateMiniMap();
             UpdateInspector();
             UpdateTextPreview();
         }
@@ -388,23 +443,21 @@ namespace tdg_dash_studio.Views
                 .OrderBy(item => item.Index)
                 .ToList();
 
-            double nextSourceY = 0;
-
             foreach (var item in connections)
             {
                 var source = _vm.Logic.FindNode(item.Connection.SourceNodeId);
                 if (source is null)
                     continue;
 
-                bool isChip = IsInputChip(source);
-                double desiredY = isChip
-                    ? GetPortY(target, item.Index) - InputNodeHeight / 2.0
-                    : GetPortY(target, item.Index) - GetOutputPortOffset(source);
+                if (!source.HasManualPosition)
+                {
+                    double desiredY = GetInputY(target, item.Index) -
+                                      GetOutputPortOffset(source);
 
-                double sourceWidth = isChip ? InputNodeWidth : NodeWidth;
-                source.X = Math.Max(0, target.X - sourceWidth - SourceGapX);
-                source.Y = Math.Max(Math.Max(0, desiredY), nextSourceY);
-                nextSourceY = source.Y + GetNodeHeight(source) + SourceGap;
+                    double sourceWidth = GetNodeWidth(source);
+                    source.X = Math.Max(0, target.X - sourceWidth);
+                    source.Y = Math.Max(0, desiredY);
+                }
 
                 LayoutSourcesFor(source, visited);
             }
@@ -420,7 +473,7 @@ namespace tdg_dash_studio.Views
 
             foreach (var node in _vm.Logic.Nodes)
             {
-                double nodeWidth = IsInputChip(node) ? InputNodeWidth : NodeWidth;
+                double nodeWidth = GetNodeWidth(node);
                 double nodeHeight = GetNodeHeight(node);
 
                 width = Math.Max(width, node.X + nodeWidth + CanvasMargin);
@@ -441,7 +494,7 @@ namespace tdg_dash_studio.Views
 
             foreach (var node in _vm.Logic.Nodes)
             {
-                double nodeWidth = IsInputChip(node) ? InputNodeWidth : NodeWidth;
+                double nodeWidth = GetNodeWidth(node);
                 double nodeHeight = GetNodeHeight(node);
 
                 width = Math.Max(width, node.X + nodeWidth + CanvasMargin);
@@ -455,10 +508,6 @@ namespace tdg_dash_studio.Views
                 GraphCanvas.Height = height;
         }
 
-        private bool IsAttached(LogicNode node) =>
-            _vm.Logic.Connections.Any(connection =>
-                connection.SourceNodeId == node.Id);
-
         /// <summary>
         /// Компактная нода без входов: сигналы, CAN-каналы и AXIS.
         /// У таких нод только заголовок и выходной порт.
@@ -471,58 +520,57 @@ namespace tdg_dash_studio.Views
 
         private void CreateNodeVisual(LogicNode node)
         {
-            if (IsInputChip(node))
-            {
-                CreateInputChipVisual(node);
-                return;
-            }
-
+            double width = GetNodeWidth(node);
             double height = GetNodeHeight(node);
             bool isSelected = _selectedNode?.Id == node.Id;
-            bool isSharedPeer = IsSharedDashPeer(node);
+            bool isSharedPeer = IsSharedPeer(node);
+            bool hasDashBadge = node.Kind == LogicNodeKind.Dash;
 
             var group = new Canvas
             {
-                Width = NodeWidth,
+                Width = width,
                 Height = height
             };
 
             var body = new Canvas
             {
-                Width = NodeWidth,
+                Width = width,
                 Height = height,
                 IsHitTestVisible = false
             };
 
+            double titleWidth = width - 16 -
+                                (node.Outputs.Count > 0 ? 12 : 0) -
+                                (hasDashBadge ? 30 : 0);
+
             var title = new TextBlock
             {
-                Text = node.Title,
+                Text = LogicState.GetDisplayName(node),
                 Foreground = Brushes.White,
                 FontWeight = FontWeight.SemiBold,
-                FontSize = node.Kind == LogicNodeKind.Dash ? 11 : 12,
-                Width = node.Kind == LogicNodeKind.Dash
-                    ? NodeWidth - 60
-                    : NodeWidth - 20,
+                FontSize = 11,
+                Width = Math.Max(24, titleWidth),
                 TextTrimming = TextTrimming.CharacterEllipsis
             };
-            Canvas.SetLeft(title, 10);
-            Canvas.SetTop(title, node.Kind == LogicNodeKind.Dash ? 2 : 7);
+            Canvas.SetLeft(title, 8);
+            Canvas.SetTop(title, 3);
             body.Children.Add(title);
 
             var accent = new Border
             {
-                Width = 4,
-                Height = Math.Max(1, height - 10),
-                CornerRadius = new CornerRadius(2),
+                Width = 3,
+                Height = Math.Max(1, height - 4),
+                CornerRadius = new CornerRadius(1.5),
                 Background = GetNodeAccent(node)
             };
-            Canvas.SetLeft(accent, 3);
-            Canvas.SetTop(accent, 5);
+            Canvas.SetLeft(accent, 2);
+            Canvas.SetTop(accent, 2);
             body.Children.Add(accent);
 
-            if (node.Kind == LogicNodeKind.Dash)
+            if (hasDashBadge)
             {
-                int count = _vm.Logic.CountDashInstances(LogicState.GetDashSignal(node));
+                int count = _vm.Logic.CountDashInstances(
+                    LogicState.GetDashSignal(node));
 
                 var badge = new Border
                 {
@@ -530,7 +578,7 @@ namespace tdg_dash_studio.Views
                     CornerRadius = new CornerRadius(8),
                     BorderBrush = Brushes.White,
                     BorderThickness = new Thickness(1),
-                    Padding = new Thickness(6, 1, 6, 1),
+                    Padding = new Thickness(5, 0, 5, 0),
                     Child = new TextBlock
                     {
                         Text = $"×{count}",
@@ -540,52 +588,14 @@ namespace tdg_dash_studio.Views
                     }
                 };
 
-                Canvas.SetLeft(badge, NodeWidth - 48);
-                Canvas.SetTop(badge, 1);
+                Canvas.SetLeft(badge, width - 44);
+                Canvas.SetTop(badge, 2);
                 body.Children.Add(badge);
-            }
-
-            var subtitle = CreateSubtitle(node);
-            if (subtitle is not null)
-                body.Children.Add(subtitle);
-
-            for (int i = 0; i < node.Inputs.Count; i++)
-            {
-                if (string.IsNullOrWhiteSpace(node.Inputs[i].Name))
-                    continue;
-
-                var label = new TextBlock
-                {
-                    Text = node.Inputs[i].Name,
-                    Foreground = MutedText,
-                    FontSize = 10
-                };
-                Canvas.SetLeft(label, 10);
-                Canvas.SetTop(label, GetPortY(node, i) - node.Y - 8);
-                body.Children.Add(label);
-            }
-
-            for (int i = 0; i < node.Outputs.Count; i++)
-            {
-                if (string.IsNullOrWhiteSpace(node.Outputs[i].Name))
-                    continue;
-
-                var label = new TextBlock
-                {
-                    Text = node.Outputs[i].Name,
-                    Foreground = MutedText,
-                    FontSize = 10,
-                    Width = NodeWidth - 20,
-                    TextAlignment = Avalonia.Media.TextAlignment.Right
-                };
-                Canvas.SetLeft(label, 10);
-                Canvas.SetTop(label, GetPortY(node, i) - node.Y - 8);
-                body.Children.Add(label);
             }
 
             var border = new Border
             {
-                Width = NodeWidth,
+                Width = width,
                 Height = height,
                 CornerRadius = new CornerRadius(6),
                 Background = isSharedPeer
@@ -606,6 +616,7 @@ namespace tdg_dash_studio.Views
             Canvas.SetTop(border, 0);
             border.PointerPressed += (_, e) => OnNodePressed(node, e);
             AttachContextMenu(border, node);
+            ToolTip.SetTip(border, GetNodeTooltip(node));
             group.Children.Add(border);
 
             for (int i = 0; i < node.Inputs.Count; i++)
@@ -614,9 +625,26 @@ namespace tdg_dash_studio.Views
                 bool shared = _vm.Logic.HasSharedInput(node, port.Id);
                 bool direct = _vm.Logic.HasDirectInput(node, port.Id);
 
+                if (!string.IsNullOrWhiteSpace(port.Name))
+                {
+                    var inputLabel = new TextBlock
+                    {
+                        Text = port.Name,
+                        Foreground = MutedText,
+                        FontSize = 9,
+                        Width = width - 20,
+                        TextTrimming = TextTrimming.CharacterEllipsis
+                    };
+                    Canvas.SetLeft(inputLabel, 10);
+                    Canvas.SetTop(
+                        inputLabel,
+                        GetInputY(node, i) - node.Y - 7);
+                    body.Children.Add(inputLabel);
+                }
+
                 var marker = CreatePortMarker(GetPortBrush(port), isInput: true);
                 Canvas.SetLeft(marker, -PortSize / 2.0);
-                Canvas.SetTop(marker, GetPortY(node, i) - node.Y - PortSize / 2.0);
+                Canvas.SetTop(marker, GetInputY(node, i) - node.Y - PortSize / 2.0);
 
                 if (shared && !direct)
                     marker.Opacity = 0.45;
@@ -645,7 +673,7 @@ namespace tdg_dash_studio.Views
                 _inputPorts.Add((
                     node,
                     port,
-                    new Point(node.X, GetPortY(node, i)),
+                    new Point(node.X, GetInputY(node, i)),
                     marker));
             }
 
@@ -653,10 +681,10 @@ namespace tdg_dash_studio.Views
             {
                 var port = node.Outputs[i];
                 var marker = CreatePortMarker(GetPortBrush(port), isInput: false);
-                Canvas.SetLeft(marker, NodeWidth - PortSize / 2.0);
-                Canvas.SetTop(marker, GetPortY(node, i) - node.Y - PortSize / 2.0);
+                Canvas.SetLeft(marker, width - PortSize / 2.0);
+                Canvas.SetTop(marker, GetOutputY(node, i) - node.Y - PortSize / 2.0);
                 ToolTip.SetTip(marker, string.IsNullOrWhiteSpace(port.Name) ? "Выход" : port.Name);
-                marker.PointerPressed += (_, e) => SelectNode(node, e);
+                marker.PointerPressed += (_, e) => OnNodePressed(node, e);
                 group.Children.Add(marker);
             }
 
@@ -666,87 +694,33 @@ namespace tdg_dash_studio.Views
             _nodeGroups[node.Id] = group;
         }
 
-        private void CreateInputChipVisual(LogicNode node)
+        private static string GetAdcSubtitle(LogicNode node)
         {
-            bool isSelected = _selectedNode?.Id == node.Id;
-
-            var group = new Canvas
-            {
-                Width = InputNodeWidth,
-                Height = InputNodeHeight
-            };
-
-            var title = new TextBlock
-            {
-                Text = node.Title,
-                Foreground = Brushes.White,
-                FontWeight = FontWeight.SemiBold,
-                FontSize = 11,
-                Width = InputNodeWidth - 20,
-                TextTrimming = TextTrimming.CharacterEllipsis
-            };
-            Canvas.SetLeft(title, 8);
-            Canvas.SetTop(title, 3);
-
-            var body = new Canvas
-            {
-                Width = InputNodeWidth,
-                Height = InputNodeHeight,
-                IsHitTestVisible = false
-            };
-            body.Children.Add(title);
-
-            var border = new Border
-            {
-                Width = InputNodeWidth,
-                Height = InputNodeHeight,
-                CornerRadius = new CornerRadius(4),
-                Background = GetNodeBackground(node),
-                BorderBrush = isSelected ? SelectedBorder : GetNodeBorder(node),
-                BorderThickness = new Thickness(isSelected ? 3 : 2),
-                BoxShadow = GetNodeGlow(isSelected, isSharedPeer: false),
-                Child = body,
-                Cursor = new Cursor(StandardCursorType.Hand)
-            };
-
-            Canvas.SetLeft(border, 0);
-            Canvas.SetTop(border, 0);
-            border.PointerPressed += (_, e) => OnNodePressed(node, e);
-            AttachContextMenu(border, node);
-            ToolTip.SetTip(border, GetChipTooltip(node));
-            group.Children.Add(border);
-
-            var marker = CreatePortMarker(
-                node.Outputs.Count > 0 ? GetPortBrush(node.Outputs[0]) : PortAny,
-                isInput: false);
-            Canvas.SetLeft(marker, InputNodeWidth - PortSize / 2.0);
-            Canvas.SetTop(marker, InputNodeHeight / 2.0 - PortSize / 2.0);
-            ToolTip.SetTip(marker, "Выход");
-            marker.PointerPressed += (_, e) => OnNodePressed(node, e);
-            group.Children.Add(marker);
-
-            Canvas.SetLeft(group, node.X);
-            Canvas.SetTop(group, node.Y);
-            GraphCanvas.Children.Add(group);
-            _nodeGroups[node.Id] = group;
+            int channel = LogicState.GetAdcChannel(node);
+            return channel == 8
+                ? "Напряжение бортсети"
+                : $"Канал {channel}";
         }
 
-        private TextBlock? CreateSubtitle(LogicNode node)
+        private string GetNodeTooltip(LogicNode node)
         {
-            string? text = node.Kind switch
+            string name = LogicState.GetDisplayName(node);
+            var lines = new List<string> { name };
+
+            if (!string.IsNullOrWhiteSpace(node.Title) &&
+                !string.Equals(node.Title, name, StringComparison.Ordinal))
             {
-                LogicNodeKind.ConstantTrue => "true",
-                LogicNodeKind.ConstantFalse => "false",
-                LogicNodeKind.IgnitionSt => "зажигание",
+                lines.Add(node.Title);
+            }
+
+            string? details = node.Kind switch
+            {
                 LogicNodeKind.Adc => GetAdcSubtitle(node),
-                LogicNodeKind.Data => "дата · из системы",
-                LogicNodeKind.TimeHHMM => "время · ЧЧ:ММ",
-                LogicNodeKind.TimeHHMMSS => "время · ЧЧ:ММ:СС",
+                LogicNodeKind.Dash => GetDashSubtitle(node),
                 LogicNodeKind.Gps => GpsSignalCatalog.GetDescription(
                     LogicState.GetGpsSignal(node)),
-                LogicNodeKind.AlarmSignal => "авария · с панели",
-                LogicNodeKind.Laptime => "время круга · с панели",
-                LogicNodeKind.Dash => GetDashSubtitle(node),
+                LogicNodeKind.AlarmSignal => NativeSignalCatalog.GetAlarmDescription(
+                    LogicState.GetAlarmSignal(node)),
                 LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel =>
                     GetCanSubtitle(node),
                 LogicNodeKind.Axis => AxisCatalog.Describe(
@@ -762,38 +736,14 @@ namespace tdg_dash_studio.Views
                 _ => null
             };
 
-            if (string.IsNullOrWhiteSpace(text))
-                return null;
-
-            var subtitle = new TextBlock
+            if (!string.IsNullOrWhiteSpace(details) &&
+                !lines.Contains(details!))
             {
-                Text = text,
-                Foreground = MutedText,
-                FontSize = 10,
-                Width = NodeWidth - 20,
-                TextTrimming = TextTrimming.CharacterEllipsis
-            };
-            Canvas.SetLeft(subtitle, 10);
-            Canvas.SetTop(subtitle, node.Kind == LogicNodeKind.Dash ? 38 : 25);
-            return subtitle;
-        }
+                lines.Add(details!);
+            }
 
-        private static string GetAdcSubtitle(LogicNode node)
-        {
-            int channel = LogicState.GetAdcChannel(node);
-            return channel == 8
-                ? "Напряжение бортсети"
-                : $"Канал {channel}";
+            return string.Join(Environment.NewLine, lines);
         }
-
-        private string GetChipTooltip(LogicNode node) => node.Kind switch
-        {
-            LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel =>
-                $"{node.Title}\n{GetCanSubtitle(node)}",
-            LogicNodeKind.Axis =>
-                $"{node.Title}\n{AxisCatalog.Describe(LogicState.GetAxisValues(node))}",
-            _ => node.Title
-        };
 
         private static string GetCanSubtitle(LogicNode node)
         {
@@ -883,11 +833,13 @@ namespace tdg_dash_studio.Views
                 : $"общая · {count} экз. · {source}";
         }
 
-        private bool IsSharedDashPeer(LogicNode node) =>
-            _selectedNode is { Kind: LogicNodeKind.Dash } selected &&
-            node.Kind == LogicNodeKind.Dash &&
+        /// <summary>
+        /// Является ли нода другим экземпляром той же логической группы.
+        /// </summary>
+        private bool IsSharedPeer(LogicNode node) =>
+            _selectedNode is { } selected &&
             node.Id != selected.Id &&
-            LogicState.GetDashSignal(node) == LogicState.GetDashSignal(selected);
+            LogicState.AreSameLogicalNode(selected, node);
 
         private string? DescribeElement(LogicNode node)
         {
@@ -945,7 +897,7 @@ namespace tdg_dash_studio.Views
                 }
 
                 bool isSelected = _selectedNode?.Id == node.Id;
-                bool isSharedPeer = IsSharedDashPeer(node);
+                bool isSharedPeer = IsSharedPeer(node);
 
                 border.BorderBrush = isSelected
                     ? SelectedBorder
@@ -960,6 +912,237 @@ namespace tdg_dash_studio.Views
             }
         }
 
+        /// <summary>
+        /// Рисует линии связей для нод, которые не стыкуются вплотную,
+        /// и пунктирные связи между экземплярами выбранной группы.
+        /// </summary>
+        private void RedrawLinks()
+        {
+            if (_linkLayer is null)
+                return;
+
+            _linkLayer.Children.Clear();
+            _linkLayer.Width = GraphCanvas.Width;
+            _linkLayer.Height = GraphCanvas.Height;
+
+            foreach (var connection in _vm.Logic.Connections)
+            {
+                var source = _vm.Logic.FindNode(connection.SourceNodeId);
+                var target = _vm.Logic.FindNode(connection.TargetNodeId);
+
+                if (source is null || target is null)
+                    continue;
+
+                int index = target.Inputs.FindIndex(port =>
+                    port.Id == connection.TargetPortId);
+
+                if (index < 0)
+                    continue;
+
+                var start = GetOutputPoint(source);
+                var end = new Point(target.X, GetInputY(target, index));
+
+                if (Distance(start, end) < LinkDistance)
+                    continue;
+
+                var port = source.Outputs.FirstOrDefault(item =>
+                               item.Id == connection.SourcePortId)
+                           ?? source.Outputs.FirstOrDefault();
+
+                _linkLayer.Children.Add(new Line
+                {
+                    StartPoint = start,
+                    EndPoint = end,
+                    Stroke = port is null ? PortAny : GetPortBrush(port),
+                    StrokeThickness = 1.5,
+                    Opacity = 0.55,
+                    IsHitTestVisible = false
+                });
+            }
+
+            if (_selectedNode is null)
+                return;
+
+            var selectedCenter = GetNodeCenter(_selectedNode);
+
+            foreach (var peer in _vm.Logic.Nodes.Where(node => IsSharedPeer(node)))
+            {
+                _linkLayer.Children.Add(new Line
+                {
+                    StartPoint = selectedCenter,
+                    EndPoint = GetNodeCenter(peer),
+                    Stroke = SharedBorder,
+                    StrokeThickness = 1.5,
+                    StrokeDashArray = new AvaloniaList<double> { 4, 3 },
+                    Opacity = 0.9,
+                    IsHitTestVisible = false
+                });
+            }
+        }
+
+        private static Point GetNodeCenter(LogicNode node) =>
+            new(
+                node.X + GetNodeWidth(node) / 2.0,
+                node.Y + GetNodeHeight(node) / 2.0);
+
+        /// <summary>
+        /// Пересчитывает мини-карту: ноды, видимую область и её видимость.
+        /// </summary>
+        private void UpdateMiniMap()
+        {
+            if (MiniMapHost is null ||
+                MiniMapCanvas is null ||
+                GraphCanvas is null ||
+                GraphScrollViewer is null)
+            {
+                return;
+            }
+
+            double contentWidth = Math.Max(MinCanvasWidth, GraphCanvas.Width);
+            double contentHeight = Math.Max(MinCanvasHeight, GraphCanvas.Height);
+            double viewWidth = Math.Max(1, GraphScrollViewer.Viewport.Width);
+            double viewHeight = Math.Max(1, GraphScrollViewer.Viewport.Height);
+
+            bool large = contentWidth > viewWidth * 1.5 ||
+                         contentHeight > viewHeight * 1.5;
+            bool always = MiniMapAlwaysCheckBox.IsChecked == true;
+
+            MiniMapHost.IsVisible = large || always;
+
+            if (!MiniMapHost.IsVisible)
+            {
+                _miniMapViewport = null;
+                return;
+            }
+
+            _miniMapScaleX = MiniMapWidth / contentWidth;
+            _miniMapScaleY = MiniMapHeight / contentHeight;
+            _miniMapOffsetX = 0;
+            _miniMapOffsetY = 0;
+
+            MiniMapCanvas.Children.Clear();
+            _miniMapViewport = null;
+
+            foreach (var node in _vm.Logic.Nodes)
+            {
+                double width = GetNodeWidth(node);
+                double height = GetNodeHeight(node);
+
+                var rectangle = new Rectangle
+                {
+                    Width = Math.Max(2, width * _miniMapScaleX),
+                    Height = Math.Max(1.5, height * _miniMapScaleY),
+                    Fill = GetNodeBorder(node),
+                    Opacity = 0.75,
+                    IsHitTestVisible = false
+                };
+
+                Canvas.SetLeft(
+                    rectangle,
+                    _miniMapOffsetX + node.X * _miniMapScaleX);
+                Canvas.SetTop(
+                    rectangle,
+                    _miniMapOffsetY + node.Y * _miniMapScaleY);
+                MiniMapCanvas.Children.Add(rectangle);
+            }
+
+            var viewport = new Rectangle
+            {
+                Width = Math.Max(4, viewWidth * _miniMapScaleX),
+                Height = Math.Max(4, viewHeight * _miniMapScaleY),
+                Stroke = Brushes.White,
+                StrokeThickness = 1,
+                Fill = new SolidColorBrush(Color.Parse("#22FFFFFF")),
+                IsHitTestVisible = false
+            };
+
+            _miniMapViewport = viewport;
+            MiniMapCanvas.Children.Add(viewport);
+            UpdateMiniMapViewport();
+        }
+
+        /// <summary>
+        /// Двигает рамку видимой области без перерисовки нод.
+        /// </summary>
+        private void UpdateMiniMapViewport()
+        {
+            if (_miniMapViewport is null ||
+                !MiniMapHost.IsVisible ||
+                GraphScrollViewer is null)
+            {
+                return;
+            }
+
+            Canvas.SetLeft(
+                _miniMapViewport,
+                _miniMapOffsetX + GraphScrollViewer.Offset.X * _miniMapScaleX);
+            Canvas.SetTop(
+                _miniMapViewport,
+                _miniMapOffsetY + GraphScrollViewer.Offset.Y * _miniMapScaleY);
+        }
+
+        private void OnMiniMapAlwaysChanged(object? sender, RoutedEventArgs e) =>
+            UpdateMiniMap();
+
+        private void OnMiniMapPointerPressed(
+            object? sender,
+            PointerPressedEventArgs e)
+        {
+            if (!e.GetCurrentPoint(MiniMapCanvas).Properties.IsLeftButtonPressed)
+                return;
+
+            _miniMapDragging = true;
+            e.Pointer.Capture(MiniMapCanvas);
+            NavigateFromMiniMap(e.GetPosition(MiniMapCanvas));
+            e.Handled = true;
+        }
+
+        private void OnMiniMapPointerMoved(
+            object? sender,
+            PointerEventArgs e)
+        {
+            if (!_miniMapDragging)
+                return;
+
+            NavigateFromMiniMap(e.GetPosition(MiniMapCanvas));
+            e.Handled = true;
+        }
+
+        private void OnMiniMapPointerReleased(
+            object? sender,
+            PointerReleasedEventArgs e)
+        {
+            _miniMapDragging = false;
+            e.Pointer.Capture(null);
+            e.Handled = true;
+        }
+
+        private void NavigateFromMiniMap(Point point)
+        {
+            if (_miniMapScaleX <= 0 || _miniMapScaleY <= 0)
+                return;
+
+            double contentX = (point.X - _miniMapOffsetX) / _miniMapScaleX;
+            double contentY = (point.Y - _miniMapOffsetY) / _miniMapScaleY;
+
+            GraphScrollViewer.Offset = new Vector(
+                Math.Max(0, contentX - GraphScrollViewer.Viewport.Width / 2.0),
+                Math.Max(0, contentY - GraphScrollViewer.Viewport.Height / 2.0));
+
+            UpdateMiniMapViewport();
+        }
+
+        private void CenterOnNode(LogicNode node)
+        {
+            var center = GetNodeCenter(node);
+
+            GraphScrollViewer.Offset = new Vector(
+                Math.Max(0, center.X - GraphScrollViewer.Viewport.Width / 2.0),
+                Math.Max(0, center.Y - GraphScrollViewer.Viewport.Height / 2.0));
+
+            UpdateMiniMapViewport();
+        }
+
         private void OnNodePressed(LogicNode node, PointerPressedEventArgs e)
         {
             var point = e.GetCurrentPoint(GraphCanvas);
@@ -970,6 +1153,7 @@ namespace tdg_dash_studio.Views
                 GraphCanvas.Focus();
                 UpdateInspector();
                 UpdateSelectionVisual();
+                RedrawLinks();
                 return;
             }
 
@@ -988,6 +1172,7 @@ namespace tdg_dash_studio.Views
                 GraphCanvas.Focus();
                 UpdateInspector();
                 UpdateSelectionVisual();
+                RedrawLinks();
                 UpdatePortHighlights(GetNodeValueType(node));
                 e.Pointer.Capture(GraphCanvas);
             }
@@ -1051,6 +1236,20 @@ namespace tdg_dash_studio.Views
             delete.Click += (_, _) => DeleteNodeFromMenu(node);
             menu.Items.Add(delete);
 
+            var reset = new MenuItem
+            {
+                Header = "Вернуть авто-раскладку",
+                IsEnabled = !node.IsFixed && node.HasManualPosition
+            };
+            reset.Click += (_, _) =>
+            {
+                node.HasManualPosition = false;
+                node.X = 0;
+                node.Y = 0;
+                Rebuild();
+            };
+            menu.Items.Add(reset);
+
             border.ContextMenu = menu;
         }
 
@@ -1072,9 +1271,7 @@ namespace tdg_dash_studio.Views
             _vm.Logic.DeleteNode(node);
         }
 
-        private bool IsDraggable(LogicNode node) =>
-            !node.IsFixed &&
-            !IsAttached(node);
+        private bool IsDraggable(LogicNode node) => !node.IsFixed;
 
         private void BeginPaletteDrag(LogicNodeKind kind, PointerPressedEventArgs e)
         {
@@ -1100,6 +1297,7 @@ namespace tdg_dash_studio.Views
                 LogicNodeKind.ConstantTrue => "HI",
                 LogicNodeKind.ConstantFalse => "LO",
                 LogicNodeKind.IgnitionSt => "IGNITION",
+                LogicNodeKind.AlarmSignal => "ALARM",
                 LogicNodeKind.Di => "DI",
                 LogicNodeKind.Data => "DATA",
                 LogicNodeKind.TimeHHMM => "TIME_HHMM",
@@ -1117,12 +1315,13 @@ namespace tdg_dash_studio.Views
                 LogicNodeKind.CheckBit => "CHECK_BIT",
                 LogicNodeKind.LoggerSetup => "LOG SETUP",
                 LogicNodeKind.LoggerItem => "LOG ITEM",
+                LogicNodeKind.Wifi => "WIFI",
                 _ => "ADC"
             };
 
             return new Border
             {
-                Width = InputNodeWidth,
+                Width = GetKindWidth(kind),
                 Height = InputNodeHeight,
                 CornerRadius = new CornerRadius(4),
                 Background = GetBackground(kind),
@@ -1146,7 +1345,9 @@ namespace tdg_dash_studio.Views
             if (_palettePreview is null)
                 return;
 
-            _palettePreviewX = Math.Max(0, pointer.X - InputNodeWidth / 2.0);
+            _palettePreviewX = Math.Max(
+                0,
+                pointer.X - GetKindWidth(_paletteKind) / 2.0);
             _palettePreviewY = Math.Max(0, pointer.Y - InputNodeHeight / 2.0);
 
             Canvas.SetLeft(_palettePreview, _palettePreviewX);
@@ -1160,6 +1361,15 @@ namespace tdg_dash_studio.Views
                 var pointer = e.GetPosition(GraphCanvas);
                 double newX = Math.Max(0, _dragStartX + pointer.X - _dragStartPointer.X);
                 double newY = Math.Max(0, _dragStartY + pointer.Y - _dragStartPointer.Y);
+
+                SnapToConnectedInput(_draggedNode, ref newX, ref newY);
+
+                if (!_vm.Logic.Connections.Any(connection =>
+                        connection.SourceNodeId == _draggedNode.Id))
+                {
+                    SnapToClosestInput(_draggedNode, ref newX, ref newY);
+                }
+
                 double dx = newX - _draggedNode.X;
                 double dy = newY - _draggedNode.Y;
 
@@ -1170,9 +1380,14 @@ namespace tdg_dash_studio.Views
                 Canvas.SetTop(_draggedGroup, _draggedNode.Y);
 
                 if (dx != 0 || dy != 0)
+                {
+                    _draggedNode.HasManualPosition = true;
                     MoveAttachedSources(_draggedNode, dx, dy);
+                }
 
                 GrowCanvasToContent();
+                RedrawLinks();
+                UpdateMiniMap();
                 UpdatePortHighlights(GetNodeValueType(_draggedNode));
                 return;
             }
@@ -1182,6 +1397,133 @@ namespace tdg_dash_studio.Views
                 UpdatePalettePreview(e.GetPosition(GraphCanvas));
                 UpdatePortHighlights(GetKindValueType(_paletteKind));
             }
+        }
+
+        /// <summary>
+        /// Примагничивает ноду к входу, к которому она подключена:
+        /// выходная точка совпадает с входной.
+        /// </summary>
+        private void SnapToConnectedInput(
+            LogicNode node,
+            ref double x,
+            ref double y)
+        {
+            if (node.Outputs.Count == 0)
+                return;
+
+            double bestDistance = MagnetDistance;
+            double bestX = x;
+            double bestY = y;
+
+            foreach (var connection in _vm.Logic.Connections.Where(item =>
+                         item.SourceNodeId == node.Id))
+            {
+                int outputIndex = node.Outputs.FindIndex(port =>
+                    port.Id == connection.SourcePortId);
+
+                if (outputIndex < 0)
+                    outputIndex = 0;
+
+                var target = _vm.Logic.FindNode(connection.TargetNodeId);
+                if (target is null)
+                    continue;
+
+                int inputIndex = target.Inputs.FindIndex(port =>
+                    port.Id == connection.TargetPortId);
+
+                if (inputIndex < 0)
+                    continue;
+
+                var inputPoint = new Point(
+                    target.X,
+                    GetInputY(target, inputIndex));
+
+                var outputPoint = new Point(
+                    x + GetNodeWidth(node),
+                    y + outputIndex * RowHeight + RowHeight / 2.0);
+
+                double distance = Distance(outputPoint, inputPoint);
+                if (distance > bestDistance)
+                    continue;
+
+                bestDistance = distance;
+                bestX = inputPoint.X - GetNodeWidth(node);
+                bestY = inputPoint.Y -
+                        (outputIndex * RowHeight + RowHeight / 2.0);
+            }
+
+            foreach (var connection in _vm.Logic.Connections.Where(item =>
+                         item.TargetNodeId == node.Id))
+            {
+                int inputIndex = node.Inputs.FindIndex(port =>
+                    port.Id == connection.TargetPortId);
+
+                if (inputIndex < 0)
+                    continue;
+
+                var source = _vm.Logic.FindNode(connection.SourceNodeId);
+                if (source is null)
+                    continue;
+
+                int outputIndex = source.Outputs.FindIndex(port =>
+                    port.Id == connection.SourcePortId);
+
+                if (outputIndex < 0)
+                    outputIndex = 0;
+
+                var sourcePoint = new Point(
+                    source.X + GetNodeWidth(source),
+                    GetOutputY(source, outputIndex));
+
+                int inputRow = Math.Max(1, node.Outputs.Count) + inputIndex;
+                var inputPoint = new Point(
+                    x,
+                    y + inputRow * RowHeight + RowHeight / 2.0);
+
+                double distance = Distance(inputPoint, sourcePoint);
+                if (distance > bestDistance)
+                    continue;
+
+                bestDistance = distance;
+                bestX = sourcePoint.X;
+                bestY = sourcePoint.Y -
+                        (inputRow * RowHeight + RowHeight / 2.0);
+            }
+
+            x = Math.Max(0, bestX);
+            y = Math.Max(0, bestY);
+        }
+
+        /// <summary>
+        /// Примагничивает свободную ноду к ближайшему совместимому входу,
+        /// чтобы было видно, что связь будет создана.
+        /// </summary>
+        private void SnapToClosestInput(
+            LogicNode node,
+            ref double x,
+            ref double y)
+        {
+            if (node.Outputs.Count == 0)
+                return;
+
+            var outputPoint = new Point(
+                x + GetNodeWidth(node),
+                y + RowHeight / 2.0);
+
+            var target = FindClosestInput(
+                outputPoint,
+                node.Outputs[0].ValueType,
+                CreateMagnetDistance);
+
+            if (target.Node is null || target.Port is null)
+                return;
+
+            int inputIndex = target.Node.Inputs.IndexOf(target.Port);
+            if (inputIndex < 0)
+                return;
+
+            x = Math.Max(0, target.Node.X - GetNodeWidth(node));
+            y = Math.Max(0, GetInputY(target.Node, inputIndex) - RowHeight / 2.0);
         }
 
         /// <summary>
@@ -1202,7 +1544,7 @@ namespace tdg_dash_studio.Views
                          .Where(item => item.TargetNodeId == target.Id))
             {
                 var source = _vm.Logic.FindNode(connection.SourceNodeId);
-                if (source is null)
+                if (source is null || source.HasManualPosition)
                     continue;
 
                 source.X += dx;
@@ -1271,7 +1613,7 @@ namespace tdg_dash_studio.Views
 
             var paletteType = GetKindValueType(_paletteKind);
             var sourcePoint = new Point(
-                _palettePreviewX + InputNodeWidth,
+                _palettePreviewX + GetKindWidth(_paletteKind),
                 _palettePreviewY + InputNodeHeight / 2.0);
 
             var target = FindSinkAtPoint(dropPoint, paletteType);
@@ -1295,7 +1637,9 @@ namespace tdg_dash_studio.Views
             var rawInput = FindInputAtPoint(dropPoint, PortSize);
             if (rawInput.Node is not null &&
                 rawInput.Port is not null &&
-                _vm.Logic.HasSharedInput(rawInput.Node, rawInput.Port.Id))
+                _vm.Logic.IsInputBlockedByOtherInstance(
+                    rawInput.Node,
+                    rawInput.Port.Id))
             {
                 _vm.ShowWarning(
                     "Этот вход уже занят. Отключите его через ПКМ по порту.");
@@ -1379,27 +1723,43 @@ namespace tdg_dash_studio.Views
 
         private (LogicNode? Node, LogicPort? Port) FindClosestInput(
             Point point,
-            LogicValueType sourceType)
+            LogicValueType sourceType,
+            double maxDistance = SnapDistance)
         {
-            double bestDistance = SnapDistance;
+            double bestDistance = maxDistance;
             LogicNode? bestNode = null;
             LogicPort? bestPort = null;
 
-            foreach (var item in _inputPorts)
+            foreach (var node in _vm.Logic.Nodes)
             {
-                if (!LogicState.CanConnect(sourceType, item.Port.ValueType) ||
-                    _vm.Logic.HasSharedInput(item.Node, item.Port.Id))
+                if (_draggedNode is not null &&
+                    (node.Id == _draggedNode.Id ||
+                     LogicState.AreSameLogicalNode(_draggedNode, node)))
                 {
                     continue;
                 }
 
-                double distance = Distance(point, item.Center);
-                if (distance > bestDistance)
-                    continue;
+                for (int index = 0; index < node.Inputs.Count; index++)
+                {
+                    var port = node.Inputs[index];
 
-                bestDistance = distance;
-                bestNode = item.Node;
-                bestPort = item.Port;
+                    if (!LogicState.CanConnect(sourceType, port.ValueType) ||
+                        _vm.Logic.IsInputBlockedByOtherInstance(
+                            node,
+                            port.Id))
+                    {
+                        continue;
+                    }
+
+                    var center = new Point(node.X, GetInputY(node, index));
+                    double distance = Distance(point, center);
+                    if (distance > bestDistance)
+                        continue;
+
+                    bestDistance = distance;
+                    bestNode = node;
+                    bestPort = port;
+                }
             }
 
             return (bestNode, bestPort);
@@ -1417,6 +1777,13 @@ namespace tdg_dash_studio.Views
                          .Where(node => node.Kind is
                              LogicNodeKind.ElementSink or LogicNodeKind.Dash))
             {
+                if (_draggedNode is not null &&
+                    (sink.Id == _draggedNode.Id ||
+                     LogicState.AreSameLogicalNode(_draggedNode, sink)))
+                {
+                    continue;
+                }
+
                 foreach (var connection in _vm.Logic.Connections
                              .Where(item => item.TargetNodeId == sink.Id))
                 {
@@ -1429,7 +1796,9 @@ namespace tdg_dash_studio.Views
 
                     if (attachedPort is not null &&
                         LogicState.CanConnect(sourceType, attachedPort.ValueType) &&
-                        !_vm.Logic.HasSharedInput(sink, attachedPort.Id))
+                        !_vm.Logic.IsInputBlockedByOtherInstance(
+                            sink,
+                            attachedPort.Id))
                     {
                         return (sink, attachedPort);
                     }
@@ -1443,11 +1812,11 @@ namespace tdg_dash_studio.Views
                 var compatiblePort = sink.Inputs
                     .Where(port =>
                         LogicState.CanConnect(sourceType, port.ValueType) &&
-                        !_vm.Logic.HasSharedInput(sink, port.Id))
+                        !_vm.Logic.IsInputBlockedByOtherInstance(sink, port.Id))
                     .OrderBy(port =>
                     {
                         int index = sink.Inputs.IndexOf(port);
-                        return Math.Abs(GetPortY(sink, index) - point.Y);
+                        return Math.Abs(GetInputY(sink, index) - point.Y);
                     })
                     .FirstOrDefault();
 
@@ -1461,7 +1830,7 @@ namespace tdg_dash_studio.Views
         private static bool IsPointInsideNode(LogicNode node, Point point)
         {
             const double margin = 12;
-            double width = IsInputChip(node) ? InputNodeWidth : NodeWidth;
+            double width = GetNodeWidth(node);
             double height = GetNodeHeight(node);
 
             return point.X >= node.X - margin &&
@@ -1469,6 +1838,24 @@ namespace tdg_dash_studio.Views
                    point.Y >= node.Y - margin &&
                    point.Y <= node.Y + height + margin;
         }
+
+        private static double GetKindWidth(LogicNodeKind kind) =>
+            kind is LogicNodeKind.ConstantTrue
+                or LogicNodeKind.ConstantFalse
+                or LogicNodeKind.IgnitionSt
+                or LogicNodeKind.AlarmSignal
+                or LogicNodeKind.Adc
+                or LogicNodeKind.Di
+                or LogicNodeKind.Data
+                or LogicNodeKind.TimeHHMM
+                or LogicNodeKind.TimeHHMMSS
+                or LogicNodeKind.Gps
+                or LogicNodeKind.Laptime
+                or LogicNodeKind.Can1Channel
+                or LogicNodeKind.Can2Channel
+                or LogicNodeKind.Axis
+                ? InputNodeWidth
+                : NodeWidth;
 
         private static LogicValueType GetKindValueType(LogicNodeKind kind) =>
             kind == LogicNodeKind.Axis
@@ -1501,18 +1888,18 @@ namespace tdg_dash_studio.Views
 
             foreach (var item in _inputPorts)
             {
-                bool occupied = _vm.Logic.HasSharedInput(item.Node, item.Port.Id);
+                bool occupied = _vm.Logic.IsInputBlockedByOtherInstance(
+                    item.Node,
+                    item.Port.Id);
                 bool compatible =
                     !occupied &&
                     LogicState.CanConnect(sourceType, item.Port.ValueType);
 
-                item.Marker.Opacity = compatible ? 1.0 : occupied ? 0.45 : 0.2;
+                item.Marker.Opacity = compatible ? 1.0 : occupied ? 0.45 : 0.35;
                 item.Marker.BorderBrush = compatible
                     ? PortCompatible
-                    : occupied
-                        ? FalseBorder
-                        : Brushes.White;
-                item.Marker.BorderThickness = new Thickness(compatible ? 3 : 1);
+                    : FalseBorder;
+                item.Marker.BorderThickness = new Thickness(compatible ? 3 : 2);
             }
         }
 
@@ -1538,23 +1925,33 @@ namespace tdg_dash_studio.Views
         }
 
         private static Point GetOutputPoint(LogicNode node) =>
-            IsInputChip(node)
-                ? new Point(node.X + InputNodeWidth, node.Y + InputNodeHeight / 2.0)
-                : new Point(node.X + NodeWidth, GetPortY(node, 0));
+            new(node.X + GetNodeWidth(node), GetOutputY(node, 0));
 
         private void UpdateInspector()
         {
             InspectorFieldsPanel.Children.Clear();
+            InspectorInfoPanel.Children.Clear();
 
             if (_selectedNode is null)
             {
                 InspectorTitle.Text = "Выберите ноду";
                 InspectorSubtitle.Text = "Кликните по ноде, чтобы увидеть её свойства.";
+                InspectorFieldsPanel.Children.Add(new TextBlock
+                {
+                    Text = "Параметры появятся после выбора ноды.",
+                    Foreground = MutedText,
+                    FontSize = 11,
+                    TextWrapping = TextWrapping.Wrap
+                });
+                ApplyInspectorStatus();
                 return;
             }
 
-            InspectorTitle.Text = _selectedNode.Title;
-            InspectorSubtitle.Text = DescribeNodeKind(_selectedNode);
+            var node = _selectedNode;
+            InspectorTitle.Text = LogicState.GetDisplayName(node);
+            InspectorSubtitle.Text = $"{node.Title} · {DescribeNodeKind(node)}";
+
+            InspectorFieldsPanel.Children.Add(CreateNameEditor(node));
 
             if (_selectedNode.Kind == LogicNodeKind.ElementSink)
                 AddConnectionSummary(_selectedNode);
@@ -1577,31 +1974,33 @@ namespace tdg_dash_studio.Views
 
             if (_selectedNode.Kind == LogicNodeKind.Adc)
             {
-                AddInspectorText("Канал 8 — напряжение бортовой сети.");
+                AddInfoText("Канал 8 — напряжение бортовой сети.");
             }
             else if (_selectedNode.Kind == LogicNodeKind.Di)
             {
-                AddInspectorText(
+                AddInfoText(
                     "Цифровой вход дисплея. Только чтение: назначить значение из логики нельзя.");
-                AddInspectorText(
+                AddInfoText(
                     $"Всего цифровых входов: {LogicState.DiChannelCount} " +
                     $"(DI.1–DI.{LogicState.DiChannelCount}).");
             }
             else if (_selectedNode.Kind == LogicNodeKind.IgnitionSt)
             {
-                AddInspectorText(
+                AddInfoText(
                     "Состояние зажигания панели. Логический выход: " +
                     "подключается к ENABLE и логическим входам.");
             }
             else if (_selectedNode.Kind == LogicNodeKind.AlarmSignal)
             {
-                AddInspectorText(
+                AddInfoText(NativeSignalCatalog.GetAlarmDescription(
+                    LogicState.GetAlarmSignal(_selectedNode)));
+                AddInfoText(
                     "Сигнал аварии панели. Логический выход: " +
                     "подключается к ENABLE и логическим входам.");
             }
             else if (_selectedNode.Kind == LogicNodeKind.Laptime)
             {
-                AddInspectorText(
+                AddInfoText(
                     "Сигнал времени круга панели. Нода числовая: " +
                     "подключается к числовому Input.");
             }
@@ -1610,52 +2009,52 @@ namespace tdg_dash_studio.Views
                      LogicNodeKind.TimeHHMM or
                      LogicNodeKind.TimeHHMMSS)
             {
-                AddInspectorText(
+                AddInfoText(
                     "Значение берётся из системных часов дисплея. " +
                     "Нода числовая: подключается к любому числовому Input.");
             }
             else if (_selectedNode.Kind == LogicNodeKind.Gps)
             {
-                AddInspectorText(GpsSignalCatalog.GetDescription(
+                AddInfoText(GpsSignalCatalog.GetDescription(
                     LogicState.GetGpsSignal(_selectedNode)));
-                AddInspectorText(
+                AddInfoText(
                     "GPS-сигнал только для чтения. Нода числовая: " +
                     "подключается к любому числовому Input.");
             }
             else if (CanChannelCatalog.IsCanKind(_selectedNode.Kind))
             {
-                AddInspectorText(
+                AddInfoText(
                     "Приём CAN. Нода читает значение из кадра и выдаёт число: " +
                     "подключается к любому числовому Input.");
-                AddInspectorText(
+                AddInfoText(
                     "STD_ID — стандартный 11-битный ID (0x000…0x7FF). " +
                     "DIVIDER не может быть нулём.");
-                AddInspectorText(
+                AddInfoText(
                     "Номер канала может повторяться: при вводе существующего " +
                     "номера настройки копируются, а изменения синхронизируются.");
             }
             else if (_selectedNode.Kind == LogicNodeKind.Axis)
             {
-                AddInspectorText(
+                AddInfoText(
                     "Таблица значений для CONVERT. От 2 до 32 точек, " +
                     "по одной в строке. Дробная часть — через точку.");
-                AddInspectorText(
+                AddInfoText(
                     "Номер оси может повторяться: при вводе существующего " +
                     "номера таблица копируется, а изменения синхронизируются.");
 
                 int points = AxisCatalog.CountPoints(
                     LogicState.GetAxisValues(_selectedNode));
-                AddInspectorText($"Точек: {points}.");
+                AddInfoText($"Точек: {points}.");
             }
             else if (_selectedNode.Kind == LogicNodeKind.Convert)
             {
-                AddInspectorText(
+                AddInfoText(
                     "Преобразование по двум осям AXIS. Подключите INPUT, " +
                     "AXIS_X и AXIS_Y. Оси должны иметь одинаковое число точек.");
             }
             else if (GateCatalog.IsGateKind(_selectedNode.Kind))
             {
-                AddInspectorText(_selectedNode.Kind switch
+                AddInfoText(_selectedNode.Kind switch
                 {
                     LogicNodeKind.Compare =>
                         "Сравнение чисел. LEFT и RIGHT можно подключить " +
@@ -1680,35 +2079,156 @@ namespace tdg_dash_studio.Views
             }
             else if (_selectedNode.Kind == LogicNodeKind.LoggerSetup)
             {
-                AddInspectorText(
+                AddInfoText(
                     "Включает запись логов. Подключите логический ENABLE; " +
                     "логгер пишет только на карту в папку Log.");
-                AddInspectorText(
+                AddInfoText(
                     "Перед выключением питания логгер нужно выключить, " +
                     "иначе файл может остаться недописанным.");
             }
             else if (_selectedNode.Kind == LogicNodeKind.LoggerItem)
             {
-                AddInspectorText(
+                AddInfoText(
                     "Записываемый параметр. INPUT — числовой сигнал, " +
                     $"RATE — частота из списка {string.Join(", ", LoggerCatalog.Rates)} Гц.");
             }
+            else if (_selectedNode.Kind == LogicNodeKind.Wifi)
+            {
+                AddInfoText(
+                    "Настройка Wi-Fi панели: точка доступа и клиентская сеть. " +
+                    "В экспорт попадает одной строкой WIFI_SETUP; " +
+                    "используется первая нода, если их несколько.");
+            }
 
-            var visibleFields = GetVisibleInspectorFields(_selectedNode).ToList();
+            var visibleFields = GetVisibleInspectorFields(node).ToList();
+
+            foreach (var field in visibleFields)
+                InspectorFieldsPanel.Children.Add(CreateFieldEditor(node, field));
 
             if (visibleFields.Count == 0)
             {
                 InspectorFieldsPanel.Children.Add(new TextBlock
                 {
-                    Text = "Нет настраиваемых полей.",
+                    Text = "Настраиваемых полей нет.",
                     Foreground = MutedText,
                     FontSize = 11
                 });
-                return;
             }
 
-            foreach (var field in visibleFields)
-                InspectorFieldsPanel.Children.Add(CreateFieldEditor(field));
+            ApplyInspectorStatus();
+        }
+
+        /// <summary>
+        /// Поле с редактируемым именем ноды.
+        /// </summary>
+        private Control CreateNameEditor(LogicNode node)
+        {
+            var grid = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("150,240,Auto"),
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left
+            };
+
+            var label = new TextBlock
+            {
+                Text = "Имя ноды",
+                Foreground = MutedText,
+                FontSize = 11,
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+            };
+            Grid.SetColumn(label, 0);
+            grid.Children.Add(label);
+
+            var textBox = new TextBox
+            {
+                Text = LogicState.GetDisplayName(node),
+                PlaceholderText = "автоматическое имя",
+                Background = new SolidColorBrush(Color.Parse("#1E1E1E")),
+                Foreground = Brushes.White,
+                BorderBrush = new SolidColorBrush(Color.Parse("#3F3F46"))
+            };
+            Grid.SetColumn(textBox, 1);
+            grid.Children.Add(textBox);
+
+            void Commit()
+            {
+                string value = textBox.Text ?? "";
+
+                if (string.Equals(
+                        value.Trim(),
+                        (node.DisplayName ?? "").Trim(),
+                        StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                _vm.Logic.SetDisplayName(node, value);
+                ShowInspectorStatus("Имя сохранено");
+            }
+
+            textBox.LostFocus += (_, _) => Commit();
+            textBox.KeyDown += (_, e) =>
+            {
+                if (e.Key != Key.Enter)
+                    return;
+
+                Commit();
+                e.Handled = true;
+            };
+
+            var autoButton = new Button
+            {
+                Content = "Авто",
+                Padding = new Thickness(8, 2, 8, 2),
+                Margin = new Thickness(6, 0, 0, 0)
+            };
+            autoButton.Click += (_, _) =>
+            {
+                _vm.Logic.SetDisplayName(node, "");
+                ShowInspectorStatus("Автоматическое имя");
+            };
+            Grid.SetColumn(autoButton, 2);
+            grid.Children.Add(autoButton);
+
+            var hint = new TextBlock
+            {
+                Text = $"Пустое поле — авто: " +
+                       $"{LogicState.GetDefaultDisplayName(node)}",
+                Foreground = MutedText,
+                FontSize = 10,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(150, 2, 0, 0)
+            };
+
+            return new StackPanel
+            {
+                Spacing = 2,
+                Children = { grid, hint }
+            };
+        }
+
+        private void ShowInspectorStatus(string text)
+        {
+            _inspectorStatus = text;
+            _inspectorStatusUntil = DateTime.UtcNow.AddSeconds(1.4);
+            ApplyInspectorStatus();
+            _statusTimer.Stop();
+            _statusTimer.Start();
+        }
+
+        private void ApplyInspectorStatus()
+        {
+            bool visible = _inspectorStatus.Length > 0 &&
+                           _inspectorStatusUntil > DateTime.UtcNow;
+
+            InspectorStatus.Text = visible ? _inspectorStatus : "";
+            InspectorStatus.IsVisible = visible;
+        }
+
+        private void RefreshInspector(LogicNode? node)
+        {
+            if (node is not null && _selectedNode?.Id == node.Id)
+                UpdateInspector();
         }
 
         /// <summary>
@@ -1765,7 +2285,7 @@ namespace tdg_dash_studio.Views
 
                 if (source is not null)
                 {
-                    AddInspectorText($"{port.Name}: {source.Title}");
+                    AddInfoLink($"{port.Name}: {source.Title}", source);
                     continue;
                 }
 
@@ -1776,7 +2296,7 @@ namespace tdg_dash_studio.Views
                         ? (signalInput.Input ?? "").Trim()
                         : "";
 
-                AddInspectorText(string.IsNullOrWhiteSpace(expression)
+                AddInfoText(string.IsNullOrWhiteSpace(expression)
                     ? $"{port.Name}: не подключено"
                     : $"{port.Name}: {expression} (значение из проекта)");
             }
@@ -1789,14 +2309,15 @@ namespace tdg_dash_studio.Views
 
             if (connection is null)
             {
-                AddInspectorText("Свободная нода. Перетащите к совместимому входу.");
+                AddInfoText("Свободная нода. Перетащите к совместимому входу.");
                 return;
             }
 
             var target = _vm.Logic.FindNode(connection.TargetNodeId);
-            AddInspectorText(target is null
-                ? "Подключена"
-                : $"Подключена к: {target.Title}");
+            if (target is null)
+                AddInfoText("Подключена");
+            else
+                AddInfoLink($"Подключена к: {target.Title}", target);
         }
 
         /// <summary>
@@ -1809,9 +2330,9 @@ namespace tdg_dash_studio.Views
             int count = _vm.Logic.CountDashInstances(signal);
             string? source = _vm.Logic.GetDashWriterExpression(signal);
 
-            AddInspectorText(DashSignalCatalog.GetDescription(signal));
-            AddInspectorText($"Экземпляров: {count}. Значение общее для всех.");
-            AddInspectorText(source is null
+            AddInfoText(DashSignalCatalog.GetDescription(signal));
+            AddInfoText($"Экземпляров: {count}. Значение общее для всех.");
+            AddInfoText(source is null
                 ? "Значение задаёт дисплей."
                 : $"Значение задаёт логика: {source}.");
 
@@ -1822,7 +2343,7 @@ namespace tdg_dash_studio.Views
             {
                 var target = _vm.Logic.FindNode(connection.TargetNodeId);
                 if (target is not null)
-                    AddInspectorText($"Выход подключён к: {target.Title}");
+                    AddInfoLink($"Выход подключён к: {target.Title}", target);
             }
         }
 
@@ -1835,11 +2356,11 @@ namespace tdg_dash_studio.Views
             int channel = LogicState.GetCanChannel(node);
             int count = _vm.Logic.CountCanChannelInstances(node.Kind, channel);
 
-            AddInspectorText($"Шина CAN{bus}, канал {channel}.");
+            AddInfoText($"Шина CAN{bus}, канал {channel}.");
 
             if (count > 1)
             {
-                AddInspectorText(
+                AddInfoText(
                     $"Канал используется {count} нодами: можно подключить " +
                     $"к {count} входам.");
 
@@ -1851,13 +2372,13 @@ namespace tdg_dash_studio.Views
 
                 if (mismatch)
                 {
-                    AddInspectorText(
+                    AddInfoText(
                         "Внимание: настройки экземпляров канала различаются.");
                 }
             }
             else
             {
-                AddInspectorText("Один экземпляр канала.");
+                AddInfoText("Один экземпляр канала.");
             }
 
             var connection = _vm.Logic.Connections.FirstOrDefault(item =>
@@ -1865,14 +2386,14 @@ namespace tdg_dash_studio.Views
 
             if (connection is null)
             {
-                AddInspectorText(
+                AddInfoText(
                     "Свободная нода. Перетащите к числовому Input.");
                 return;
             }
 
             var target = _vm.Logic.FindNode(connection.TargetNodeId);
             if (target is not null)
-                AddInspectorText($"Выход подключён к: {target.Title}");
+                AddInfoText($"Выход подключён к: {target.Title}");
         }
 
         /// <summary>
@@ -1883,11 +2404,11 @@ namespace tdg_dash_studio.Views
             int number = LogicState.GetAxisNumber(node);
             int count = _vm.Logic.CountAxisInstances(number);
 
-            AddInspectorText($"Ось AXIS.{number}.");
+            AddInfoText($"Ось AXIS.{number}.");
 
             if (count > 1)
             {
-                AddInspectorText(
+                AddInfoText(
                     $"Ось используется {count} нодами: можно подключить " +
                     $"к {count} входам CONVERT.");
 
@@ -1899,13 +2420,13 @@ namespace tdg_dash_studio.Views
 
                 if (mismatch)
                 {
-                    AddInspectorText(
+                    AddInfoText(
                         "Внимание: таблицы экземпляров оси различаются.");
                 }
             }
             else
             {
-                AddInspectorText("Один экземпляр оси.");
+                AddInfoText("Один экземпляр оси.");
             }
 
             var connection = _vm.Logic.Connections.FirstOrDefault(item =>
@@ -1913,14 +2434,14 @@ namespace tdg_dash_studio.Views
 
             if (connection is null)
             {
-                AddInspectorText(
+                AddInfoText(
                     "Свободная нода. Подключите к входу CONVERT.");
                 return;
             }
 
             var target = _vm.Logic.FindNode(connection.TargetNodeId);
             if (target is not null)
-                AddInspectorText($"Выход подключён к: {target.Title}");
+                AddInfoText($"Выход подключён к: {target.Title}");
         }
 
         /// <summary>
@@ -1932,30 +2453,30 @@ namespace tdg_dash_studio.Views
             ConvertBinding binding = _vm.Logic.GetConvertBinding(node);
             int count = _vm.Logic.CountConvertInstances(number);
 
-            AddInspectorText($"CONVERT.{number}.");
+            AddInfoText($"CONVERT.{number}.");
 
-            AddInspectorText(binding.InputExpression is null
+            AddInfoText(binding.InputExpression is null
                 ? "INPUT: не подключён"
                 : $"INPUT: {binding.InputExpression}");
 
-            AddInspectorText(binding.AxisXNumber is null
+            AddInfoText(binding.AxisXNumber is null
                 ? "AXIS_X: не подключён"
                 : $"AXIS_X: AXIS.{binding.AxisXNumber} " +
                   $"({binding.AxisXPoints} точек)");
 
-            AddInspectorText(binding.AxisYNumber is null
+            AddInfoText(binding.AxisYNumber is null
                 ? "AXIS_Y: не подключён"
                 : $"AXIS_Y: AXIS.{binding.AxisYNumber} " +
                   $"({binding.AxisYPoints} точек)");
 
             if (binding.Error is not null)
-                AddInspectorText($"Ошибка: {binding.Error}");
+                AddInfoText($"Ошибка: {binding.Error}");
             else
-                AddInspectorText("Готово к сборке.");
+                AddInfoText("Готово к сборке.");
 
             if (count > 1)
             {
-                AddInspectorText(
+                AddInfoText(
                     $"Номер используется {count} нодами: можно подключить " +
                     $"к {count} входам элементов.");
 
@@ -1969,7 +2490,7 @@ namespace tdg_dash_studio.Views
 
                 if (mismatch)
                 {
-                    AddInspectorText(
+                    AddInfoText(
                         "Внимание: привязки экземпляров CONVERT различаются.");
                 }
             }
@@ -1979,14 +2500,14 @@ namespace tdg_dash_studio.Views
 
             if (connection is null)
             {
-                AddInspectorText(
+                AddInfoText(
                     "Свободная нода. Перетащите к числовому Input.");
                 return;
             }
 
             var target = _vm.Logic.FindNode(connection.TargetNodeId);
             if (target is not null)
-                AddInspectorText($"Выход подключён к: {target.Title}");
+                AddInfoText($"Выход подключён к: {target.Title}");
         }
 
         /// <summary>
@@ -1998,46 +2519,46 @@ namespace tdg_dash_studio.Views
             int count = _vm.Logic.CountGateInstances(node.Kind, number);
             GateBinding binding = _vm.Logic.GetGateBinding(node);
 
-            AddInspectorText($"{GateCatalog.FormatNodeName(node.Kind, number)}.");
+            AddInfoText($"{GateCatalog.FormatNodeName(node.Kind, number)}.");
 
             if (node.Kind == LogicNodeKind.CheckBit)
             {
-                AddInspectorText(binding.Inputs.Count > 0
+                AddInfoText(binding.Inputs.Count > 0
                     ? $"INPUT: {binding.Inputs[0]}"
                     : "INPUT: не подключён");
-                AddInspectorText($"BIT: {binding.Bit}");
+                AddInfoText($"BIT: {binding.Bit}");
             }
             else if (node.Kind == LogicNodeKind.Compare)
             {
-                AddInspectorText($"LEFT: {binding.LeftExpression}");
-                AddInspectorText($"RIGHT: {binding.RightExpression}");
-                AddInspectorText(
+                AddInfoText($"LEFT: {binding.LeftExpression}");
+                AddInfoText($"RIGHT: {binding.RightExpression}");
+                AddInfoText(
                     $"Оператор: {binding.Operator}, знаков: {binding.Decimals}");
             }
             else if (GateCatalog.UsesInputCount(node.Kind))
             {
                 for (int index = 0; index < binding.Inputs.Count; index++)
-                    AddInspectorText($"IN{index + 1}: {binding.Inputs[index]}");
+                    AddInfoText($"IN{index + 1}: {binding.Inputs[index]}");
 
-                AddInspectorText(
+                AddInfoText(
                     $"Подключено входов: {binding.Inputs.Count} " +
                     $"из {LogicState.GetGateInputCount(node)}.");
             }
             else
             {
-                AddInspectorText(binding.Inputs.Count > 0
+                AddInfoText(binding.Inputs.Count > 0
                     ? $"INPUT: {binding.Inputs[0]}"
                     : "INPUT: не подключён");
             }
 
             if (binding.Error is not null)
-                AddInspectorText($"Ошибка: {binding.Error}");
+                AddInfoText($"Ошибка: {binding.Error}");
             else
-                AddInspectorText("Готово к сборке.");
+                AddInfoText("Готово к сборке.");
 
             if (count > 1)
             {
-                AddInspectorText(
+                AddInfoText(
                     $"Номер используется {count} нодами.");
 
                 bool mismatch = _vm.Logic.Nodes.Any(other =>
@@ -2051,7 +2572,7 @@ namespace tdg_dash_studio.Views
 
                 if (mismatch)
                 {
-                    AddInspectorText(
+                    AddInfoText(
                         "Внимание: привязки экземпляров различаются.");
                 }
             }
@@ -2061,14 +2582,14 @@ namespace tdg_dash_studio.Views
 
             if (connection is null)
             {
-                AddInspectorText(
+                AddInfoText(
                     "Свободная нода. Подключите выход к логическому входу.");
                 return;
             }
 
             var target = _vm.Logic.FindNode(connection.TargetNodeId);
             if (target is not null)
-                AddInspectorText($"Выход подключён к: {target.Title}");
+                AddInfoText($"Выход подключён к: {target.Title}");
         }
 
         private void AddLoggerSetupSummary(LogicNode node)
@@ -2077,8 +2598,8 @@ namespace tdg_dash_studio.Views
                 node,
                 LogicState.EnablePortId);
 
-            AddInspectorText("LOGGER_SETUP.");
-            AddInspectorText(enable is null
+            AddInfoText("LOGGER_SETUP.");
+            AddInfoText(enable is null
                 ? "ENABLE: не подключён"
                 : $"ENABLE: {enable}");
 
@@ -2086,7 +2607,7 @@ namespace tdg_dash_studio.Views
                 item.Kind == LogicNodeKind.LoggerSetup);
 
             if (count > 1)
-                AddInspectorText(
+                AddInfoText(
                     $"В графе {count} нод LOGGER_SETUP: экспортируется первая.");
         }
 
@@ -2124,15 +2645,15 @@ namespace tdg_dash_studio.Views
                 LoggerCatalog.MaxKey,
                 LoggerCatalog.DefaultMax.ToString());
 
-            AddInspectorText($"LOGGER_ITEM: {name}" +
+            AddInfoText($"LOGGER_ITEM: {name}" +
                              (unit.Length == 0 ? "" : $" [{unit}]"));
-            AddInspectorText(input is null
+            AddInfoText(input is null
                 ? "INPUT: не подключён"
                 : $"INPUT: {input}");
-            AddInspectorText(
+            AddInfoText(
                 $"RATE: {rate} Гц · DATA_TYPE: {dataType} · DECIMAL: {decimals}");
-            AddInspectorText($"MIN: {min} · MAX: {max}");
-            AddInspectorText(input is null
+            AddInfoText($"MIN: {min} · MAX: {max}");
+            AddInfoText(input is null
                 ? "Не готов к сборке."
                 : "Готово к сборке.");
         }
@@ -2149,14 +2670,44 @@ namespace tdg_dash_studio.Views
             return value.Length == 0 ? fallback : value;
         }
 
-        private void AddInspectorText(string text)
+        private void AddInfoText(string text)
         {
-            InspectorFieldsPanel.Children.Add(new TextBlock
+            InspectorInfoPanel.Children.Add(new TextBlock
             {
                 Text = text,
                 Foreground = MutedText,
-                FontSize = 11
+                FontSize = 11,
+                TextWrapping = TextWrapping.Wrap
             });
+        }
+
+        /// <summary>
+        /// Строка информации со ссылкой на ноду: клик выбирает ноду
+        /// и центрирует вид на ней.
+        /// </summary>
+        private void AddInfoLink(string text, LogicNode? target)
+        {
+            var block = new TextBlock
+            {
+                Text = text,
+                Foreground = new SolidColorBrush(Color.Parse("#7FB6FF")),
+                FontSize = 11,
+                TextWrapping = TextWrapping.Wrap,
+                Cursor = new Cursor(StandardCursorType.Hand)
+            };
+
+            if (target is not null)
+            {
+                block.PointerPressed += (_, e) =>
+                {
+                    _selectedNode = target;
+                    Rebuild();
+                    CenterOnNode(target);
+                    e.Handled = true;
+                };
+            }
+
+            InspectorInfoPanel.Children.Add(block);
         }
 
         private string DescribeNodeKind(LogicNode node) => node.Kind switch
@@ -2184,15 +2735,17 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.CheckBit => "Логическая нода · проверка бита",
             LogicNodeKind.LoggerSetup => "Служебная нода · включение логгера",
             LogicNodeKind.LoggerItem => "Служебная нода · параметр логгера",
+            LogicNodeKind.Wifi => "Служебная нода · настройка Wi-Fi",
             LogicNodeKind.ElementSink => "Выходная нода элемента",
             _ => node.Kind.ToString()
         };
 
-        private Control CreateFieldEditor(LogicField field)
+        private Control CreateFieldEditor(LogicNode? node, LogicField field)
         {
             var grid = new Grid
             {
-                ColumnDefinitions = new ColumnDefinitions("180,*")
+                ColumnDefinitions = new ColumnDefinitions("150,300"),
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left
             };
 
             var label = new TextBlock
@@ -2207,11 +2760,11 @@ namespace tdg_dash_studio.Views
 
             Control editor = field.FieldType switch
             {
-                LogicFieldType.Boolean => CreateBooleanEditor(field),
-                LogicFieldType.Enum => CreateEnumEditor(field),
-                LogicFieldType.Number => CreateTextEditor(field, true),
-                LogicFieldType.Table => CreateTableEditor(field),
-                _ => CreateTextEditor(field, false)
+                LogicFieldType.Boolean => CreateBooleanEditor(node, field),
+                LogicFieldType.Enum => CreateEnumEditor(node, field),
+                LogicFieldType.Number => CreateTextEditor(node, field, true),
+                LogicFieldType.Table => CreateTableEditor(node, field),
+                _ => CreateTextEditor(node, field, false)
             };
 
             Grid.SetColumn(editor, 1);
@@ -2219,7 +2772,7 @@ namespace tdg_dash_studio.Views
             return grid;
         }
 
-        private Control CreateBooleanEditor(LogicField field)
+        private Control CreateBooleanEditor(LogicNode? node, LogicField field)
         {
             var checkBox = new CheckBox
             {
@@ -2228,12 +2781,12 @@ namespace tdg_dash_studio.Views
             };
 
             checkBox.Click += (_, _) =>
-                CommitField(field, checkBox.IsChecked == true ? "1" : "0");
+                CommitField(node, field, checkBox.IsChecked == true ? "1" : "0");
 
             return checkBox;
         }
 
-        private Control CreateEnumEditor(LogicField field)
+        private Control CreateEnumEditor(LogicNode? node, LogicField field)
         {
             var options = field.Options.ToList();
             int selectedIndex = options.IndexOf(field.Value);
@@ -2250,13 +2803,16 @@ namespace tdg_dash_studio.Views
             comboBox.SelectionChanged += (_, _) =>
             {
                 if (comboBox.SelectedItem is string value)
-                    CommitField(field, value);
+                    CommitField(node, field, value);
             };
 
             return comboBox;
         }
 
-        private Control CreateTextEditor(LogicField field, bool isNumber)
+        private Control CreateTextEditor(
+            LogicNode? node,
+            LogicField field,
+            bool isNumber)
         {
             var textBox = new TextBox
             {
@@ -2280,7 +2836,7 @@ namespace tdg_dash_studio.Views
                     return;
                 }
 
-                CommitField(field, value);
+                CommitField(node, field, value);
             }
 
             textBox.LostFocus += (_, _) => Commit();
@@ -2299,7 +2855,7 @@ namespace tdg_dash_studio.Views
         /// <summary>
         /// Редактор таблицы AXIS: значения по одному в строке.
         /// </summary>
-        private Control CreateTableEditor(LogicField field)
+        private Control CreateTableEditor(LogicNode? node, LogicField field)
         {
             var textBox = new TextBox
             {
@@ -2321,7 +2877,7 @@ namespace tdg_dash_studio.Views
                 ScrollBarVisibility.Auto);
 
             textBox.LostFocus += (_, _) =>
-                CommitAxisTable(field, textBox.Text ?? "");
+                CommitAxisTable(node, field, textBox.Text ?? "");
 
             textBox.KeyDown += (_, e) =>
             {
@@ -2331,7 +2887,7 @@ namespace tdg_dash_studio.Views
                     return;
                 }
 
-                CommitAxisTable(field, textBox.Text ?? "");
+                CommitAxisTable(node, field, textBox.Text ?? "");
                 e.Handled = true;
             };
 
@@ -2351,21 +2907,30 @@ namespace tdg_dash_studio.Views
             };
         }
 
-        private void CommitAxisTable(LogicField field, string text)
+        private void CommitAxisTable(
+            LogicNode? node,
+            LogicField field,
+            string text)
         {
-            if (_selectedNode is not { Kind: LogicNodeKind.Axis } axis)
+            if (node is not { Kind: LogicNodeKind.Axis } axis)
                 return;
 
             if (!_vm.Logic.TrySetAxisField(axis, field, text, out string error))
             {
                 _vm.ShowWarning(error);
-                UpdateInspector();
+                RefreshInspector(node);
+                return;
             }
+
+            ShowInspectorStatus("Таблица применена");
         }
 
-        private void CommitField(LogicField field, string value)
+        private void CommitField(
+            LogicNode? node,
+            LogicField field,
+            string value)
         {
-            if (_selectedNode is { } gate &&
+            if (node is { } gate &&
                 GateCatalog.IsGateKind(gate.Kind))
             {
                 if (field.Value == value &&
@@ -2381,13 +2946,15 @@ namespace tdg_dash_studio.Views
                         out string gateError))
                 {
                     _vm.ShowWarning(gateError);
-                    UpdateInspector();
+                    RefreshInspector(node);
+                    return;
                 }
 
+                ShowInspectorStatus("Применено");
                 return;
             }
 
-            if (_selectedNode is { Kind: LogicNodeKind.Convert } convert)
+            if (node is { Kind: LogicNodeKind.Convert } convert)
             {
                 if (field.Value == value)
                     return;
@@ -2399,13 +2966,15 @@ namespace tdg_dash_studio.Views
                         out string convertError))
                 {
                     _vm.ShowWarning(convertError);
-                    UpdateInspector();
+                    RefreshInspector(node);
+                    return;
                 }
 
+                ShowInspectorStatus("Применено");
                 return;
             }
 
-            if (_selectedNode is { Kind: LogicNodeKind.Axis } axis)
+            if (node is { Kind: LogicNodeKind.Axis } axis)
             {
                 if (field.Value == value &&
                     field.Key != AxisCatalog.NumberKey)
@@ -2416,13 +2985,15 @@ namespace tdg_dash_studio.Views
                 if (!_vm.Logic.TrySetAxisField(axis, field, value, out string error))
                 {
                     _vm.ShowWarning(error);
-                    UpdateInspector();
+                    RefreshInspector(node);
+                    return;
                 }
 
+                ShowInspectorStatus("Применено");
                 return;
             }
 
-            if (_selectedNode is { } canNode &&
+            if (node is { } canNode &&
                 CanChannelCatalog.IsCanKind(canNode.Kind))
             {
                 if (field.Value == value &&
@@ -2438,13 +3009,15 @@ namespace tdg_dash_studio.Views
                         out string error))
                 {
                     _vm.ShowWarning(error);
-                    UpdateInspector();
+                    RefreshInspector(node);
+                    return;
                 }
 
+                ShowInspectorStatus("Применено");
                 return;
             }
 
-            if (_selectedNode is { Kind: LogicNodeKind.LoggerItem } loggerItem)
+            if (node is { Kind: LogicNodeKind.LoggerItem } loggerItem)
             {
                 if (field.Value == value)
                     return;
@@ -2456,23 +3029,35 @@ namespace tdg_dash_studio.Views
                         out string loggerError))
                 {
                     _vm.ShowWarning(loggerError);
-                    UpdateInspector();
+                    RefreshInspector(node);
+                    return;
                 }
 
+                ShowInspectorStatus("Применено");
                 return;
             }
 
-            if (_selectedNode is { Kind: LogicNodeKind.Dash } dash &&
+            if (node is { Kind: LogicNodeKind.Dash } dash &&
                 field.Key == LogicState.DashSignalFieldKey)
             {
                 _vm.Logic.SetDashSignal(dash, value);
+                ShowInspectorStatus("Применено");
                 return;
             }
 
-            if (_selectedNode is { Kind: LogicNodeKind.Gps } gps &&
+            if (node is { Kind: LogicNodeKind.Gps } gps &&
                 field.Key == LogicState.GpsSignalFieldKey)
             {
                 _vm.Logic.SetGpsSignal(gps, value);
+                ShowInspectorStatus("Применено");
+                return;
+            }
+
+            if (node is { Kind: LogicNodeKind.AlarmSignal } alarm &&
+                field.Key == LogicState.AlarmSignalFieldKey)
+            {
+                _vm.Logic.SetAlarmSignal(alarm, value);
+                ShowInspectorStatus("Применено");
                 return;
             }
 
@@ -2481,18 +3066,19 @@ namespace tdg_dash_studio.Views
 
             field.Value = value;
 
-            if (_selectedNode is { Kind: LogicNodeKind.Adc } adc &&
+            if (node is { Kind: LogicNodeKind.Adc } adc &&
                 field.Key == LogicState.AdcChannelFieldKey)
             {
                 adc.Title = $"ADC.{value}";
             }
-            else if (_selectedNode is { Kind: LogicNodeKind.Di } di &&
+            else if (node is { Kind: LogicNodeKind.Di } di &&
                      field.Key == LogicState.DiChannelFieldKey)
             {
                 di.Title = $"DI.{value}";
             }
 
             _vm.Logic.NotifyChanged();
+            ShowInspectorStatus("Применено");
         }
 
         protected override void OnKeyDown(KeyEventArgs e)
@@ -2515,28 +3101,28 @@ namespace tdg_dash_studio.Views
                 e.Handled = true;
         }
 
-        private static double GetNodeHeight(LogicNode node) =>
-            IsInputChip(node)
-                ? InputNodeHeight
-                : node.Kind == LogicNodeKind.Dash
-                    ? DashNodeHeight
-                    : HeaderHeight +
-                      Math.Max(1, Math.Max(node.Inputs.Count, node.Outputs.Count)) * PortSpacing +
-                      NodePadding;
+        private static double GetNodeWidth(LogicNode node) =>
+            IsInputChip(node) ? InputNodeWidth : NodeWidth;
 
-        private static double GetPortY(LogicNode node, int index) =>
-            node.Kind == LogicNodeKind.Dash
-                ? node.Y + DashPortOffset + index * PortSpacing
-                : node.Y + HeaderHeight + index * PortSpacing + PortSpacing / 2.0;
+        private static double GetNodeHeight(LogicNode node)
+        {
+            int outputRows = node.Outputs.Count;
+            int inputStart = Math.Max(1, outputRows);
 
-        /// <summary>
-        /// Смещение выходного порта от верхнего края ноды-источника.
-        /// У DASH компактная шапка, поэтому он не перекрывает соседний порт.
-        /// </summary>
-        private static double GetOutputPortOffset(LogicNode node) =>
-            node.Kind == LogicNodeKind.Dash
-                ? DashPortOffset
-                : HeaderHeight + PortSpacing / 2.0;
+            return RowHeight * Math.Max(
+                1,
+                Math.Max(outputRows, inputStart + node.Inputs.Count));
+        }
+
+        private static double GetOutputY(LogicNode node, int index) =>
+            node.Y + index * RowHeight + RowHeight / 2.0;
+
+        private static double GetInputY(LogicNode node, int index) =>
+            node.Y +
+            (Math.Max(1, node.Outputs.Count) + index) * RowHeight +
+            RowHeight / 2.0;
+
+        private static double GetOutputPortOffset(LogicNode node) => RowHeight / 2.0;
 
         private static double Distance(Point a, Point b)
         {
@@ -2562,6 +3148,7 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.ConstantTrue => TrueBackground,
             LogicNodeKind.ConstantFalse => FalseBackground,
             LogicNodeKind.IgnitionSt => IgnitionBackground,
+            LogicNodeKind.AlarmSignal => AlarmBackground,
             LogicNodeKind.Adc => AdcBackground,
             LogicNodeKind.Di => DiBackground,
             LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
@@ -2575,6 +3162,7 @@ namespace tdg_dash_studio.Views
                 LogicNodeKind.CheckBit => GateBackground,
             LogicNodeKind.LoggerSetup or LogicNodeKind.LoggerItem =>
                 LoggerBackground,
+            LogicNodeKind.Wifi => WifiBackground,
             LogicNodeKind.ElementSink => SinkBackground,
             _ => node.Kind == LogicNodeKind.Gps ? GpsBackground : NodeBackground
         };
@@ -2584,6 +3172,7 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.ConstantTrue => TrueBorder,
             LogicNodeKind.ConstantFalse => FalseBorder,
             LogicNodeKind.IgnitionSt => IgnitionBorder,
+            LogicNodeKind.AlarmSignal => AlarmBorder,
             LogicNodeKind.Adc => AdcBorder,
             LogicNodeKind.Di => DiBorder,
             LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
@@ -2597,6 +3186,7 @@ namespace tdg_dash_studio.Views
                 LogicNodeKind.CheckBit => GateBorder,
             LogicNodeKind.LoggerSetup or LogicNodeKind.LoggerItem =>
                 LoggerBorder,
+            LogicNodeKind.Wifi => WifiBorder,
             LogicNodeKind.ElementSink => SinkBorder,
             _ => node.Kind == LogicNodeKind.Gps ? GpsBorder : NodeBorder
         };
@@ -2606,6 +3196,7 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.ConstantTrue => PortLogical,
             LogicNodeKind.ConstantFalse => FalseBorder,
             LogicNodeKind.IgnitionSt => IgnitionBorder,
+            LogicNodeKind.AlarmSignal => AlarmBorder,
             LogicNodeKind.Adc => AdcBorder,
             LogicNodeKind.Di => DiBorder,
             LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
@@ -2619,6 +3210,7 @@ namespace tdg_dash_studio.Views
                 LogicNodeKind.CheckBit => GateBorder,
             LogicNodeKind.LoggerSetup or LogicNodeKind.LoggerItem =>
                 LoggerBorder,
+            LogicNodeKind.Wifi => WifiBorder,
             LogicNodeKind.ElementSink => SinkBorder,
             _ => node.Kind == LogicNodeKind.Gps ? GpsBorder : NodeBorder
         };
@@ -2656,6 +3248,7 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.ConstantTrue => TrueBackground,
             LogicNodeKind.ConstantFalse => FalseBackground,
             LogicNodeKind.IgnitionSt => IgnitionBackground,
+            LogicNodeKind.AlarmSignal => AlarmBackground,
             LogicNodeKind.Adc => AdcBackground,
             LogicNodeKind.Di => DiBackground,
             LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
@@ -2669,6 +3262,7 @@ namespace tdg_dash_studio.Views
                 LogicNodeKind.CheckBit => GateBackground,
             LogicNodeKind.LoggerSetup or LogicNodeKind.LoggerItem =>
                 LoggerBackground,
+            LogicNodeKind.Wifi => WifiBackground,
             _ => kind == LogicNodeKind.Gps ? GpsBackground : NodeBackground
         };
 
@@ -2677,6 +3271,7 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.ConstantTrue => TrueBorder,
             LogicNodeKind.ConstantFalse => FalseBorder,
             LogicNodeKind.IgnitionSt => IgnitionBorder,
+            LogicNodeKind.AlarmSignal => AlarmBorder,
             LogicNodeKind.Adc => AdcBorder,
             LogicNodeKind.Di => DiBorder,
             LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
@@ -2690,6 +3285,7 @@ namespace tdg_dash_studio.Views
                 LogicNodeKind.CheckBit => GateBorder,
             LogicNodeKind.LoggerSetup or LogicNodeKind.LoggerItem =>
                 LoggerBorder,
+            LogicNodeKind.Wifi => WifiBorder,
             _ => kind == LogicNodeKind.Gps ? GpsBorder : NodeBorder
         };
 
@@ -2700,6 +3296,7 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.IgnitionSt => PortLogical,
             LogicNodeKind.AlarmSignal => PortLogical,
             LogicNodeKind.Laptime => PortNumeric,
+            LogicNodeKind.Wifi => PortAny,
             LogicNodeKind.Adc => PortNumeric,
             LogicNodeKind.Di => PortLogical,
             LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>

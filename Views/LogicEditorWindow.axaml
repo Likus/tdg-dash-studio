@@ -7,9 +7,7 @@
         Background="#1E1E1E"
         WindowStartupLocation="CenterOwner">
 
-    <Grid RowDefinitions="*,Auto">
-
-        <Grid Grid.Row="0" ColumnDefinitions="220,*">
+    <Grid ColumnDefinitions="220,*">
 
             <Border Grid.Column="0"
                     Background="#202020"
@@ -35,92 +33,137 @@
                     </ScrollViewer>
 
                     <StackPanel Grid.Row="3"
-                                Spacing="5"
-                                Margin="0,10,0,0">
-                        <TextBlock Text="Типы портов"
+                                Spacing="4"
+                                Margin="0,8,0,0">
+                        <TextBlock Text="Порты"
                                    Foreground="White"
                                    FontWeight="Bold"
-                                   FontSize="11"
-                                   Margin="0,0,0,2"/>
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Border Width="12" Height="12" CornerRadius="3"
-                                    Background="#3CCB7F"
-                                    BorderBrush="White" BorderThickness="1"/>
-                            <TextBlock Text="bool" Foreground="#AAAAAA" FontSize="11"/>
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Border Width="12" Height="12" CornerRadius="3"
-                                    Background="#4A90E2"
-                                    BorderBrush="White" BorderThickness="1"/>
-                            <TextBlock Text="число" Foreground="#AAAAAA" FontSize="11"/>
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Border Width="12" Height="12" CornerRadius="3"
-                                    Background="#E879F9"
-                                    BorderBrush="White" BorderThickness="1"/>
-                            <TextBlock Text="ось" Foreground="#AAAAAA" FontSize="11"/>
+                                   FontSize="11"/>
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <Border Width="10" Height="10" CornerRadius="2"
+                                        Background="#3CCB7F"
+                                        BorderBrush="White" BorderThickness="1"/>
+                                <TextBlock Text="bool" Foreground="#AAAAAA" FontSize="10"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <Border Width="10" Height="10" CornerRadius="2"
+                                        Background="#4A90E2"
+                                        BorderBrush="White" BorderThickness="1"/>
+                                <TextBlock Text="число" Foreground="#AAAAAA" FontSize="10"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <Border Width="10" Height="10" CornerRadius="2"
+                                        Background="#E879F9"
+                                        BorderBrush="White" BorderThickness="1"/>
+                                <TextBlock Text="ось" Foreground="#AAAAAA" FontSize="10"/>
+                            </StackPanel>
                         </StackPanel>
                         <TextBlock Text="Вход — квадрат, выход — круг."
                                    Foreground="#888888"
                                    FontSize="10"
-                                   TextWrapping="Wrap"
-                                   Margin="0,4,0,0"/>
-                        <TextBlock Text="DASH — общая переменная для всех экземпляров."
-                                   Foreground="#888888"
-                                   FontSize="10"
-                                   TextWrapping="Wrap"
-                                   Margin="0,4,0,0"/>
-                        <TextBlock Text="CAN: одинаковый номер — один канал. Его можно подключить к нескольким входам."
-                                   Foreground="#888888"
-                                   FontSize="10"
-                                   TextWrapping="Wrap"
-                                   Margin="0,4,0,0"/>
+                                   TextWrapping="Wrap"/>
+                        <CheckBox x:Name="MiniMapAlwaysCheckBox"
+                                  Content="Мини-карта всегда"
+                                  Foreground="#AAAAAA"
+                                  FontSize="10"
+                                  IsCheckedChanged="OnMiniMapAlwaysChanged"/>
                     </StackPanel>
                 </Grid>
             </Border>
 
+            <Grid Grid.Column="1" RowDefinitions="*,4,300">
+
             <Border x:Name="GraphAreaBorder"
-                    Grid.Column="1"
+                    Grid.Row="0"
                     Background="#181818">
-                <ScrollViewer x:Name="GraphScrollViewer"
-                              HorizontalScrollBarVisibility="Auto"
-                              VerticalScrollBarVisibility="Auto">
-                    <Canvas x:Name="GraphCanvas"
-                            Width="1160"
-                            Height="900"
-                            Background="#181818"
-                            Focusable="True"
-                            PointerPressed="OnGraphPointerPressed"
-                            PointerMoved="OnGraphPointerMoved"
-                            PointerReleased="OnGraphPointerReleased"
-                            PointerCaptureLost="OnGraphPointerCaptureLost"/>
-                </ScrollViewer>
+                <Grid>
+                    <ScrollViewer x:Name="GraphScrollViewer"
+                                  HorizontalScrollBarVisibility="Auto"
+                                  VerticalScrollBarVisibility="Auto">
+                        <Canvas x:Name="GraphCanvas"
+                                Width="1160"
+                                Height="900"
+                                Background="#181818"
+                                Focusable="True"
+                                PointerPressed="OnGraphPointerPressed"
+                                PointerMoved="OnGraphPointerMoved"
+                                PointerReleased="OnGraphPointerReleased"
+                                PointerCaptureLost="OnGraphPointerCaptureLost"/>
+                    </ScrollViewer>
+
+                    <Border x:Name="MiniMapHost"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Top"
+                            Margin="10"
+                            Padding="4"
+                            Background="#CC1B1B1B"
+                            BorderBrush="#555555"
+                            BorderThickness="1"
+                            CornerRadius="4"
+                            IsVisible="False">
+                        <Canvas x:Name="MiniMapCanvas"
+                                Width="180"
+                                Height="120"
+                                Background="Transparent"/>
+                    </Border>
+                </Grid>
             </Border>
 
-        </Grid>
+        <GridSplitter Grid.Row="1"
+                      Height="4"
+                      HorizontalAlignment="Stretch"
+                      ResizeDirection="Rows"
+                      Background="#3F3F46"/>
 
-        <TabControl Grid.Row="1"
-                    Height="240"
+        <TabControl Grid.Row="2"
+                    MinHeight="170"
                     Background="#252526"
                     BorderBrush="#3F3F46"
                     BorderThickness="0,1,0,0"
                     Padding="0">
             <TabItem Header="Инспектор">
-                <ScrollViewer Padding="8"
-                              VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel x:Name="InspectorPanel" Spacing="8">
-                        <TextBlock x:Name="InspectorTitle"
-                                   Text="Выберите ноду"
-                                   Foreground="White"
-                                   FontWeight="Bold"/>
-                        <TextBlock x:Name="InspectorSubtitle"
-                                   Text=""
-                                   Foreground="#AAAAAA"
-                                   FontSize="11"/>
+                <Grid ColumnDefinitions="500,4,*">
+                    <ScrollViewer Grid.Column="0"
+                                  Padding="8"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
                         <StackPanel x:Name="InspectorFieldsPanel" Spacing="6"/>
-                    </StackPanel>
-                </ScrollViewer>
+                    </ScrollViewer>
+
+                    <GridSplitter Grid.Column="1"
+                                  Width="4"
+                                  HorizontalAlignment="Stretch"
+                                  ResizeDirection="Columns"
+                                  Background="#3F3F46"/>
+
+                    <ScrollViewer Grid.Column="2"
+                                  Padding="8"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Spacing="6"
+                                    MaxWidth="700"
+                                    HorizontalAlignment="Left">
+                            <TextBlock x:Name="InspectorTitle"
+                                       Text="Выберите ноду"
+                                       Foreground="White"
+                                       FontWeight="Bold"
+                                       FontSize="14"
+                                       Cursor="Hand"/>
+                            <TextBlock x:Name="InspectorSubtitle"
+                                       Text=""
+                                       Foreground="#AAAAAA"
+                                       FontSize="11"
+                                       TextWrapping="Wrap"/>
+                            <TextBlock x:Name="InspectorStatus"
+                                       Text=""
+                                       Foreground="#7BD88F"
+                                       FontSize="11"
+                                       IsVisible="False"/>
+                            <StackPanel x:Name="InspectorInfoPanel" Spacing="6"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
             </TabItem>
 
             <TabItem Header="Текст">
@@ -156,6 +199,7 @@
             </TabItem>
         </TabControl>
 
+            </Grid>
     </Grid>
 
 </Window>

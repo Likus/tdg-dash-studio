@@ -5,7 +5,7 @@
 // ассеты, страницы, элементы и граф логики.
 // 
 // Автор: Likus
-// 14.11.2026
+// 15.11.2026
 // ============================================================================
 
 using System;
@@ -1205,18 +1205,6 @@ namespace tdg_dash_studio.Services.Import
         {
             foreach (ScrStatement statement in document.Other)
             {
-                if (string.Equals(
-                        statement.Command,
-                        "WIFI_SETUP",
-                        StringComparison.OrdinalIgnoreCase))
-                {
-                    AddDiagnostic(
-                        context,
-                        statement,
-                        "WIFI_SETUP пока не импортируется.");
-                    continue;
-                }
-
                 AddDiagnostic(
                     context,
                     statement,

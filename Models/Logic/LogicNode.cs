@@ -4,7 +4,7 @@
 // Нода графа логики.
 // 
 // Автор: Likus
-// 07.11.2026
+// 15.11.2026
 // ============================================================================
 
 using System;
@@ -35,6 +35,12 @@ namespace tdg_dash_studio.Models.Logic
         public string Title { get; set; } = "";
 
         /// <summary>
+        /// Имя ноды для человека. Пустая строка — имя вычисляется
+        /// автоматически по типу и настройкам ноды.
+        /// </summary>
+        public string DisplayName { get; set; } = "";
+
+        /// <summary>
         /// Координата X на холсте.
         /// </summary>
         public double X { get; set; }
@@ -43,6 +49,12 @@ namespace tdg_dash_studio.Models.Logic
         /// Координата Y на холсте.
         /// </summary>
         public double Y { get; set; }
+
+        /// <summary>
+        /// Позиция задана пользователем: автоматическая раскладка
+        /// не должна возвращать ноду к приёмнику.
+        /// </summary>
+        public bool HasManualPosition { get; set; }
 
         /// <summary>
         /// Фиксированная нода: входная или выходная нода элемента.
