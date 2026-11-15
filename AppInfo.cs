@@ -23,7 +23,7 @@ namespace tdg_dash_studio
         /// <summary>
         /// Версия приложения в формате Major.Minor.Patch.Build.
         /// </summary>
-        public const string Version = "0.0.4.28";
+        public const string Version = "0.1.0.0";
 
         /// <summary>
         /// Полное название для отображения (например, в заголовке "О программе").
