@@ -6,7 +6,7 @@
 // средствами Avalonia. Это тот же движок, которым пользуется экспорт.
 // 
 // Автор: Likus
-// 05.11.2026
+// 17.11.2026
 // ============================================================================
 
 using System;
@@ -107,7 +107,9 @@ namespace tdg_dash_studio.Services.Fonts
             if (typeface is null)
                 return null;
 
-            using var skFont = new SKFont(typeface, (float)Math.Max(1, fontSize));
+            using var skFont = new SKFont(
+                typeface,
+                FontSizeResolver.ResolveEmSize(typeface, fontSize));
             using var paint = new SKPaint
             {
                 Color = ParseColor(color?.Hex),
@@ -140,6 +142,28 @@ namespace tdg_dash_studio.Services.Fonts
                     SKTextAlign.Left,
                     skFont,
                     paint);
+
+                float embolden = FontSizeResolver.ResolveEmbolden(fontSize);
+                if (embolden > 0)
+                {
+                    using var stroke = new SKPaint
+                    {
+                        Style = SKPaintStyle.Stroke,
+                        StrokeWidth = embolden,
+                        StrokeJoin = SKStrokeJoin.Round,
+                        StrokeCap = SKStrokeCap.Round,
+                        IsAntialias = true,
+                        Color = paint.Color
+                    };
+
+                    canvas.DrawText(
+                        text ?? "",
+                        0,
+                        baseline,
+                        SKTextAlign.Left,
+                        skFont,
+                        stroke);
+                }
             }
 
             return Encode(bitmap);

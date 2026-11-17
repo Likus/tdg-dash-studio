@@ -4,7 +4,7 @@
 // Измерение текста для TEXT-элементов.
 // 
 // Автор: Likus
-// 05.11.2026
+// 17.11.2026
 // ============================================================================
 
 using System;
@@ -13,6 +13,7 @@ using Avalonia;
 using Avalonia.Media;
 using SkiaSharp;
 using tdg_dash_studio.Models;
+using tdg_dash_studio.Services.Fonts;
 
 namespace tdg_dash_studio.Services
 {
@@ -68,7 +69,9 @@ namespace tdg_dash_studio.Services
                 if (typeface is null)
                     return null;
 
-                using var skFont = new SKFont(typeface, (float)Math.Max(1, fontSize));
+                using var skFont = new SKFont(
+                    typeface,
+                    FontSizeResolver.ResolveEmSize(typeface, fontSize));
                 float width = skFont.MeasureText(text ?? "", null);
                 var metrics = skFont.Metrics;
                 float height = metrics.Descent - metrics.Ascent;
