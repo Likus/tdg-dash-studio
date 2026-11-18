@@ -24,7 +24,7 @@
 - Сигналы: `HI`, `LO`, `IGNITION_ST`, `ADC`, `DI`, `DATA`, `TIME_*`,
   `GPS`, `DASH_*`, `ALARM_*`, `LAPTIME_*`.
 - Промежуточные ноды: `CAN1/2_CHANNEL`, `AXIS`, `CONVERT`, `COMPARE`,
-  `AND`, `OR`, `NOT`, `CHECK_BIT`.
+  `AND`, `OR`, `NOT`, `CHECK_BIT`, `TIM`, `COUNTER`.
 - Служебные ноды: `LOGGER_SETUP`, `LOGGER_ITEM`, `WIFI`.
 - Имена нод с экспортом комментарием и импортом обратно.
 - Компактные ноды, прямое соединение без зазора, линии при смещении,
@@ -41,7 +41,7 @@
 Проект хранится в `.tdgds` — самодостаточном ZIP-архиве с `project.json`,
 ресурсами и контрольной суммой SHA-256.
 
-- Текущая версия формата — **1.0**.
+- Текущая версия формата — **1.1**.
 - Структура, схема JSON и правила совместимости:
   [`docs/spec/project-format.md`](./docs/spec/project-format.md).
 
@@ -68,6 +68,15 @@ dotnet build "tdg dash studio.csproj" -c Debug
 ```powershell
 dotnet build "tdg dash studio.csproj" -p:UseAppHost=false
 ```
+
+### Тесты
+
+```powershell
+dotnet run --project tests/LogicTests/LogicTests.csproj
+```
+
+Проверяют создание всех типов нод, порты и поля, экспорт, импорт,
+JSON round-trip, дублирование и удаление. Внешних пакетов не требуют.
 
 ### Портативная Release-сборка
 
@@ -101,14 +110,13 @@ dist\win-x64\
 
 ## Статус
 
-`0.1.0.1`, подготовка к первому пробному релизу.
+`0.1.0.2`, подготовка к первому пробному релизу.
 
 Основные ограничения:
 
 - проверки на реальной панели ещё не завершены;
-- артефакты шрифтов после сборки на панель;
 - расхождения `DIGT` с `DATA`/`TIME_*`;
-- не реализованы `TIM`, `COUNTER`, `CAN_STREAM`/`CAN_OUT` и часть
-  служебных блоков оригинала.
+- не реализованы `CAN_STREAM`/`CAN_OUT` и часть служебных блоков
+  оригинала.
 
 Актуальный список задач — в [`roadmap.md`](./roadmap.md).

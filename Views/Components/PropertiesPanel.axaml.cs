@@ -6,7 +6,7 @@
 // Отменяет изменение по Escape (не снимая выделение).
 // 
 // Автор: Likus
-// 07.11.2026
+// 18.11.2026
 // ============================================================================
 
 using System;
@@ -23,7 +23,7 @@ namespace tdg_dash_studio.Views.Components
 {
     public partial class PropertiesPanel : UserControl
     {
-        private MainViewModel? _vm;
+        private PropertiesViewModel? _vm;
 
         private Element? _trackedElement;
 
@@ -52,7 +52,7 @@ namespace tdg_dash_studio.Views.Components
             if (_vm != null)
                 _vm.PropertyChanged -= OnViewModelPropertyChanged;
             
-            _vm = DataContext as MainViewModel;
+            _vm = DataContext as PropertiesViewModel;
             
             if (_vm != null)
             {
@@ -66,7 +66,7 @@ namespace tdg_dash_studio.Views.Components
         /// </summary>
         private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(MainViewModel.SelectedElement))
+            if (e.PropertyName == nameof(PropertiesViewModel.SelectedElement))
             {
                 if (_trackedElement != null)
                 {
@@ -82,7 +82,7 @@ namespace tdg_dash_studio.Views.Components
 
                 UpdateTextBoxesFromModel();
             }
-            else if (e.PropertyName == nameof(MainViewModel.SelectedElementFont))
+            else if (e.PropertyName == nameof(PropertiesViewModel.SelectedElementFont))
             {
                 UpdateFontSizeField();
                 UpdateDigitFields();

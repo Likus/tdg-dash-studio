@@ -2,7 +2,7 @@
 
 > **Статус:** этап 9, шаги 1–5 — парсер, маппинг, импорт в новый
 > проект, логика/CAN/Wi-Fi и round-trip.
-> **Дата:** 15.11.2026.
+> **Дата:** 18.11.2026.
 > **Автор:** Likus.
 
 ## 1. Назначение
@@ -121,8 +121,9 @@ COMMAND=KEY:VALUE|KEY:VALUE;
   должен учитывать этот случай.
 - Логика, CAN и Wi-Fi импортируются в граф: `DASH_*`,
   `CAN1/2_CHANNEL`, `AXIS`, `CONVERT`, `COMPARE`, `AND`, `OR`, `NOT`,
-  `CHECK_BIT`, `LOGGER_SETUP`, `LOGGER_ITEM`, `WIFI_SETUP`.
-- Неподдержанные логические команды (`TIM`, `COUNTER`, `PEAK`,
+  `CHECK_BIT`, `TIM`, `COUNTER`, `LOGGER_SETUP`, `LOGGER_ITEM`,
+  `WIFI_SETUP`.
+- Неподдержанные логические команды (`PEAK`,
   `MATH`, `MEMORY`, `LED`, `TV_SETUP`, `CAN_STREAM`, `CAN_IN/OUT`
   и т.п.) попадают в диагностику, остальные строки читаются дальше.
 - `WIFI_SETUP` создаёт служебную ноду `WIFI` с полями точки доступа

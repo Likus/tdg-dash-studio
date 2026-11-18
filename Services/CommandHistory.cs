@@ -4,7 +4,7 @@
 // Сервис истории команд. Хранит стек выполненных и отменённых операций.
 // 
 // Автор: Likus
-// 14.11.2026
+// 18.11.2026
 // ============================================================================
 
 using System;
@@ -15,7 +15,7 @@ namespace tdg_dash_studio.Services
     /// <summary>
     /// Управляет историей отменяемых действий редактора.
     /// </summary>
-    public class CommandHistory
+    public class CommandHistory : ObservableObject
     {
         private readonly List<IEditorCommand> _undoStack = new();
         private readonly List<IEditorCommand> _redoStack = new();
@@ -26,7 +26,12 @@ namespace tdg_dash_studio.Services
         /// </summary>
         public event EventHandler? HistoryChanged;
 
-        private void OnHistoryChanged() => HistoryChanged?.Invoke(this, EventArgs.Empty);
+        private void OnHistoryChanged()
+        {
+            OnPropertyChanged(nameof(CanUndo));
+            OnPropertyChanged(nameof(CanRedo));
+            HistoryChanged?.Invoke(this, EventArgs.Empty);
+        }
 
         /// <summary>
         /// Возвращает true, если есть что отменять.

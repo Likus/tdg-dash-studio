@@ -4,7 +4,7 @@
 // Панель библиотеки ассетов (изображения, цвета, шрифты).
 // 
 // Автор: Likus
-// 14.11.2026
+// 18.11.2026
 // ============================================================================
 
 using Avalonia.Controls;
@@ -18,34 +18,34 @@ namespace tdg_dash_studio.Views.Components
 
         private async void OnAddImageClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
-            if (DataContext is MainViewModel vm) await vm.AssetsVM.AddImageAsync();
+            if (DataContext is AssetLibraryViewModel vm) await vm.AddImageAsync();
         }
 
         private async void OnAddColorClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
-            if (DataContext is MainViewModel vm) await vm.AssetsVM.AddColorAsync();
+            if (DataContext is AssetLibraryViewModel vm) await vm.AddColorAsync();
         }
 
         private async void OnAddFontClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
-            if (DataContext is MainViewModel vm) await vm.AssetsVM.AddFontAsync();
+            if (DataContext is AssetLibraryViewModel vm) await vm.AddFontAsync();
         }
 
         private async void OnRemoveClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
-            if (DataContext is MainViewModel vm) await vm.AssetsVM.RemoveSelectedAssetAsync();
+            if (DataContext is AssetLibraryViewModel vm) await vm.RemoveSelectedAssetAsync();
         }
 
         private async void OnRemoveUnusedClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
-            if (DataContext is MainViewModel vm) await vm.AssetsVM.RemoveUnusedAssetsAsync();
+            if (DataContext is AssetLibraryViewModel vm) await vm.RemoveUnusedAssetsAsync();
         }
 
         private void OnTabSelectionChanged(object? sender, SelectionChangedEventArgs e)
         {
             if (e.Source is not TabControl) return;
 
-            if (DataContext is MainViewModel vm)
+            if (DataContext is AssetLibraryViewModel vm)
             {
                 vm.SelectedImage = null;
                 vm.SelectedColor = null;

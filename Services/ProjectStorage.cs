@@ -5,7 +5,7 @@
 // Отвечает за сохранение/загрузку .tdgds (ZIP), автосейв, контрольные суммы.
 // 
 // Автор: Likus
-// 15.11.2026
+// 18.11.2026
 // ============================================================================
 
 using System;
@@ -390,10 +390,10 @@ namespace tdg_dash_studio.Services
                 _loadWarnings.Add(
                     $"Проект создан в более новой минорной версии формата ({metadata.Version}). Неизвестные поля будут проигнорированы.");
             }
-            else if (fileVersion < appVersion)
+            else if (fileVersion.Major < appVersion.Major)
             {
                 _loadWarnings.Add(
-                    $"Проект создан в старой версии формата ({metadata.Version}). Открыт без миграции.");
+                    $"Проект создан в старой major-версии формата ({metadata.Version}). Открыт без миграции.");
             }
         }
 

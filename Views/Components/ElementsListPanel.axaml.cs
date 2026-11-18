@@ -4,10 +4,9 @@
 // Панель списка элементов на текущей странице.
 // 
 // Автор: Likus
-// 07.11.2026
+// 18.11.2026
 // ============================================================================
 
-using System;
 using Avalonia.Controls;
 using tdg_dash_studio.ViewModels;
 
@@ -20,22 +19,22 @@ namespace tdg_dash_studio.Views.Components
             InitializeComponent();
         }
 
-        private async void OnMoveUpClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        private void OnMoveUpClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
-            if (DataContext is MainViewModel vm)
-                vm.EditorVM.MoveElementUp();
+            if (DataContext is EditorViewModel vm)
+                vm.MoveElementUp();
         }
 
-        private async void OnMoveDownClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        private void OnMoveDownClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
-            if (DataContext is MainViewModel vm)
-                vm.EditorVM.MoveElementDown();
+            if (DataContext is EditorViewModel vm)
+                vm.MoveElementDown();
         }
 
         private async void OnRemoveClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
-            if (DataContext is MainViewModel vm)
-                await vm.EditorVM.RemoveElementAsync();
+            if (DataContext is EditorViewModel vm)
+                await vm.RemoveElementAsync();
         }
     }
 }

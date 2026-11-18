@@ -3,7 +3,7 @@
              xmlns:vm="using:tdg_dash_studio.ViewModels"
              xmlns:models="using:tdg_dash_studio.Models"
              x:Class="tdg_dash_studio.Views.Components.PropertiesPanel"
-             x:DataType="vm:MainViewModel"
+             x:DataType="vm:PropertiesViewModel"
              Focusable="True">
     
     <ScrollViewer Padding="8">

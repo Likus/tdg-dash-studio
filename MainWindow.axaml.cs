@@ -60,9 +60,9 @@ namespace tdg_dash_studio
                 return;
             }
 
-            if (e.Key == Key.Escape && vm.SelectedElement != null)
+            if (e.Key == Key.Escape && vm.EditorVM.SelectedElement != null)
             {
-                vm.SelectedElement = null;
+                vm.EditorVM.SelectedElement = null;
                 e.Handled = true;
                 return;
             }
@@ -88,7 +88,7 @@ namespace tdg_dash_studio
                 return;
             }
 
-            if (e.Key == Key.Delete && vm.SelectedElement != null)
+            if (e.Key == Key.Delete && vm.EditorVM.SelectedElement != null)
             {
                 _ = vm.EditorVM.RemoveElementAsync();
                 e.Handled = true;

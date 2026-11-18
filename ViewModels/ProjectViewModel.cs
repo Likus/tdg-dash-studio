@@ -5,7 +5,7 @@
 // отслеживание изменений и загрузка последнего сеанса.
 // 
 // Автор: Likus
-// 14.11.2026
+// 18.11.2026
 // ============================================================================
 
 using System;
@@ -37,7 +37,6 @@ namespace tdg_dash_studio.ViewModels
         private readonly NotificationService _notificationService;
         private readonly AutosaveService _autosave;
         private readonly SessionStateService _sessionState;
-        private readonly Func<ProjectDocument> _getSnapshot;
 
         private string? _currentProjectPath;
         private bool _isDirty;
@@ -61,21 +60,19 @@ namespace tdg_dash_studio.ViewModels
             AssetLibrary assets,
             LogicState logic,
             DialogService dialogService,
-            NotificationService notificationService,
-            Func<ProjectDocument> getSnapshot)
+            NotificationService notificationService)
         {
             _editor = editor ?? throw new ArgumentNullException(nameof(editor));
             _assets = assets ?? throw new ArgumentNullException(nameof(assets));
             _logic = logic ?? throw new ArgumentNullException(nameof(logic));
             _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
             _notificationService = notificationService ?? throw new ArgumentNullException(nameof(notificationService));
-            _getSnapshot = getSnapshot ?? throw new ArgumentNullException(nameof(getSnapshot));
 
             _createdAt = DateTimeOffset.UtcNow;
 
             var storage = new ProjectStorage();
             storage.InitializeWorkDirectory();
-            _autosave  = new AutosaveService(storage, getSnapshot, TimeSpan.FromSeconds(0.6));
+            _autosave  = new AutosaveService(storage, CreateSnapshotInternal, TimeSpan.FromSeconds(0.6));
             _sessionState = new SessionStateService();
 
             _editor.PropertyChanged += (_, e) =>
@@ -141,7 +138,29 @@ namespace tdg_dash_studio.ViewModels
         /// <summary>
         /// Собирает текущее состояние в ProjectDocument для сохранения.
         /// </summary>
-        public ProjectDocument GetSnapshot() => _getSnapshot();
+        public ProjectDocument GetSnapshot() => CreateSnapshotInternal();
+
+        private ProjectDocument CreateSnapshotInternal() => new()
+        {
+            Metadata = new ProjectMetadata
+            {
+                Format = AppInfo.FormatId,
+                Version = AppInfo.FormatVersion,
+                App = AppInfo.FullName,
+                CreatedAt = CreatedAt.ToString("O"),
+                ModifiedAt = DateTimeOffset.UtcNow.ToString("O"),
+                TotalPages = AppInfo.TotalPages
+            },
+            Canvas = new CanvasSettings { Width = 1024, Height = 600 },
+            Assets = new ProjectAssets
+            {
+                Images = new ObservableCollection<ImageAsset>(_assets.Images),
+                Colors = new ObservableCollection<ColorAsset>(_assets.Colors),
+                Fonts = new ObservableCollection<FontAsset>(_assets.Fonts)
+            },
+            Elements = _editor.Elements.ToList(),
+            Logic = _logic.ToDocument()
+        };
 
         /// <summary>
         /// Создаёт новый пустой проект.
