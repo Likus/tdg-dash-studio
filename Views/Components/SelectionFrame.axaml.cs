@@ -5,7 +5,7 @@
 // Отображает рамку с 8 маркерами ресайза и 1 маркером поворота.
 // 
 // Автор: Likus
-// 07.11.2026
+// 26.11.2026
 // ============================================================================
 
 using System;
@@ -26,6 +26,7 @@ namespace tdg_dash_studio.Views.Components
         public Border RotateHandle { get; private set;} = null!;
 
         private double _handleInset;
+        private double _zoom = 1.0;
 
         /// <summary>
         /// Конструктор без параметров, требуемый для использования в XAML.
@@ -34,6 +35,18 @@ namespace tdg_dash_studio.Views.Components
         {
             InitializeComponent();
             CreateHandles();
+        }
+
+        /// <summary>
+        /// Задаёт масштаб холста: размер маркеров на экране остаётся
+        /// постоянным, поэтому в координатах холста он делится на zoom.
+        /// </summary>
+        public void SetZoom(double zoom)
+        {
+            if (zoom <= 0)
+                return;
+
+            _zoom = zoom;
         }
 
         /// <summary>
@@ -108,9 +121,17 @@ namespace tdg_dash_studio.Views.Components
             FrameBorder.Width = width;
             FrameBorder.Height = height;
 
-            double hw = 10, hh = 10;
-            double insetX = Math.Min(_handleInset, width / 3.0);
-            double insetY = Math.Min(_handleInset, height / 3.0);
+            double hw = 10.0 / _zoom;
+            double hh = hw;
+            double rotateSize = 12.0 / _zoom;
+            double insetX = Math.Min(_handleInset / _zoom, width / 3.0);
+            double insetY = Math.Min(_handleInset / _zoom, height / 3.0);
+
+            for (int i = 0; i < 8; i++)
+            {
+                Handles[i].Width = hw;
+                Handles[i].Height = hh;
+            }
 
             var positions = new[]
             {
@@ -130,8 +151,11 @@ namespace tdg_dash_studio.Views.Components
                 Canvas.SetTop(Handles[i], positions[i].Y);
             }
 
-            Canvas.SetLeft(RotateHandle, width / 2 - 6);
-            Canvas.SetTop(RotateHandle, -25);
+            RotateHandle.Width = rotateSize;
+            RotateHandle.Height = rotateSize;
+            RotateHandle.CornerRadius = new CornerRadius(rotateSize / 2.0);
+            Canvas.SetLeft(RotateHandle, width / 2 - rotateSize / 2.0);
+            Canvas.SetTop(RotateHandle, -(rotateSize + 8.0 / _zoom));
         }
 
         private void CreateHandles()

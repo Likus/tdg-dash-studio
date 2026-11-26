@@ -36,5 +36,30 @@ namespace tdg_dash_studio.Views.Components
             if (DataContext is EditorViewModel vm)
                 await vm.RemoveElementAsync();
         }
+
+        /// <summary>
+        /// Сворачивает или разворачивает группу в списке.
+        /// </summary>
+        private void OnToggleGroupClick(
+            object? sender,
+            Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            if (DataContext is EditorViewModel vm &&
+                sender is Button { DataContext: ElementListRow row })
+            {
+                vm.ToggleGroupExpansion(row.GroupName);
+            }
+        }
+
+        /// <summary>
+        /// Скрывает или показывает подложку текущей страницы.
+        /// </summary>
+        private void OnToggleOverlayClick(
+            object? sender,
+            Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            if (DataContext is EditorViewModel vm)
+                vm.ToggleOverlayVisibility();
+        }
     }
 }

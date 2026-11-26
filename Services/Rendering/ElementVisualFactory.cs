@@ -244,16 +244,17 @@ namespace tdg_dash_studio.Services.Rendering
 
             double progress = RangePreviewService.GetProgress(element);
             var (markerLeft, markerTop) = element.GetImageTopLeft(progress);
+            var bounds = ElementGeometry.GetBounds(element);
 
             var canvas = new Canvas
             {
-                Width = element.Width,
-                Height = element.Height,
+                Width = bounds.Width,
+                Height = bounds.Height,
                 IsHitTestVisible = false
             };
 
-            Canvas.SetLeft(imageVisual, markerLeft - element.X);
-            Canvas.SetTop(imageVisual, markerTop - element.Y);
+            Canvas.SetLeft(imageVisual, markerLeft - bounds.X);
+            Canvas.SetTop(imageVisual, markerTop - bounds.Y);
             canvas.Children.Add(imageVisual);
             return canvas;
         }

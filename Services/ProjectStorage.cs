@@ -5,7 +5,7 @@
 // Отвечает за сохранение/загрузку .tdgds (ZIP), автосейв, контрольные суммы.
 // 
 // Автор: Likus
-// 18.11.2026
+// 26.11.2026
 // ============================================================================
 
 using System;
@@ -16,6 +16,7 @@ using System.Security.Cryptography;
 using System.Collections.Generic;
 using System.Threading;
 using tdg_dash_studio.Models;
+using tdg_dash_studio.Models.Serialization;
 
 namespace tdg_dash_studio.Services
 {
@@ -24,6 +25,9 @@ namespace tdg_dash_studio.Services
     /// </summary>
     public class ProjectStorage
     {
+        private const string WorkDirectoryName = "_work";
+
+        private readonly string _baseDirectory;
         private readonly string _workDir;
         private const string ProjectFileName = "project.json";
         private const string ChecksumFileName = "checksum.sha256";
@@ -41,9 +45,23 @@ namespace tdg_dash_studio.Services
         /// Рабочая папка _work/ будет создана рядом с исполняемым файлом приложения.
         /// </summary>
         public ProjectStorage()
+            : this(AppDomain.CurrentDomain.BaseDirectory)
         {
-            var baseDir = AppDomain.CurrentDomain.BaseDirectory;
-            _workDir = Path.Combine(baseDir, "_work");
+        }
+
+        /// <summary>
+        /// Создаёт экземпляр ProjectStorage с явной базовой папкой.
+        /// Нужен тестам и сценариям, где _work/ лежит не рядом с exe.
+        /// </summary>
+        public ProjectStorage(string baseDirectory)
+        {
+            if (string.IsNullOrWhiteSpace(baseDirectory))
+                throw new ArgumentException(
+                    "Базовая папка не задана.",
+                    nameof(baseDirectory));
+
+            _baseDirectory = Path.GetFullPath(baseDirectory);
+            _workDir = Path.Combine(_baseDirectory, WorkDirectoryName);
         }
 
         /// <summary>
@@ -187,6 +205,34 @@ namespace tdg_dash_studio.Services
         }
 
         /// <summary>
+        /// Переносит папку, повторяя попытку при кратковременной блокировке
+        /// файлов (антивирус, индексатор, только что закрытый поток).
+        /// </summary>
+        private static void MoveDirectoryWithRetry(
+            string source,
+            string destination)
+        {
+            const int attempts = 4;
+
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    Directory.Move(source, destination);
+                    return;
+                }
+                catch (IOException) when (attempt < attempts)
+                {
+                    Thread.Sleep(50 * attempt);
+                }
+                catch (UnauthorizedAccessException) when (attempt < attempts)
+                {
+                    Thread.Sleep(50 * attempt);
+                }
+            }
+        }
+
+        /// <summary>
         /// Пытается удалить папку несколько раз: файлы могут освободиться
         /// с небольшой задержкой после закрытия вьюх и шрифтов.
         /// </summary>
@@ -277,13 +323,7 @@ namespace tdg_dash_studio.Services
         public void SaveProjectJson(ProjectDocument document)
         {
             var jsonPath = Path.Combine(_workDir, ProjectFileName);
-            
-            var options = new JsonSerializerOptions
-            {
-                WriteIndented = true
-            };
-            
-            var json = JsonSerializer.Serialize(document, options);
+            var json = ProjectJsonSerializer.Serialize(document);
             WriteAtomic(jsonPath, tempPath => File.WriteAllText(tempPath, json));
         }
 
@@ -317,23 +357,46 @@ namespace tdg_dash_studio.Services
         public ProjectDocument? LoadProjectJson()
         {
             _loadWarnings.Clear();
+            return ReadProjectJson(_workDir, _loadWarnings);
+        }
 
-            var jsonPath = Path.Combine(_workDir, ProjectFileName);
-            
+        /// <summary>
+        /// Читает и валидирует project.json из указанной папки.
+        /// Битые элементы пропускаются, их причины добавляются в <paramref name="warnings"/>.
+        /// </summary>
+        private static ProjectDocument? ReadProjectJson(
+            string directory,
+            List<string> warnings)
+        {
+            var jsonPath = Path.Combine(directory, ProjectFileName);
+
             if (!File.Exists(jsonPath))
-            {
                 return null;
+
+            string json;
+
+            try
+            {
+                json = File.ReadAllText(jsonPath);
+            }
+            catch (IOException ex)
+            {
+                throw new InvalidDataException(
+                    "Не удалось прочитать project.json.",
+                    ex);
             }
 
             ProjectDocument? document;
+
             try
             {
-                var json = File.ReadAllText(jsonPath);
-                document = JsonSerializer.Deserialize<ProjectDocument>(json);
+                document = ProjectJsonSerializer.Deserialize(json, warnings);
             }
-            catch (JsonException ex)
+            catch (Exception ex) when (ex is JsonException or NotSupportedException)
             {
-                throw new InvalidDataException("Файл project.json повреждён и не может быть прочитан.", ex);
+                throw new InvalidDataException(
+                    "Файл project.json повреждён и не может быть прочитан.",
+                    ex);
             }
 
             if (document == null)
@@ -341,7 +404,7 @@ namespace tdg_dash_studio.Services
                 throw new InvalidDataException("Файл project.json пуст или повреждён.");
             }
 
-            ValidateMetadata(document);
+            ValidateMetadata(document, warnings);
             return document;
         }
 
@@ -349,7 +412,9 @@ namespace tdg_dash_studio.Services
         /// Проверяет метаданные документа. Ошибки формата считаются критичными,
         /// расхождения версии — предупреждениями (пользователь должен иметь шанс открыть проект).
         /// </summary>
-        private void ValidateMetadata(ProjectDocument document)
+        private static void ValidateMetadata(
+            ProjectDocument document,
+            List<string> warnings)
         {
             var metadata = document.Metadata;
 
@@ -360,7 +425,7 @@ namespace tdg_dash_studio.Services
 
             if (string.IsNullOrWhiteSpace(metadata.Format))
             {
-                _loadWarnings.Add("В файле не указан формат проекта.");
+                warnings.Add("В файле не указан формат проекта.");
             }
             else if (!string.Equals(metadata.Format, AppInfo.FormatId, StringComparison.Ordinal))
             {
@@ -369,31 +434,30 @@ namespace tdg_dash_studio.Services
 
             if (string.IsNullOrWhiteSpace(metadata.Version))
             {
-                _loadWarnings.Add("В файле не указана версия формата.");
+                warnings.Add("В файле не указана версия формата.");
                 return;
             }
 
             if (!Version.TryParse(metadata.Version, out var fileVersion) ||
                 !Version.TryParse(AppInfo.FormatVersion, out var appVersion))
             {
-                _loadWarnings.Add($"Версия формата \"{metadata.Version}\" не распознана.");
+                warnings.Add($"Версия формата \"{metadata.Version}\" не распознана.");
                 return;
             }
 
             if (fileVersion.Major > appVersion.Major)
             {
-                _loadWarnings.Add(
+                warnings.Add(
                     $"Проект создан в более новой версии формата ({metadata.Version}). Возможны ошибки отображения.");
             }
             else if (fileVersion > appVersion)
             {
-                _loadWarnings.Add(
+                warnings.Add(
                     $"Проект создан в более новой минорной версии формата ({metadata.Version}). Неизвестные поля будут проигнорированы.");
             }
             else if (fileVersion.Major < appVersion.Major)
             {
-                _loadWarnings.Add(
-                    $"Проект создан в старой major-версии формата ({metadata.Version}). Открыт без миграции.");
+                ProjectMigrations.Apply(document, fileVersion, warnings);
             }
         }
 
@@ -419,30 +483,34 @@ namespace tdg_dash_studio.Services
 
         /// <summary>
         /// Вычисляет SHA256 для всех файлов в рабочей папке и сохраняет в checksum.sha256.
+        /// Пути внутри контрольной суммы всегда разделены "/" — так архив
+        /// остаётся корректным и на другой платформе.
         /// </summary>
-        public void CalculateChecksum()
+        public void CalculateChecksum() => CalculateChecksum(_workDir);
+
+        private static void CalculateChecksum(string directory)
         {
-            var checksumPath = Path.Combine(_workDir, "checksum.sha256");
-            
-            using var sha256 = SHA256.Create();
+            var checksumPath = Path.Combine(directory, ChecksumFileName);
             var lines = new List<string>();
-            
-            foreach (var file in Directory.GetFiles(_workDir, "*", SearchOption.AllDirectories))
+
+            foreach (var file in Directory.GetFiles(directory, "*", SearchOption.AllDirectories))
             {
-                if (Path.GetFileName(file) == "checksum.sha256")
+                if (Path.GetFileName(file) == ChecksumFileName)
                     continue;
-                
-                var relativePath = Path.GetRelativePath(_workDir, file);
-                
+
+                string relativePath = NormalizeRelativePath(
+                    Path.GetRelativePath(directory, file));
+
+                using var sha256 = SHA256.Create();
                 using var stream = File.OpenRead(file);
                 var hash = sha256.ComputeHash(stream);
                 var hashString = BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant();
-                
+
                 lines.Add($"{hashString}  {relativePath}");
             }
-            
+
             lines.Sort();
-            
+
             WriteAtomic(checksumPath, tempPath => File.WriteAllLines(tempPath, lines));
         }
 
@@ -450,41 +518,54 @@ namespace tdg_dash_studio.Services
         /// Проверяет целостность файлов по контрольной сумме.
         /// </summary>
         /// <returns>True, если все хеши совпадают; иначе False.</returns>
-        public bool VerifyChecksum()
+        public bool VerifyChecksum() => VerifyChecksum(_workDir);
+
+        private static bool VerifyChecksum(string directory)
         {
-            var checksumPath = Path.Combine(_workDir, "checksum.sha256");
-            
+            var checksumPath = Path.Combine(directory, ChecksumFileName);
+
             if (!File.Exists(checksumPath))
             {
                 return false;
             }
-            
+
             var storedLines = File.ReadAllLines(checksumPath);
-            
+
             using var sha256 = SHA256.Create();
-            
+
             foreach (var line in storedLines)
             {
                 if (string.IsNullOrWhiteSpace(line))
                     continue;
-                
+
                 var parts = line.Split("  ", 2);
                 if (parts.Length != 2)
                     continue;
-                
+
                 var expectedHash = parts[0];
-                var relativePath = parts[1];
-                var filePath = Path.Combine(_workDir, relativePath);
-                
+                string relativePath = parts[1];
+
+                // Старые контрольные суммы могли быть записаны с "\"
+                // или содержать путь за пределами архива.
+                if (relativePath.Contains("..", StringComparison.Ordinal) ||
+                    Path.IsPathRooted(relativePath))
+                {
+                    return false;
+                }
+
+                var filePath = Path.Combine(
+                    directory,
+                    relativePath.Replace('/', Path.DirectorySeparatorChar));
+
                 if (!File.Exists(filePath))
                 {
                     return false;
                 }
-                
+
                 using var stream = File.OpenRead(filePath);
                 var actualHash = sha256.ComputeHash(stream);
                 var actualHashString = BitConverter.ToString(actualHash).Replace("-", "").ToLowerInvariant();
-                
+
                 if (actualHashString != expectedHash)
                 {
                     return false;
@@ -492,6 +573,14 @@ namespace tdg_dash_studio.Services
             }
             return true;
         }
+
+        /// <summary>
+        /// Приводит относительный путь к виду, не зависящему от платформы.
+        /// </summary>
+        private static string NormalizeRelativePath(string relativePath) =>
+            relativePath
+                .Replace('\\', '/')
+                .TrimStart('.', '/');
 
         /// <summary>
         /// Упаковывает рабочую папку в .tdgds.
@@ -559,36 +648,126 @@ namespace tdg_dash_studio.Services
         }
 
         /// <summary>
-        /// Распаковывает .tdgds в рабочую папку и проверяет целостность.
-        /// Возвращает true, если контрольная сумма совпала; false, если нет (но файл всё равно загружен).
-        /// Печать после проверки удаляется из рабочей папки.
+        /// Распаковывает .tdgds в отдельную временную папку, проверяет
+        /// контрольную сумму и project.json, и только после успешной
+        /// проверки заменяет рабочую папку _work/.
+        /// Неудачное открытие не уничтожает текущий проект.
         /// </summary>
-        public bool LoadFromFile(string filePath)
+        public ProjectLoadResult LoadFromFile(string filePath)
         {
-            if (!File.Exists(filePath))
-            {
-                throw new FileNotFoundException($"Файл проекта не найден: {filePath}", filePath);
-            }
+            if (string.IsNullOrWhiteSpace(filePath))
+                throw new ArgumentException("Путь к файлу проекта не задан.", nameof(filePath));
 
-            ClearWorkDirectory();
+            if (!File.Exists(filePath))
+                throw new FileNotFoundException($"Файл проекта не найден: {filePath}", filePath);
+
+            string stagingDir = Path.Combine(
+                _baseDirectory,
+                $"{WorkDirectoryName}.loading-{Guid.NewGuid():N}");
 
             try
             {
-                ZipFile.ExtractToDirectory(filePath, _workDir);
-                ClearReadOnlyAttributes(_workDir);
+                Directory.CreateDirectory(stagingDir);
 
-                bool isValid = VerifyChecksum();
-
-                return isValid;
-            }
-            finally
-            {
-                var checksumPath = Path.Combine(_workDir, ChecksumFileName);
-                if (File.Exists(checksumPath))
+                try
                 {
-                    File.Delete(checksumPath);
+                    ZipFile.ExtractToDirectory(filePath, stagingDir);
                 }
+                catch (InvalidDataException ex)
+                {
+                    throw new InvalidDataException(
+                        "Файл не является корректным архивом проекта.",
+                        ex);
+                }
+
+                ClearReadOnlyAttributes(stagingDir);
+
+                bool isChecksumValid = VerifyChecksum(stagingDir);
+
+                var warnings = new List<string>();
+                var document = ReadProjectJson(stagingDir, warnings);
+
+                if (document is null)
+                {
+                    throw new InvalidDataException(
+                        "В архиве отсутствует project.json.");
+                }
+
+                var checksumPath = Path.Combine(stagingDir, ChecksumFileName);
+                if (File.Exists(checksumPath))
+                    File.Delete(checksumPath);
+
+                ReplaceWorkDirectory(stagingDir);
+
+                _loadWarnings.Clear();
+                _loadWarnings.AddRange(warnings);
+
+                return new ProjectLoadResult(document, isChecksumValid, warnings);
             }
+            catch
+            {
+                TryDeleteDirectory(stagingDir);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Заменяет _work/ подготовленной папкой. Если старую папку нельзя
+        /// удалить (файлы заняты), она сначала переименовывается.
+        /// </summary>
+        private void ReplaceWorkDirectory(string stagingDir)
+        {
+            Directory.CreateDirectory(_baseDirectory);
+
+            if (Directory.Exists(_workDir) && !TryDeleteDirectory(_workDir))
+            {
+                string oldPath = Path.Combine(
+                    _baseDirectory,
+                    $"{WorkDirectoryName}.old-{DateTime.Now:yyyyMMddHHmmssfff}");
+
+                try
+                {
+                    MoveDirectoryWithRetry(_workDir, oldPath);
+                }
+                catch (Exception ex)
+                {
+                    throw new IOException(
+                        "Не удалось освободить рабочую папку: файлы проекта " +
+                        "остаются занятыми.",
+                        ex);
+                }
+
+                try
+                {
+                    MoveDirectoryWithRetry(stagingDir, _workDir);
+                }
+                catch
+                {
+                    // Возвращаем прежнюю папку, чтобы не оставить проект
+                    // без рабочего каталога.
+                    try
+                    {
+                        MoveDirectoryWithRetry(oldPath, _workDir);
+                    }
+                    catch
+                    {
+                        // Ошибка восстановления не должна скрывать исходную.
+                    }
+
+                    throw;
+                }
+
+                TryDeleteDirectory(oldPath);
+            }
+            else
+            {
+                MoveDirectoryWithRetry(stagingDir, _workDir);
+            }
+
+            // Проект может не содержать изображений или шрифтов,
+            // но следующие добавления ассетов должны куда-то попасть.
+            Directory.CreateDirectory(Path.Combine(_workDir, "assets", "images"));
+            Directory.CreateDirectory(Path.Combine(_workDir, "assets", "fonts"));
         }
     }
 }

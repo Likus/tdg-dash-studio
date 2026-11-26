@@ -16,6 +16,9 @@ namespace tdg_dash_studio.Models
     {
         private string _imageAssetId = "";
         private double _rotation;
+        private bool _isTemplateOverlay;
+        private bool _overlayAboveAll;
+        private bool _overlayHidden;
 
         /// <inheritdoc />
         public override ElementType Type => ElementType.Image;
@@ -36,6 +39,35 @@ namespace tdg_dash_studio.Models
         {
             get => _rotation;
             set => SetProperty(ref _rotation, RoundPixel(value));
+        }
+
+        /// <summary>
+        /// Изображение используется как полупрозрачная подложка-макет
+        /// и не попадает в экспорт.
+        /// </summary>
+        public bool IsTemplateOverlay
+        {
+            get => _isTemplateOverlay;
+            set => SetProperty(ref _isTemplateOverlay, value);
+        }
+
+        /// <summary>
+        /// Подложка рисуется поверх всех элементов, а не под ними.
+        /// </summary>
+        public bool OverlayAboveAll
+        {
+            get => _overlayAboveAll;
+            set => SetProperty(ref _overlayAboveAll, value);
+        }
+
+        /// <summary>
+        /// Подложка временно скрыта в редакторе. В экспорт она
+        /// не попадает независимо от этого флага.
+        /// </summary>
+        public bool OverlayHidden
+        {
+            get => _overlayHidden;
+            set => SetProperty(ref _overlayHidden, value);
         }
     }
 }

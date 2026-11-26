@@ -71,13 +71,24 @@ namespace tdg_dash_studio.ViewModels
 
         public async Task RemoveElementAsync()
         {
-            if (SelectedElement == null) return;
-            if (await _dialogService.ShowConfirmAsync("Удалить элемент", $"Вы уверены, что хотите удалить \"{SelectedElement.Name}\"?"))
-            {
-                var command = new DeleteElement(_editor, SelectedElement);
-                _history.Execute(command);
-                SelectedElement = null;
-            }
+            var targets = SelectedElements.ToList();
+
+            if (targets.Count == 0)
+                return;
+
+            string title = targets.Count == 1
+                ? "Удалить элемент"
+                : "Удалить элементы";
+
+            string message = targets.Count == 1
+                ? $"Вы уверены, что хотите удалить \"{targets[0].Name}\"?"
+                : $"Вы уверены, что хотите удалить выбранные элементы ({targets.Count})?";
+
+            if (!await _dialogService.ShowConfirmAsync(title, message))
+                return;
+
+            _history.Execute(new DeleteElements(_editor, targets));
+            ClearSelection();
         }
 
         /// <summary>

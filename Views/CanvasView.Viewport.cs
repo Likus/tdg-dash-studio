@@ -4,7 +4,7 @@
 // Часть partial-класса CanvasView.
 //
 // Автор: Likus
-// 18.11.2026
+// 26.11.2026
 // ============================================================================
 
 using System;
@@ -44,19 +44,71 @@ namespace tdg_dash_studio.Views
 
         private void OnViewportPointerPressed(object? sender, PointerPressedEventArgs e)
         {
-            if (!e.GetCurrentPoint(Viewport).Properties.IsMiddleButtonPressed)
+            var point = e.GetCurrentPoint(Viewport);
+            bool spacePan = _spacePanPressed && point.Properties.IsLeftButtonPressed;
+            bool middlePan = point.Properties.IsMiddleButtonPressed;
+
+            if (spacePan || middlePan)
+            {
+                _isPanning = true;
+                _panStartMouse = e.GetPosition(Viewport);
+                _panStartOffsetX = _offsetX;
+                _panStartOffsetY = _offsetY;
+                e.Pointer.Capture(Viewport);
+                e.Handled = true;
+                return;
+            }
+
+            if (!point.Properties.IsLeftButtonPressed)
                 return;
 
-            _isPanning = true;
-            _panStartMouse = e.GetPosition(Viewport);
-            _panStartOffsetX = _offsetX;
-            _panStartOffsetY = _offsetY;
-            e.Pointer.Capture(Viewport);
-            e.Handled = true;
+            var canvasPoint = e.GetPosition(ElementsCanvas);
+
+            bool outsideCanvas =
+                canvasPoint.X < 0 ||
+                canvasPoint.Y < 0 ||
+                canvasPoint.X > ElementsCanvas.Width ||
+                canvasPoint.Y > ElementsCanvas.Height;
+
+            // Клик по серому полю вокруг холста: снимаем выделение
+            // и можем тянуть рамку выделения из-за края холста.
+            if (outsideCanvas &&
+                (ReferenceEquals(e.Source, Viewport) ||
+                 ReferenceEquals(e.Source, ArtboardLayer)))
+            {
+                BeginMarqueeSelection(
+                    canvasPoint,
+                    (e.KeyModifiers & KeyModifiers.Control) != 0);
+
+                e.Pointer.Capture(Viewport);
+                e.Handled = true;
+            }
+        }
+
+        /// <summary>
+        /// Включает или выключает панорамирование «Пробел + ЛКМ».
+        /// Вызывается главным окном, которое получает клавиши раньше холста.
+        /// </summary>
+        public void SetSpacePanPressed(bool pressed)
+        {
+            if (_spacePanPressed == pressed)
+                return;
+
+            _spacePanPressed = pressed;
+            Viewport.Cursor = pressed
+                ? new Cursor(StandardCursorType.Hand)
+                : Cursor.Default;
         }
 
         private void OnViewportPointerMoved(object? sender, PointerEventArgs e)
         {
+            if (_isMarqueeSelecting)
+            {
+                ShowMarquee(_marqueeStart, e.GetPosition(ElementsCanvas));
+                e.Handled = true;
+                return;
+            }
+
             if (!_isPanning)
                 return;
 
@@ -70,6 +122,14 @@ namespace tdg_dash_studio.Views
 
         private void OnViewportPointerReleased(object? sender, PointerReleasedEventArgs e)
         {
+            if (_isMarqueeSelecting)
+            {
+                FinishMarqueeSelection(e.GetPosition(ElementsCanvas));
+                e.Pointer.Capture(null);
+                e.Handled = true;
+                return;
+            }
+
             if (!_isPanning)
                 return;
 
@@ -337,67 +397,6 @@ namespace tdg_dash_studio.Views
             _snapGuideY.IsVisible = false;
         }
 
-        /// <summary>
-        /// Обновляет позицию и видимость рамки выделения.
-        /// </summary>
-        private void UpdateSelectionFrame()
-        {
-            if (!ShowTechnicalGraphics)
-            {
-                SelectionFrameControl.IsVisible = false;
-                BarTImageFrameControl.IsVisible = false;
-                BarLFillFrameControl.IsVisible = false;
-                SetArrowGuideVisibility(false);
-                return;
-            }
-
-            if (_viewModel?.EditorVM.SelectedElement == null)
-            {
-                SelectionFrameControl.IsVisible = false;
-                BarTImageFrameControl.IsVisible = false;
-                BarLFillFrameControl.IsVisible = false;
-                UpdateArrowGuide();
-                return;
-            }
-
-            var selected = _viewModel.EditorVM.SelectedElement;
-
-            if (selected.Page != _viewModel.Editor.CurrentPage)
-            {
-                SelectionFrameControl.IsVisible = false;
-                BarTImageFrameControl.IsVisible = false;
-                BarLFillFrameControl.IsVisible = false;
-                UpdateArrowGuide();
-                return;
-            }
-
-            SelectionFrameControl.IsVisible = true;
-            var bounds = ElementGeometry.GetBounds(selected);
-            Canvas.SetLeft(SelectionFrameControl, bounds.X);
-            Canvas.SetTop(SelectionFrameControl, bounds.Y);
-
-            var canResize = selected is ArrowElement ||
-                            selected is RectangleElement ||
-                            selected is ImageElement ||
-                            selected is PictogramElement ||
-                            selected is BarLElement;
-            var canRotate = selected is IRotatable;
-            SelectionFrameControl.UpdateCapabilities(canResize, canRotate);
-
-            Point? pivotLocal = selected is ArrowElement arrow
-                ? new Point(arrow.Xc, arrow.Yc)
-                : null;
-
-            SelectionFrameControl.UpdatePosition(
-                bounds.Width,
-                bounds.Height,
-                ElementVisualFactory.GetDisplayRotation(selected),
-                pivotLocal);
-
-            UpdateBarTImageFrame();
-            UpdateBarLFillFrame();
-            UpdateArrowGuide();
-        }
 
         /// <summary>
         /// Показывает рамку изменения размера заливки BAR_L.
@@ -748,53 +747,6 @@ namespace tdg_dash_studio.Views
             return Math.Round(input, 3);
         }
 
-        /// <summary>
-        /// Процесс перетаскивания элемента.
-        /// </summary>
-        private void OnElementDragMoved(PointerEventArgs e)
-        {
-            if (_draggedElement == null) return;
-            
-            var currentMouse = e.GetPosition(ElementsCanvas);
-            var deltaX = currentMouse.X - _dragStartMouse.X;
-            var deltaY = currentMouse.Y - _dragStartMouse.Y;
-
-            var (x, y) = ApplyDragSnapping(
-                _draggedElement,
-                _dragStartX + deltaX,
-                _dragStartY + deltaY);
-
-            _draggedElement.X = x;
-            _draggedElement.Y = y;
-        }
-
-        /// <summary>
-        /// Завершение перетаскивания элемента.
-        /// </summary>
-        private void OnElementDragEnded(PointerReleasedEventArgs e)
-        {
-            if (_draggedElement == null || _viewModel == null) return;
-
-            double dx = Math.Abs(_draggedElement.X - _dragStartX);
-            double dy = Math.Abs(_draggedElement.Y - _dragStartY);
-    
-            if (dx > 0.5 || dy > 0.5)
-            {
-                var command = new Services.Commands.MoveElement(
-                    _draggedElement,
-                    _dragStartX,
-                    _dragStartY,
-                    _draggedElement.X,
-                    _draggedElement.Y
-                );
-                
-                _viewModel.Project.History.Execute(command);
-            }
-
-            _draggedElement = null;
-            HideSnapGuides();
-            e.Pointer.Capture(null);
-        }
 
         /// <summary>
         /// Подписывается на события маркеров SelectionFrame для изменения размеров.

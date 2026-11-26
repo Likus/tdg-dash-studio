@@ -5,7 +5,7 @@
 // Хранит только общие свойства; всё специфичное — в наследниках.
 // 
 // Автор: Likus
-// 15.11.2026
+// 26.11.2026
 // ============================================================================
 
 using System;
@@ -42,6 +42,19 @@ namespace tdg_dash_studio.Models
         /// </summary>
         [JsonIgnore]
         public string TypeIcon => ElementTypeInfo.GetIcon(Type);
+
+        private bool _hasBrokenAssets;
+
+        /// <summary>
+        /// True, если элемент ссылается на отсутствующий ресурс.
+        /// Вычисляется при загрузке и изменении библиотеки; не сохраняется.
+        /// </summary>
+        [JsonIgnore]
+        public bool HasBrokenAssets
+        {
+            get => _hasBrokenAssets;
+            set => SetProperty(ref _hasBrokenAssets, value);
+        }
 
         /// <summary>
         /// Смысл координат X/Y у элемента.
@@ -139,8 +152,18 @@ namespace tdg_dash_studio.Models
         public string Group
         {
             get => _group;
-            set => SetProperty(ref _group, value);
+            set
+            {
+                if (SetProperty(ref _group, value))
+                    OnPropertyChanged(nameof(HasGroup));
+            }
         }
+
+        /// <summary>
+        /// True, если элемент входит в логическую группу.
+        /// </summary>
+        [JsonIgnore]
+        public bool HasGroup => !string.IsNullOrWhiteSpace(_group);
 
         /// <summary>
         /// Нативный формат хранит координаты и размеры целыми пикселями.

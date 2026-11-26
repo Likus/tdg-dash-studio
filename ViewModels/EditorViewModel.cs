@@ -52,78 +52,14 @@ namespace tdg_dash_studio.ViewModels
 
             _editor.PropertyChanged += OnEditorPropertyChanged;
             _editor.ElementsCollectionChanged += OnElementsCollectionChanged;
+            _editor.ElementChanged += OnElementChangedForRows;
+
+            _assets.AssetsChanged += (_, _) =>
+                OnPropertyChanged(nameof(OverlayImage));
 
             _history.HistoryChanged += (_, _) => _onStateChanged();
         }
 
-        private Element? _selectedElement;
-        public Element? SelectedElement 
-        { 
-            get => _selectedElement; 
-            set 
-            { 
-                var previous = _selectedElement;
-
-                if (SetProperty(ref _selectedElement, value))
-                {
-                    if (previous != null)
-                        previous.PropertyChanged -= OnSelectedElementPropertyChanged;
-
-                    if (value != null)
-                        value.PropertyChanged += OnSelectedElementPropertyChanged;
-
-                    if (value is RectangleElement rectangle)
-                    {
-                        _selectedFillModeIndex = (int)rectangle.FillMode;
-                        _selectedFillColor = string.IsNullOrEmpty(rectangle.ColorAssetId) ? null : _assets.FindColorById(rectangle.ColorAssetId);
-                        _selectedSecondaryColor = string.IsNullOrEmpty(rectangle.SecondaryColorAssetId) ? null : _assets.FindColorById(rectangle.SecondaryColorAssetId);
-                    }
-                    else
-                    {
-                        _selectedFillModeIndex = 0;
-                        _selectedFillColor = null;
-                        _selectedSecondaryColor = null;
-                    }
-
-                    OnPropertyChanged(nameof(SelectedFillModeIndex));
-                    OnPropertyChanged(nameof(SelectedFillColor));
-                    OnPropertyChanged(nameof(SelectedSecondaryColor));
-                    OnPropertyChanged(nameof(HasSelection));
-                    OnPropertyChanged(nameof(IsRectangleSelected));
-                    OnPropertyChanged(nameof(IsTextSelected));
-                    OnPropertyChanged(nameof(IsImageSelected));
-                    OnPropertyChanged(nameof(IsPictogramSelected));
-                    OnPropertyChanged(nameof(IsDigitSelected));
-                    OnPropertyChanged(nameof(IsArrowSelected));
-                    OnPropertyChanged(nameof(SelectedArrowPreviewEnabled));
-                    OnPropertyChanged(nameof(IsBarTSelected));
-                    OnPropertyChanged(nameof(SelectedBarTOrientationIndex));
-                    OnPropertyChanged(nameof(SelectedBarTReColor));
-                    OnPropertyChanged(nameof(IsBarLSelected));
-                    OnPropertyChanged(nameof(SelectedBarLOrientationIndex));
-                    OnPropertyChanged(nameof(SelectedBarLImage1));
-                    OnPropertyChanged(nameof(SelectedBarLImage2));
-                    OnPropertyChanged(nameof(IsBarSSelected));
-                    OnPropertyChanged(nameof(SelectedBarSTypeIndex));
-                    OnPropertyChanged(nameof(SelectedBarSColor1));
-                    OnPropertyChanged(nameof(SelectedBarSColor2));
-                    OnPropertyChanged(nameof(IsTicksSelected));
-                    OnPropertyChanged(nameof(SelectedTicksTypeIndex));
-                    OnPropertyChanged(nameof(SelectedTicksReColor));
-                    OnPropertyChanged(nameof(IsGradientMode));
-                    OnPropertyChanged(nameof(SelectedElementImage));
-                    OnPropertyChanged(nameof(SelectedElementColor));
-                    OnPropertyChanged(nameof(SelectedElementFont));
-                    OnPropertyChanged(nameof(SelectedElementTextAlignment));
-                    OnPropertyChanged(nameof(SelectedDigitFormatIndex));
-                }
-            } 
-        }
-
-        /// <summary>
-        /// Поддерживает свойства заливки в EditorViewModel в актуальном состоянии.
-        /// Срабатывает при Undo/Redo и любых изменениях модели, не создавая новых команд.
-        /// </summary>
         private void OnSelectedElementPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
             if (sender is not Element element) return;

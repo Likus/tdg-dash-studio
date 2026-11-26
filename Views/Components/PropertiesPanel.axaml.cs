@@ -35,7 +35,7 @@ namespace tdg_dash_studio.Views.Components
         {
             InitializeComponent();
 
-            foreach (var textBox in new[] { NameBox, XBox, YBox, WidthBox, HeightBox, RotationBox, TextContentBox, FontSizeBox, DigitFontSizeBox, DigitDpsBox, DigitPreviewBox, ArrowXcBox, ArrowYcBox, ArrowFirstAngleBox, ArrowLastAngleBox, ArrowFirstInputBox, ArrowLastInputBox, BarTRangeBox, BarTImageWidthBox, BarTImageHeightBox, BarTImageRotationBox, BarTFirstInputBox, BarTLastInputBox, BarLFirstInputBox, BarLLastInputBox, BarLFillWidthBox, BarLFillHeightBox, BarSFirstAngleBox, BarSLastAngleBox, BarSFirstInputBox, BarSLastInputBox, TicksYcBox, TicksFirstValueBox, TicksLastValueBox, TicksDividerBox })
+            foreach (var textBox in new[] { NameBox, XBox, YBox, WidthBox, HeightBox, RotationBox, GroupNameBox, GroupXBox, GroupYBox, TextContentBox, FontSizeBox, DigitFontSizeBox, DigitDpsBox, DigitPreviewBox, ArrowXcBox, ArrowYcBox, ArrowFirstAngleBox, ArrowLastAngleBox, ArrowFirstInputBox, ArrowLastInputBox, BarTRangeBox, BarTImageWidthBox, BarTImageHeightBox, BarTImageRotationBox, BarTFirstInputBox, BarTLastInputBox, BarLFirstInputBox, BarLLastInputBox, BarLFillWidthBox, BarLFillHeightBox, BarSFirstAngleBox, BarSLastAngleBox, BarSFirstInputBox, BarSLastInputBox, TicksYcBox, TicksFirstValueBox, TicksLastValueBox, TicksDividerBox })
             {
                 if (textBox != null)
                 {
@@ -86,6 +86,13 @@ namespace tdg_dash_studio.Views.Components
             {
                 UpdateFontSizeField();
                 UpdateDigitFields();
+            }
+            else if (e.PropertyName is nameof(EditorViewModel.HasSelectedGroup)
+                or nameof(EditorViewModel.SelectedGroupName)
+                or nameof(EditorViewModel.SelectedGroupOrigin)
+                or nameof(EditorViewModel.SelectedGroupSize))
+            {
+                UpdateTextBoxesFromModel();
             }
         }
 
@@ -183,6 +190,19 @@ namespace tdg_dash_studio.Views.Components
                         RotationBox.Text = rotatable.Rotation.ToString("0.#");
                     }
                     break;
+                case nameof(Element.Group):
+                    UpdateGroupFields();
+                    break;
+            }
+
+            if (!string.IsNullOrWhiteSpace(el.Group) &&
+                e.PropertyName is nameof(Element.X)
+                    or nameof(Element.Y)
+                    or nameof(Element.Width)
+                    or nameof(Element.Height))
+            {
+                if (_vm.EditorVM.HasSelectedGroup)
+                    UpdateGroupFields();
             }
         }
 
@@ -191,6 +211,18 @@ namespace tdg_dash_studio.Views.Components
         /// </summary>
         private void UpdateTextBoxesFromModel()
         {
+            var editor = _vm?.EditorVM;
+
+            if (editor?.HasSelectedGroup == true)
+            {
+                FieldsPanel.IsVisible = false;
+                NoSelectionMessage.IsVisible = false;
+                UpdateGroupFields();
+                return;
+            }
+
+            GroupFieldsPanel.IsVisible = false;
+
             if (_vm?.SelectedElement == null)
             {
                 FieldsPanel.IsVisible = false;
@@ -228,6 +260,34 @@ namespace tdg_dash_studio.Views.Components
             RotationLabel.Text = el is ArrowElement
                 ? "Базовый поворот (°)"
                 : "Поворот (°)";
+        }
+
+        /// <summary>
+        /// Показывает свойства выбранной группы.
+        /// </summary>
+        private void UpdateGroupFields()
+        {
+            var editor = _vm?.EditorVM;
+
+            if (editor is null || !editor.HasSelectedGroup)
+            {
+                GroupFieldsPanel.IsVisible = false;
+                GroupNameBox.Text = "";
+                GroupXBox.Text = "";
+                GroupYBox.Text = "";
+                GroupCountText.Text = "";
+                return;
+            }
+
+            var origin = editor.SelectedGroupOrigin;
+
+            GroupFieldsPanel.IsVisible = true;
+            GroupNameBox.Text = editor.SelectedGroupName;
+            GroupXBox.Text = origin.X.ToString("0.##");
+            GroupYBox.Text = origin.Y.ToString("0.##");
+            GroupCountText.Text = editor.SelectedGroupSize == 1
+                ? "1 элемент"
+                : $"{editor.SelectedGroupSize} эл.";
         }
 
         /// <summary>
@@ -626,6 +686,27 @@ namespace tdg_dash_studio.Views.Components
         {
             if (_vm == null) return;
 
+            if (ReferenceEquals(tb, GroupNameBox))
+            {
+                if (_vm.EditorVM.TryRenameSelectedGroup(tb.Text ?? ""))
+                    UpdateGroupFields();
+                else
+                    RevertValue(tb);
+
+                return;
+            }
+
+            if (ReferenceEquals(tb, GroupXBox) ||
+                ReferenceEquals(tb, GroupYBox))
+            {
+                if (TryCommitGroupPosition())
+                    UpdateGroupFields();
+                else
+                    RevertValue(tb);
+
+                return;
+            }
+
             string propName = tb.Name switch
             {
                 "NameBox" => "Name",
@@ -667,6 +748,33 @@ namespace tdg_dash_studio.Views.Components
         private void RevertValue(TextBox tb)
         {
             UpdateTextBoxesFromModel();
+        }
+
+        /// <summary>
+        /// Применяет координаты группы из полей X/Y.
+        /// </summary>
+        private bool TryCommitGroupPosition()
+        {
+            if (_vm == null)
+                return false;
+
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+
+            if (!double.TryParse(
+                    GroupXBox.Text,
+                    System.Globalization.NumberStyles.Any,
+                    culture,
+                    out double x) ||
+                !double.TryParse(
+                    GroupYBox.Text,
+                    System.Globalization.NumberStyles.Any,
+                    culture,
+                    out double y))
+            {
+                return false;
+            }
+
+            return _vm.EditorVM.TryMoveSelectedGroup(x, y);
         }
 
         private void OnFitImageSizeClick(object? sender, RoutedEventArgs e)

@@ -376,6 +376,11 @@ namespace tdg_dash_studio.Views
 
             for (int i = 0; i < sinks.Count; i++)
             {
+                // Ручная позиция оставляет за собой пустой слот:
+                // ноды ниже не подтягиваются вверх.
+                if (sinks[i].HasManualPosition)
+                    continue;
+
                 sinks[i].X = canvasWidth - NodeWidth - 40;
                 sinks[i].Y = 80 + i * SinkSpacing;
             }
@@ -687,7 +692,16 @@ namespace tdg_dash_studio.Views
                 Canvas.SetLeft(marker, width - PortSize / 2.0);
                 Canvas.SetTop(marker, GetOutputY(node, i) - node.Y - PortSize / 2.0);
                 ToolTip.SetTip(marker, string.IsNullOrWhiteSpace(port.Name) ? "Выход" : port.Name);
-                marker.PointerPressed += (_, e) => OnNodePressed(node, e);
+                marker.PointerPressed += (_, e) =>
+                {
+                    if (e.GetCurrentPoint(marker).Properties.IsRightButtonPressed)
+                    {
+                        OnNodePressed(node, e);
+                        return;
+                    }
+
+                    BeginConnectionDrag(node, port, e);
+                };
                 group.Children.Add(marker);
             }
 

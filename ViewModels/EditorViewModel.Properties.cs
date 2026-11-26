@@ -200,17 +200,39 @@ namespace tdg_dash_studio.ViewModels
             if (e.PropertyName == nameof(EditorState.CurrentPage))
             {
                 SelectedElement = null;
+                RebuildElementRows();
+                NotifyOverlayProperties();
                 OnPropertyChanged(nameof(ElementsOnCurrentPage));
             }
         }
 
         private void OnElementsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
         {
+            if (e.Action == NotifyCollectionChangedAction.Remove && e.OldItems != null)
+            {
+                foreach (Element removed in e.OldItems)
+                    _selectedElements.Remove(removed);
 
-            if (e.Action == NotifyCollectionChangedAction.Remove && SelectedElement is not null && e.OldItems != null && e.OldItems.Contains(SelectedElement))
-                SelectedElement = null;
+                if (SelectedElement is not null &&
+                    !_selectedElements.Contains(SelectedElement))
+                {
+                    SetPrimarySelection(_selectedElements.LastOrDefault());
+                }
+
+                NotifySelectionChanged();
+            }
+
+            if (e.Action == NotifyCollectionChangedAction.Reset)
+            {
+                // Clear() при загрузке: выделение прошлого проекта неактуально.
+                _selectedElements.Clear();
+                SetPrimarySelection(null);
+                NotifySelectionChanged();
+            }
 
             OnPropertyChanged(nameof(ElementsOnCurrentPage));
+            RebuildElementRows();
+            NotifyOverlayProperties();
             _onStateChanged();
         }
 

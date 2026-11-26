@@ -967,6 +967,31 @@
                 </StackPanel>
 
             </StackPanel>
+
+            <StackPanel x:Name="GroupFieldsPanel" Spacing="12" IsVisible="False">
+                <TextBlock Text="Свойства группы" FontWeight="Bold" Foreground="White" FontSize="14"/>
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Имя группы" Foreground="#AAAAAA" FontSize="12"/>
+                    <TextBox x:Name="GroupNameBox"
+                            Background="#1E1E1E" Foreground="White"
+                            BorderBrush="#3F3F46"/>
+                </StackPanel>
+                <TextBlock x:Name="GroupCountText" Foreground="#888888" FontSize="11"/>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <StackPanel Grid.Column="0" Spacing="4">
+                        <TextBlock Text="X" Foreground="#AAAAAA" FontSize="12"/>
+                        <TextBox x:Name="GroupXBox"
+                                Background="#1E1E1E" Foreground="White"
+                                BorderBrush="#3F3F46" TextAlignment="Right"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="4">
+                        <TextBlock Text="Y" Foreground="#AAAAAA" FontSize="12"/>
+                        <TextBox x:Name="GroupYBox"
+                                Background="#1E1E1E" Foreground="White"
+                                BorderBrush="#3F3F46" TextAlignment="Right"/>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
         </Grid>
     </ScrollViewer>
     

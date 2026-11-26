@@ -5,13 +5,11 @@
 // Не содержат бизнес-логики, используются исключительно для сохранения/загрузки.
 // 
 // Автор: Likus
-// 07.11.2026
+// 26.11.2026
 // ============================================================================
 
 using System.Collections.Generic;
-using System.Text.Json.Serialization;
 using tdg_dash_studio.Models.Logic;
-using tdg_dash_studio.Models.Serialization;
 
 namespace tdg_dash_studio.Models
 {
@@ -38,8 +36,8 @@ namespace tdg_dash_studio.Models
         /// <summary>
         /// Плоский список всех элементов на всех страницах.
         /// Страница элемента определяется его свойством Page.
+        /// Конвертер списка регистрируется в <see cref="ProjectJsonSerializer"/>.
         /// </summary>
-        [JsonConverter(typeof(ElementListJsonConverter))]
         public List<Element>? Elements { get; set; }
 
         /// <summary>

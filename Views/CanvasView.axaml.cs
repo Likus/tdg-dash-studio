@@ -4,7 +4,7 @@
 // Часть partial-класса CanvasView.
 //
 // Автор: Likus
-// 18.11.2026
+// 26.11.2026
 // ============================================================================
 
 using System;
@@ -13,9 +13,11 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Linq;
 using Avalonia;
+using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -42,6 +44,12 @@ namespace tdg_dash_studio.Views
         private ElementVisualFactory? _visualFactory;
 
         private Element? _draggedElement;
+        private readonly List<(Element Element, double StartX, double StartY)> _dragElements = new();
+
+        private Rectangle? _marquee;
+        private bool _isMarqueeSelecting;
+        private Point _marqueeStart;
+        private readonly List<Element> _marqueeBaseSelection = new();
         private Point _dragStartMouse;
         private double _dragStartX;
         private double _dragStartY;
@@ -108,6 +116,7 @@ namespace tdg_dash_studio.Views
         private bool _viewInitialized;
         private bool _snapEnabled = true;
         private bool _isPanning;
+        private bool _spacePanPressed;
         private Point _panStartMouse;
         private double _panStartOffsetX;
         private double _panStartOffsetY;
@@ -137,6 +146,7 @@ namespace tdg_dash_studio.Views
 
             CreateArrowGuide();
             CreateSnapGuides();
+            CreateMarquee();
 
             ElementsCanvas.PointerPressed += OnCanvasClicked;
             ElementsCanvas.PointerMoved += OnCanvasPointerMoved;
@@ -147,21 +157,19 @@ namespace tdg_dash_studio.Views
             SubscribeToBarLFillFrame();
 
             Viewport.PointerWheelChanged += OnViewportWheel;
-            Viewport.PointerPressed += OnViewportPointerPressed;
-            Viewport.PointerMoved += OnViewportPointerMoved;
-            Viewport.PointerReleased += OnViewportPointerReleased;
+            Viewport.AddHandler(
+                PointerPressedEvent,
+                OnViewportPointerPressed,
+                RoutingStrategies.Tunnel);
+            Viewport.AddHandler(
+                PointerMovedEvent,
+                OnViewportPointerMoved,
+                RoutingStrategies.Tunnel);
+            Viewport.AddHandler(
+                PointerReleasedEvent,
+                OnViewportPointerReleased,
+                RoutingStrategies.Tunnel);
             Viewport.SizeChanged += OnViewportSizeChanged;
-
-            if (_viewModel != null)
-            {
-                _viewModel.PropertyChanged += (s, e) =>
-                {
-                    if (e.PropertyName == nameof(EditorViewModel.SelectedElement))
-                    {
-                        UpdateSelectionFrame();
-                    }
-                };
-            }
         }
 
         protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -287,24 +295,146 @@ namespace tdg_dash_studio.Views
 
         /// <summary>
         /// Обработчик клика по пустому месту холста.
-        /// Сбрасывает выделение, если клик произошёл по самому Canvas (а не по элементу или маркеру).
+        /// Сбрасывает выделение и начинает рамку выделения.
         /// </summary>
         private void OnCanvasClicked(object? sender, PointerPressedEventArgs e)
         {
             if (_viewModel == null) return;
-            
-            if (e.Source == ElementsCanvas)
-            {
-                if (_viewModel.EditorVM.SelectedElement is ArrowElement arrow &&
-                    TryBeginArrowHandleDrag(arrow, e.GetPosition(ElementsCanvas), e))
-                {
-                    return;
-                }
 
-                _viewModel.EditorVM.SelectedElement = null;
-                HideSnapGuides();
-                e.Handled = true;
+            if (e.Source != ElementsCanvas)
+                return;
+
+            if (!e.GetCurrentPoint(ElementsCanvas).Properties.IsLeftButtonPressed)
+                return;
+
+            if (_viewModel.EditorVM.SelectedElement is ArrowElement arrow &&
+                TryBeginArrowHandleDrag(arrow, e.GetPosition(ElementsCanvas), e))
+            {
+                return;
             }
+
+            bool additive = (e.KeyModifiers & KeyModifiers.Control) != 0;
+
+            BeginMarqueeSelection(e.GetPosition(ElementsCanvas), additive);
+
+            e.Pointer.Capture(ElementsCanvas);
+            HideSnapGuides();
+            e.Handled = true;
+        }
+
+        /// <summary>
+        /// Начинает рамку выделения из указанной точки холста.
+        /// Точка может быть и за пределами холста — тогда рамка
+        /// начинается на сером поле вокруг.
+        /// </summary>
+        private void BeginMarqueeSelection(Point start, bool additive)
+        {
+            if (_viewModel is null)
+                return;
+
+            _marqueeBaseSelection.Clear();
+
+            if (additive)
+                _marqueeBaseSelection.AddRange(_viewModel.EditorVM.SelectedElements);
+            else
+                _viewModel.EditorVM.ClearSelection();
+
+            _isMarqueeSelecting = true;
+            _marqueeStart = start;
+            ShowMarquee(start, start);
+        }
+
+        /// <summary>
+        /// Создаёт рамку выделения. Она живёт вне визуалов элементов
+        /// и не участвует в экспорте.
+        /// </summary>
+        private void CreateMarquee()
+        {
+            _marquee = new Rectangle
+            {
+                Stroke = new SolidColorBrush(Color.Parse("#4A90E2")),
+                StrokeThickness = 1,
+                StrokeDashArray = new AvaloniaList<double> { 4, 3 },
+                Fill = new SolidColorBrush(Color.Parse("#334A90E2")),
+                IsVisible = false,
+                IsHitTestVisible = false,
+                ZIndex = 150
+            };
+        }
+
+        private void EnsureMarquee()
+        {
+            if (_marquee is not null &&
+                !ElementsCanvas.Children.Contains(_marquee))
+            {
+                ElementsCanvas.Children.Add(_marquee);
+            }
+        }
+
+        private void ShowMarquee(Point start, Point current)
+        {
+            if (_marquee is null) return;
+
+            EnsureMarquee();
+
+            double x = Math.Min(start.X, current.X);
+            double y = Math.Min(start.Y, current.Y);
+
+            _marquee.Width = Math.Abs(current.X - start.X);
+            _marquee.Height = Math.Abs(current.Y - start.Y);
+            Canvas.SetLeft(_marquee, x);
+            Canvas.SetTop(_marquee, y);
+            _marquee.IsVisible = true;
+        }
+
+        private void FinishMarqueeSelection(Point current)
+        {
+            _isMarqueeSelecting = false;
+
+            if (_marquee is not null)
+                _marquee.IsVisible = false;
+
+            if (_viewModel is null)
+            {
+                _marqueeBaseSelection.Clear();
+                return;
+            }
+
+            double x = Math.Min(_marqueeStart.X, current.X);
+            double y = Math.Min(_marqueeStart.Y, current.Y);
+            double width = Math.Abs(current.X - _marqueeStart.X);
+            double height = Math.Abs(current.Y - _marqueeStart.Y);
+
+            var selection = _marqueeBaseSelection
+                .Where(element => element.Page == _viewModel.Editor.CurrentPage)
+                .ToList();
+
+            if (width >= 2 && height >= 2)
+            {
+                var marquee = new Rect(x, y, width, height);
+
+                foreach (var element in _viewModel.Editor.Elements)
+                {
+                    if (element.Page != _viewModel.Editor.CurrentPage)
+                        continue;
+
+                    var bounds = ElementGeometry.GetBounds(element);
+                    var elementRect = new Rect(
+                        bounds.X,
+                        bounds.Y,
+                        bounds.Width,
+                        bounds.Height);
+
+                    if (marquee.Intersects(elementRect) &&
+                        !selection.Contains(element))
+                    {
+                        selection.Add(element);
+                    }
+                }
+            }
+
+            _marqueeBaseSelection.Clear();
+            _viewModel.EditorVM.SelectElements(selection);
         }
 
         /// <summary>
@@ -313,7 +443,12 @@ namespace tdg_dash_studio.Views
         /// </summary>
         private void OnCanvasPointerMoved(object? sender, PointerEventArgs e)
         {
-            if (_isDraggingPivot)
+            if (_isMarqueeSelecting)
+            {
+                ShowMarquee(_marqueeStart, e.GetPosition(ElementsCanvas));
+                e.Handled = true;
+            }
+            else if (_isDraggingPivot)
             {
                 UpdatePivotDrag(e);
                 e.Handled = true;
@@ -330,7 +465,13 @@ namespace tdg_dash_studio.Views
         /// </summary>
         private void OnCanvasPointerReleased(object? sender, PointerReleasedEventArgs e)
         {
-            if (_isDraggingPivot)
+            if (_isMarqueeSelecting)
+            {
+                FinishMarqueeSelection(e.GetPosition(ElementsCanvas));
+                e.Pointer.Capture(null);
+                e.Handled = true;
+            }
+            else if (_isDraggingPivot)
             {
                 FinishPivotDrag(e);
                 e.Handled = true;
@@ -349,8 +490,9 @@ namespace tdg_dash_studio.Views
             if (_viewModel != null)
             {
                 _viewModel.Editor.ElementsCollectionChanged -= OnElementsCollectionChanged;
+                _viewModel.Editor.ElementChanged -= OnElementChanged;
                 _viewModel.Editor.PropertyChanged -= OnEditorPropertyChanged;
-                _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+                _viewModel.EditorVM.PropertyChanged -= OnViewModelPropertyChanged;
             }
 
             _viewModel = DataContext as MainViewModel;
@@ -361,8 +503,9 @@ namespace tdg_dash_studio.Views
             if (_viewModel != null)
             {
                 _viewModel.Editor.ElementsCollectionChanged += OnElementsCollectionChanged;
+                _viewModel.Editor.ElementChanged += OnElementChanged;
                 _viewModel.Editor.PropertyChanged += OnEditorPropertyChanged;
-                _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+                _viewModel.EditorVM.PropertyChanged += OnViewModelPropertyChanged;
 
                 RedrawElements();
             }
@@ -370,227 +513,27 @@ namespace tdg_dash_studio.Views
 
         private void OnElementsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
         {
-            RedrawElements();
+            SyncElementVisuals();
         }
 
         private void OnEditorPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
             if (e.PropertyName == nameof(EditorState.CurrentPage))
             {
-                RedrawElements();
+                SyncElementVisuals();
             }
         }
 
         private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(EditorViewModel.SelectedElement))
+            if (e.PropertyName is nameof(EditorViewModel.SelectedElement)
+                or nameof(EditorViewModel.SelectedElements)
+                or nameof(EditorViewModel.SelectionCount))
             {
                 UpdateSelectionFrame();
             }
         }
 
-        /// <summary>
-        /// Полностью перерисовывает элементы на холсте.
-        /// </summary>
-        private void RedrawElements()
-        {
-            if (_viewModel == null) return;
-
-            HideSnapGuides();
-
-            foreach (var element in _elementVisuals.Keys)
-            element.PropertyChanged -= OnElementPropertyChanged;
-
-            ElementsCanvas.Children.Clear();
-            ElementsCanvas.Children.Add(GridLayer);
-            _elementVisuals.Clear();
-            _digitPreviewTexts.Clear();
-
-            var currentPage = _viewModel.Editor.CurrentPage;
-
-            foreach (var element in _viewModel.Editor.Elements)
-            {
-                if (element.Page != currentPage) continue;
-
-                var visual = CreateElementVisual(element);
-                ElementsCanvas.Children.Add(visual);
-                _elementVisuals[element] = visual;
-                element.PropertyChanged += OnElementPropertyChanged;
-            }
-
-            ElementsCanvas.Children.Add(_snapGuideX);
-            ElementsCanvas.Children.Add(_snapGuideY);
-
-            ElementsCanvas.Children.Remove(SelectionFrameControl);
-            ElementsCanvas.Children.Add(SelectionFrameControl);
-            BarTImageFrameControl.IsVisible = false;
-            ElementsCanvas.Children.Remove(BarTImageFrameControl);
-            ElementsCanvas.Children.Add(BarTImageFrameControl);
-            BarLFillFrameControl.IsVisible = false;
-            ElementsCanvas.Children.Remove(BarLFillFrameControl);
-            ElementsCanvas.Children.Add(BarLFillFrameControl);
-            AddArrowGuideToCanvas();
-
-            ApplyChromeVisibility();
-        }
-
-        /// <summary>
-        /// Обновляет визуальное представление элемента при изменении его свойств.
-        /// Вызывается при правках из панели свойств, а позже — при перетаскивании.
-        /// </summary>
-        private void OnElementPropertyChanged(object? sender, PropertyChangedEventArgs e)
-        {
-            if (sender is not Element element) return;
-            if (!_elementVisuals.TryGetValue(element, out var visual)) return;
-
-            var bounds = ElementGeometry.GetBounds(element);
-            visual.Width = bounds.Width;
-            visual.Height = bounds.Height;
-            Canvas.SetLeft(visual, bounds.X);
-            Canvas.SetTop(visual, bounds.Y);
-
-            visual.RenderTransform = new RotateTransform(
-                ElementVisualFactory.GetDisplayRotation(element));
-            visual.RenderTransformOrigin = ElementVisualFactory.GetRotationOrigin(element);
-
-            if (visual.Child is TextBlock text &&
-                element is not ImageElement &&
-                element is not PictogramElement &&
-                element is not TextElement &&
-                element is not DigitElement &&
-                element is not ArrowElement)
-            {
-                text.Text = element.Name;
-            }
-
-            if (element is ImageElement imageElement &&
-                e.PropertyName == nameof(ImageElement.ImageAssetId))
-            {
-                visual.Child = _visualFactory?.CreateChild(imageElement);
-            }
-
-            if (element is ArrowElement arrowElement &&
-                e.PropertyName == nameof(ArrowElement.ImageAssetId))
-            {
-                visual.Child = _visualFactory?.CreateChild(arrowElement);
-            }
-
-            if (element is BarTElement barTElement &&
-                (e.PropertyName == nameof(BarTElement.ImageAssetId) ||
-                 e.PropertyName == nameof(BarTElement.ColorAssetId) ||
-                 e.PropertyName == nameof(BarTElement.ReColor) ||
-                 e.PropertyName == nameof(BarTElement.Orientation) ||
-                 e.PropertyName == nameof(BarTElement.Range) ||
-                 e.PropertyName == nameof(BarTElement.ImageWidth) ||
-                 e.PropertyName == nameof(BarTElement.ImageHeight) ||
-                 e.PropertyName == nameof(BarTElement.ImageRotation) ||
-                 e.PropertyName == nameof(BarTElement.PreviewInput) ||
-                 e.PropertyName == nameof(BarTElement.FirstInput) ||
-                 e.PropertyName == nameof(BarTElement.LastInput) ||
-                 e.PropertyName == nameof(Element.Width) ||
-                 e.PropertyName == nameof(Element.Height)))
-            {
-                visual.Child = _visualFactory?.CreateChild(barTElement);
-            }
-
-            if (element is BarLElement barLElement &&
-                (e.PropertyName == nameof(BarLElement.Image1AssetId) ||
-                 e.PropertyName == nameof(BarLElement.Image2AssetId) ||
-                 e.PropertyName == nameof(BarLElement.Orientation) ||
-                 e.PropertyName == nameof(BarLElement.PreviewInput) ||
-                 e.PropertyName == nameof(BarLElement.FirstInput) ||
-                 e.PropertyName == nameof(BarLElement.LastInput) ||
-                 e.PropertyName == nameof(BarLElement.FillWidth) ||
-                 e.PropertyName == nameof(BarLElement.FillHeight) ||
-                 e.PropertyName == nameof(Element.Width) ||
-                 e.PropertyName == nameof(Element.Height)))
-            {
-                visual.Child = _visualFactory?.CreateChild(barLElement);
-            }
-
-            if (element is BarSElement barSElement &&
-                (e.PropertyName == nameof(BarSElement.BarType) ||
-                 e.PropertyName == nameof(BarSElement.FirstAngle) ||
-                 e.PropertyName == nameof(BarSElement.LastAngle) ||
-                 e.PropertyName == nameof(BarSElement.Color1AssetId) ||
-                 e.PropertyName == nameof(BarSElement.Color2AssetId) ||
-                 e.PropertyName == nameof(BarSElement.PreviewInput) ||
-                 e.PropertyName == nameof(BarSElement.FirstInput) ||
-                 e.PropertyName == nameof(BarSElement.LastInput) ||
-                 e.PropertyName == nameof(Element.Width) ||
-                 e.PropertyName == nameof(Element.Height)))
-            {
-                visual.Child = _visualFactory?.CreateChild(barSElement);
-            }
-
-            if (element is TicksElement ticksElement &&
-                (e.PropertyName == nameof(TicksElement.ScaleType) ||
-                 e.PropertyName == nameof(TicksElement.Yc) ||
-                 e.PropertyName == nameof(TicksElement.FirstValue) ||
-                 e.PropertyName == nameof(TicksElement.LastValue) ||
-                 e.PropertyName == nameof(TicksElement.Divider) ||
-                 e.PropertyName == nameof(TicksElement.ImageAssetId) ||
-                 e.PropertyName == nameof(TicksElement.ImageWidth) ||
-                 e.PropertyName == nameof(TicksElement.ImageHeight) ||
-                 e.PropertyName == nameof(TicksElement.ColorAssetId) ||
-                 e.PropertyName == nameof(TicksElement.ReColor)))
-            {
-                visual.Child = _visualFactory?.CreateChild(ticksElement);
-            }
-
-            if (element is PictogramElement pictogram &&
-                (e.PropertyName == nameof(PictogramElement.ImageAssetId) ||
-                 e.PropertyName == nameof(PictogramElement.ColorAssetId)))
-            {
-                visual.Child = _visualFactory?.CreateChild(pictogram);
-            }
-
-            if (element is TextElement textElement &&
-                (e.PropertyName == nameof(TextElement.Text) ||
-                 e.PropertyName == nameof(TextElement.FontAssetId) ||
-                 e.PropertyName == nameof(TextElement.ColorAssetId) ||
-                 e.PropertyName == nameof(TextElement.FontSize) ||
-                 e.PropertyName == nameof(TextElement.Alignment) ||
-                 e.PropertyName == nameof(Element.Width) ||
-                 e.PropertyName == nameof(Element.Height)))
-            {
-                visual.Child = _visualFactory?.CreateChild(textElement);
-            }
-
-            if (element is DigitElement digitElement &&
-                (e.PropertyName == nameof(DigitElement.FontAssetId) ||
-                 e.PropertyName == nameof(DigitElement.ColorAssetId) ||
-                 e.PropertyName == nameof(DigitElement.FontSize) ||
-                 e.PropertyName == nameof(DigitElement.Alignment) ||
-                 e.PropertyName == nameof(DigitElement.Dps) ||
-                 e.PropertyName == nameof(DigitElement.Format) ||
-                 e.PropertyName == nameof(DigitElement.Input) ||
-                 e.PropertyName == nameof(DigitElement.PreviewValue) ||
-                 e.PropertyName == nameof(Element.Width) ||
-                 e.PropertyName == nameof(Element.Height)))
-            {
-                if (_visualFactory?.CreateDigitVisual(digitElement, out string digitText) is { } digitVisual)
-                {
-                    _digitPreviewTexts[digitElement] = digitText;
-                    visual.Child = digitVisual;
-                }
-            }
-
-            if (e.PropertyName == nameof(RectangleElement.ColorAssetId) ||
-                e.PropertyName == nameof(RectangleElement.SecondaryColorAssetId) ||
-                e.PropertyName == nameof(RectangleElement.FillMode))
-            {
-                if (element is RectangleElement rectangle)
-                {
-                    visual.Background = _visualFactory?.CreateRectangleBackground(rectangle) ?? Brushes.Transparent;
-                }
-            }
-
-            ApplyElementVisualState(element, visual);
-
-            if (_viewModel?.EditorVM.SelectedElement == element)
-                UpdateSelectionFrame();
-        }
 
         /// <summary>
         /// Скрывает содержимое выключенного элемента, оставляя только рамку.
@@ -617,6 +560,25 @@ namespace tdg_dash_studio.Views
         }
 
         /// <summary>
+        /// Прозрачность изображения-подложки на холсте.
+        /// </summary>
+        private static double GetElementOpacity(Element element) => element switch
+        {
+            ImageElement { IsTemplateOverlay: true, OverlayHidden: true } => 0.0,
+            ImageElement { IsTemplateOverlay: true } => 0.4,
+            _ => 1.0
+        };
+
+        private static IEnumerable<Element> OrderForDisplay(
+            IEnumerable<Element> elements) =>
+            elements.OrderBy(element => element switch
+            {
+                ImageElement { IsTemplateOverlay: true, OverlayAboveAll: false } => 0,
+                ImageElement { IsTemplateOverlay: true, OverlayAboveAll: true } => 2,
+                _ => 1
+            });
+
+        /// <summary>
         /// Создаёт визуальное представление элемента.
         /// </summary>
         private Border CreateElementVisual(Element element)
@@ -629,6 +591,8 @@ namespace tdg_dash_studio.Views
                 Height = bounds.Height,
                 BorderBrush = new SolidColorBrush(Color.Parse("#2E5C8A")),
                 BorderThickness = new Thickness(1),
+                Opacity = GetElementOpacity(element),
+                IsHitTestVisible = element is not ImageElement { IsTemplateOverlay: true }
             };
 
             if (element is RectangleElement rectangle)
@@ -705,6 +669,13 @@ namespace tdg_dash_studio.Views
                 return;
             }
 
+            if ((e.KeyModifiers & KeyModifiers.Control) != 0)
+            {
+                _viewModel.EditorVM.ToggleSelection(element);
+                e.Handled = true;
+                return;
+            }
+
             if (element is ArrowElement arrow &&
                 _viewModel.EditorVM.SelectedElement == arrow &&
                 TryBeginArrowHandleDrag(arrow, e.GetPosition(ElementsCanvas), e))
@@ -712,12 +683,38 @@ namespace tdg_dash_studio.Views
                 return;
             }
 
-            _viewModel.EditorVM.SelectedElement = element;
+            // Клик по элементу, который уже входит в группу, сохраняет
+            // выделение — иначе группу нельзя перетащить.
+            if (!_viewModel.EditorVM.SelectedElements.Contains(element))
+            {
+                if (!string.IsNullOrWhiteSpace(element.Group))
+                {
+                    var members = Services.ElementGroupService.GetGroupMembers(
+                        _viewModel.Editor.Elements,
+                        element);
+                    _viewModel.EditorVM.SelectElements(members);
+                }
+                else
+                {
+                    _viewModel.EditorVM.SelectedElement = element;
+                }
+            }
 
             _draggedElement = element;
             _dragStartMouse = e.GetPosition(ElementsCanvas);
             _dragStartX = element.X;
             _dragStartY = element.Y;
+
+            _dragElements.Clear();
+
+            foreach (var selected in _viewModel.EditorVM.SelectedElements)
+            {
+                if (selected.Page == _viewModel.Editor.CurrentPage)
+                    _dragElements.Add((selected, selected.X, selected.Y));
+            }
+
+            if (_dragElements.Count == 0)
+                _dragElements.Add((element, element.X, element.Y));
 
             e.Pointer.Capture(border);
 
@@ -827,6 +824,13 @@ namespace tdg_dash_studio.Views
             LeftRuler.Offset = _offsetY;
 
             ZoomResetButton.Content = $"{Math.Round(_zoom * 100)}%";
+
+            // Маркеры выделения рисуются в координатах холста,
+            // но должны выглядеть одинаково при любом масштабе.
+            SelectionFrameControl.SetZoom(_zoom);
+            BarTImageFrameControl.SetZoom(_zoom);
+            BarLFillFrameControl.SetZoom(_zoom);
+            UpdateSelectionFrame();
 
             double guideThickness = Math.Max(0.5, 1.0 / _zoom);
             _snapGuideX.StrokeThickness = guideThickness;

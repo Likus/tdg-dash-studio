@@ -128,15 +128,11 @@ namespace tdg_dash_studio.Views
                                item.Id == connection.SourcePortId)
                            ?? source.Outputs.FirstOrDefault();
 
-                _linkLayer.Children.Add(new Line
-                {
-                    StartPoint = start,
-                    EndPoint = end,
-                    Stroke = port is null ? PortAny : GetPortBrush(port),
-                    StrokeThickness = 1.5,
-                    Opacity = 0.55,
-                    IsHitTestVisible = false
-                });
+                _linkLayer.Children.Add(CreateLinkPath(
+                    start,
+                    end,
+                    port is null ? PortAny : GetPortBrush(port),
+                    opacity: 0.55));
             }
 
             if (_selectedNode is null)
@@ -146,17 +142,55 @@ namespace tdg_dash_studio.Views
 
             foreach (var peer in _vm.Logic.Nodes.Where(node => IsSharedPeer(node)))
             {
-                _linkLayer.Children.Add(new Line
-                {
-                    StartPoint = selectedCenter,
-                    EndPoint = GetNodeCenter(peer),
-                    Stroke = SharedBorder,
-                    StrokeThickness = 1.5,
-                    StrokeDashArray = new AvaloniaList<double> { 4, 3 },
-                    Opacity = 0.9,
-                    IsHitTestVisible = false
-                });
+                _linkLayer.Children.Add(CreateLinkPath(
+                    selectedCenter,
+                    GetNodeCenter(peer),
+                    SharedBorder,
+                    opacity: 0.9,
+                    dash: new AvaloniaList<double> { 4, 3 }));
             }
+        }
+
+        /// <summary>
+        /// Строит плавную S-образную линию между портами.
+        /// Горизонтальные контрольные точки дают предсказуемую кривую
+        /// и для прямых, и для обратных связей.
+        /// </summary>
+        private static Path CreateLinkPath(
+            Point start,
+            Point end,
+            IBrush stroke,
+            double opacity,
+            AvaloniaList<double>? dash = null)
+        {
+            double curve = Math.Max(40.0, Math.Abs(end.X - start.X) * 0.5);
+
+            var figure = new PathFigure
+            {
+                StartPoint = start,
+                IsClosed = false,
+                IsFilled = false
+            };
+
+            figure.Segments!.Add(new BezierSegment
+            {
+                Point1 = new Point(start.X + curve, start.Y),
+                Point2 = new Point(end.X - curve, end.Y),
+                Point3 = end
+            });
+
+            var geometry = new PathGeometry();
+            geometry.Figures!.Add(figure);
+
+            return new Path
+            {
+                Data = geometry,
+                Stroke = stroke,
+                StrokeThickness = 1.5,
+                Opacity = opacity,
+                StrokeDashArray = dash,
+                IsHitTestVisible = false
+            };
         }
 
         private static Point GetNodeCenter(LogicNode node) =>
@@ -418,7 +452,9 @@ namespace tdg_dash_studio.Views
             var reset = new MenuItem
             {
                 Header = "Вернуть авто-раскладку",
-                IsEnabled = !node.IsFixed && node.HasManualPosition
+                IsEnabled = node.HasManualPosition &&
+                            (!node.IsFixed ||
+                             node.Kind == LogicNodeKind.ElementSink)
             };
             reset.Click += (_, _) =>
             {
@@ -450,7 +486,8 @@ namespace tdg_dash_studio.Views
             _vm.Logic.DeleteNode(node);
         }
 
-        private bool IsDraggable(LogicNode node) => !node.IsFixed;
+        private bool IsDraggable(LogicNode node) =>
+            !node.IsFixed || node.Kind == LogicNodeKind.ElementSink;
 
         private void BeginPaletteDrag(LogicNodeKind kind, PointerPressedEventArgs e)
         {
@@ -537,6 +574,15 @@ namespace tdg_dash_studio.Views
 
         private void OnGraphPointerMoved(object? sender, PointerEventArgs e)
         {
+            if (_connectionDragSource is not null && _connectionDragPort is not null)
+            {
+                var previewPoint = e.GetPosition(GraphCanvas);
+                UpdateConnectionPreview(previewPoint);
+                UpdatePortHighlights(_connectionDragPort.ValueType);
+                e.Handled = true;
+                return;
+            }
+
             if (_draggedNode is not null && _draggedGroup is not null)
             {
                 var pointer = e.GetPosition(GraphCanvas);
@@ -743,6 +789,15 @@ namespace tdg_dash_studio.Views
 
         private void OnGraphPointerReleased(object? sender, PointerReleasedEventArgs e)
         {
+            if (_connectionDragSource is not null && _connectionDragPort is not null)
+            {
+                FinishConnectionDrag(e.GetPosition(GraphCanvas));
+                e.Pointer.Capture(null);
+                ClearPortHighlights();
+                e.Handled = true;
+                return;
+            }
+
             if (_draggedNode is not null)
             {
                 var draggedSource = _draggedNode;
@@ -867,6 +922,7 @@ namespace tdg_dash_studio.Views
             _draggedNode = null;
             _draggedGroup = null;
             _isPaletteDragging = false;
+            CancelConnectionDrag();
             RemovePalettePreview();
             ClearPortHighlights();
         }

@@ -5,7 +5,7 @@
 // Создаёт и связывает специализированные ViewModel.
 // 
 // Автор: Likus
-// 18.11.2026
+// 26.11.2026
 // ============================================================================
 
 using System;
@@ -46,6 +46,24 @@ namespace tdg_dash_studio.ViewModels
         public void ShowWarning(string message) =>
             _notificationService.ShowWarning(message);
 
+        /// <summary>
+        /// Показывает информационное сообщение.
+        /// </summary>
+        public void ShowInfo(string message) =>
+            _notificationService.ShowInfo(message);
+
+        /// <summary>
+        /// Показывает сообщение об успешной операции.
+        /// </summary>
+        public void ShowSuccess(string message) =>
+            _notificationService.ShowSuccess(message);
+
+        /// <summary>
+        /// Показывает сообщение об ошибке.
+        /// </summary>
+        public void ShowError(string message) =>
+            _notificationService.ShowError(message);
+
         public MainViewModel(DialogService dialogService, NotificationService notificationService)
         {
             _notificationService = notificationService ?? throw new ArgumentNullException(nameof(notificationService));
@@ -61,6 +79,9 @@ namespace tdg_dash_studio.ViewModels
             AssetsVM = new AssetLibraryViewModel(Assets, Editor, dialogService, notificationService, Project.MarkAsDirty);
             ExportVM = new ExportViewModel(Editor, Assets, Logic, dialogService, notificationService);
             PropertiesVM = new PropertiesViewModel(EditorVM, AssetsVM, Project, Assets);
+
+            // При загрузке проекта все группы в списке свёрнуты.
+            Project.ProjectLoaded += (_, _) => EditorVM.CollapseAllGroups();
 
             Editor.ElementsCollectionChanged += (s, e) =>
             {

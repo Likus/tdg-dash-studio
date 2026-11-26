@@ -22,6 +22,12 @@ namespace tdg_dash_studio.Models
         /// </summary>
         public static Rect GetBounds(Element element)
         {
+            // У BAR_T X/Y — начало хода центра картинки. Рамка элемента
+            // охватывает полный ход: половину картинки до X/Y и половину
+            // после конца диапазона.
+            if (element is BarTElement barT)
+                return GetBarTBounds(barT);
+
             // У BAR_S X/Y — центр, а Width/Height — нативные W/H:
             // толщина и радиус (внешний для C) или длина. Поэтому
             // габариты считаются отдельно.
@@ -57,6 +63,30 @@ namespace tdg_dash_studio.Models
             }
 
             return new Rect(left, top, element.Width, element.Height);
+        }
+
+        /// <summary>
+        /// Габариты BAR_T: полный ход маркера плюс половина картинки
+        /// с каждой стороны, потому что центр картинки стоит на значении.
+        /// </summary>
+        private static Rect GetBarTBounds(BarTElement barT)
+        {
+            var (imageWidth, imageHeight) = barT.GetImageBounds();
+
+            if (imageWidth <= 0 || imageHeight <= 0)
+                return new Rect(barT.X, barT.Y, barT.Width, barT.Height);
+
+            return barT.Orientation == BarOrientation.Horizontal
+                ? new Rect(
+                    barT.X - imageWidth / 2.0,
+                    barT.Y,
+                    barT.Width,
+                    barT.Height)
+                : new Rect(
+                    barT.X,
+                    barT.Y - imageHeight / 2.0,
+                    barT.Width,
+                    barT.Height);
         }
 
         /// <summary>

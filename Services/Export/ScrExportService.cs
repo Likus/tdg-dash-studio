@@ -189,6 +189,10 @@ namespace tdg_dash_studio.Services.Export
         {
             try
             {
+                // Подложка-макет — только вспомогательный слой редактора.
+                if (element is ImageElement { IsTemplateOverlay: true })
+                    return null;
+
                 return element switch
                 {
                     TextElement text => BuildText(context, text),
@@ -234,6 +238,40 @@ namespace tdg_dash_studio.Services.Export
                 return null;
 
             int fontSize = Math.Clamp(RoundToInt(element.FontSize), 1, 300);
+
+            // Для повёрнутого текста сохраняем внешний вид: растр
+            // запекается в PNG и экспортируется как IMAGE.
+            if (!IsZeroRotation(element.Rotation))
+            {
+                using var textBitmap = TextRasterizer.Render(
+                    font,
+                    element.Text,
+                    fontSize,
+                    color);
+
+                if (textBitmap is null)
+                {
+                    context.Fail(element, "не удалось отрисовать текст для поворота.");
+                    return null;
+                }
+
+                var textBounds = ElementGeometry.GetBounds(element);
+                var baked = _baking.BakeBitmap(
+                    textBitmap,
+                    textBounds.X,
+                    textBounds.Y,
+                    textBitmap.Width,
+                    textBitmap.Height,
+                    element.Rotation,
+                    $"text:{element.Id}",
+                    cropToCanvas: true);
+
+                int imageIndex = context.AddBakedImage(baked, element.Id);
+                var imageBuilder = StartCommand("IMAGE", element, baked.X, baked.Y);
+                imageBuilder.Append("|IMAGE:").Append(imageIndex);
+                return FinishCommand(imageBuilder, element);
+            }
+
             FonFont exportFont;
             int fontIndex;
 

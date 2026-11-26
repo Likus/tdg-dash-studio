@@ -5,7 +5,7 @@
 // импорт, round-trip и удаление. Без UI и без внешних тестовых пакетов.
 //
 // Автор: Likus
-// 18.11.2026
+// 26.11.2026
 // ============================================================================
 
 using System.Text.Json;
@@ -14,7 +14,7 @@ using tdg_dash_studio.Models.Logic;
 using tdg_dash_studio.Services.Export;
 using tdg_dash_studio.Services.Import;
 
-internal static class Program
+internal static partial class Program
 {
     private static int _failures;
     private static int _checks;
@@ -28,6 +28,18 @@ internal static class Program
         Run("Импорт логики", TestImport);
         Run("Дублирование и удаление", TestDuplicateAndDelete);
         Run("Документ и элементы", TestDocuments);
+        Run("Проект: сохранение и открытие", TestProjectStorageRoundTrip);
+        Run("Проект: битые элементы и версии", TestProjectLoadIsolation);
+        Run("Проект: неудачное открытие", TestProjectLoadFailureKeepsWork);
+        Run("Запуск: аргументы командной строки", TestLaunchArguments);
+        Run("Ресурсы: битые ссылки", TestAssetReferences);
+        Run("Редактор: агрегированные события", TestEditorEvents);
+        Run("Холст: выравнивание и групповые команды", TestArrangement);
+        Run("Холст: группы элементов", TestGroups);
+        Run("Логика: позиции выходных нод", TestElementSinkPositions);
+        Run("Стрелка: сигнальный поворот", TestArrowPreview);
+        Run("BAR_T: ход маркера", TestBarTTravel);
+        Run("Изображение: подложка-макет", TestImageOverlay);
 
         Console.WriteLine();
         Console.WriteLine(_failures == 0
@@ -542,6 +554,7 @@ internal static class Program
         }
         catch (Exception ex)
         {
+            Console.WriteLine(ex);
             Fail($"{name}: {ex.GetType().Name}: {ex.Message}");
         }
     }

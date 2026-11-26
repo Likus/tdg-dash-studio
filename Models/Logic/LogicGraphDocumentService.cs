@@ -53,7 +53,9 @@ namespace tdg_dash_studio.Models.Logic
             if (_suspendReconcile)
                 return;
 
-            var list = elements.ToList();
+            var list = elements
+                .Where(element => element is not ImageElement { IsTemplateOverlay: true })
+                .ToList();
             var actualIds = new HashSet<string>(list.Select(element => element.Id));
 
             foreach (var element in list)
@@ -72,7 +74,7 @@ namespace tdg_dash_studio.Models.Logic
                     _owner.Nodes.Add(node);
                 }
 
-                node.Title = element.Name;
+                node.Title = GetElementNodeTitle(element);
                 node.ElementId = element.Id;
 
                 if (isNew)
@@ -145,8 +147,14 @@ namespace tdg_dash_studio.Models.Logic
                 {
                     foreach (var node in document.Nodes)
                     {
-                        if (node.IsFixed)
+                        // Выходные ноды элементов сохраняются вместе
+                        // с ручной позицией, остальные фиксированные
+                        // ноды пересоздаются по элементам.
+                        if (node.IsFixed &&
+                            node.Kind != LogicNodeKind.ElementSink)
+                        {
                             continue;
+                        }
 
                         LogicNodeFactory.MigrateLegacyGpsNode(node);
                         LogicNodeFactory.Normalize(_owner, node);
@@ -195,8 +203,12 @@ namespace tdg_dash_studio.Models.Logic
         /// </summary>
         public LogicGraphDocument ToDocument() => new()
         {
+            // Выходные ноды элементов сохраняются, чтобы запомнить
+            // их ручную позицию; прочие фиксированные ноды — нет.
             Nodes = _owner.Nodes
-                .Where(node => !node.IsFixed)
+                .Where(node =>
+                    !node.IsFixed ||
+                    node.Kind == LogicNodeKind.ElementSink)
                 .ToList(),
             Connections = _owner.Connections.ToList(),
             ElementIds = _elementsById.Keys.ToList()
@@ -261,7 +273,7 @@ namespace tdg_dash_studio.Models.Logic
             {
                 Id = LogicState.ElementNodePrefix + element.Id,
                 Kind = LogicNodeKind.ElementSink,
-                Title = element.Name,
+                Title = GetElementNodeTitle(element),
                 ElementId = element.Id,
                 IsFixed = true
             };
@@ -328,15 +340,27 @@ namespace tdg_dash_studio.Models.Logic
             if (sender is not Element element)
                 return;
 
-            if (e.PropertyName != nameof(Element.Name))
+            if (e.PropertyName is not (nameof(Element.Name) or nameof(Element.Group)))
                 return;
 
             var node = _owner.FindElementNode(element.Id);
             if (node is null)
                 return;
 
-            node.Title = element.Name;
+            node.Title = GetElementNodeTitle(element);
             _owner.RaiseRefreshed();
+        }
+
+        /// <summary>
+        /// Имя выходной ноды элемента: имя и группа, если она задана.
+        /// </summary>
+        private static string GetElementNodeTitle(Element element)
+        {
+            string group = (element.Group ?? "").Trim();
+
+            return group.Length == 0
+                ? element.Name
+                : $"{element.Name} ({group})";
         }
     }
 }
