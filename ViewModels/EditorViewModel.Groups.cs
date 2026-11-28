@@ -4,7 +4,7 @@
 // Группировка выделенных элементов по полю GROUP.
 //
 // Автор: Likus
-// 26.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -113,6 +113,18 @@ namespace tdg_dash_studio.ViewModels
             RebuildElementRows();
             OnPropertyChanged(nameof(SelectedRow));
             return true;
+        }
+
+        /// <summary>
+        /// Выделяет все элементы группы и включает режим свойств группы.
+        /// Используется при выборе группы на холсте.
+        /// </summary>
+        public void SelectGroupElements(
+            string group,
+            IEnumerable<Element> elements)
+        {
+            SelectElements(elements);
+            SetSelectedGroup(group);
         }
 
         /// <summary>

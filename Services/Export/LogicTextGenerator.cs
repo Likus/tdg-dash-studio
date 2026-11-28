@@ -4,9 +4,9 @@
 // Генерация нативного текста логики для блока после GREND;.
 // Генерируются назначения DASH_*, строки CAN, AXIS, CONVERT,
 // COMPARE, AND/OR/NOT, CHECK_BIT, TIM, COUNTER и логгера.
-// 
+//
 // Автор: Likus
-// 18.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -22,7 +22,7 @@ namespace tdg_dash_studio.Services.Export
     /// <summary>
     /// Собирает строки логики и отладочный текст графа.
     /// </summary>
-    public static class LogicTextGenerator
+    public static partial class LogicTextGenerator
     {
         /// <summary>
         /// Строки, которые вставляются в scr.txt после GREND;.
@@ -349,6 +349,14 @@ namespace tdg_dash_studio.Services.Export
             LogicNodeKind.LoggerSetup => BuildLoggerSetupLine(logic, node),
             LogicNodeKind.LoggerItem => BuildLoggerItemLine(logic, node),
             LogicNodeKind.Wifi => WifiCatalog.FormatLine(node),
+            LogicNodeKind.CanStream => BuildCanStreamLine(logic, node),
+            LogicNodeKind.Can1Out or LogicNodeKind.Can2Out =>
+                BuildCanOutLine(logic, node),
+            LogicNodeKind.Peak => BuildPeakLine(logic, node),
+            LogicNodeKind.Math => BuildMathLine(node),
+            LogicNodeKind.Memory => BuildMemoryLine(logic, node),
+            LogicNodeKind.Led => BuildLedLine(logic, node),
+            LogicNodeKind.TvSetup => BuildTvSetupLine(logic, node),
             _ => null
         };
 

@@ -4,7 +4,7 @@
 // Часть partial-класса LogicEditorWindow.
 //
 // Автор: Likus
-// 18.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -23,6 +23,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using tdg_dash_studio.Models;
 using tdg_dash_studio.Models.Logic;
+using tdg_dash_studio.Services;
 using tdg_dash_studio.Services.Export;
 using tdg_dash_studio.ViewModels;
 
@@ -46,14 +47,18 @@ namespace tdg_dash_studio.Views
                 ? new CornerRadius(4)
                 : new CornerRadius(PortSize / 2.0),
             Background = brush,
-            BorderBrush = Brushes.White,
+            BorderBrush = UiTheme.Brush("UiTextPrimary", "#FFFFFF"),
             BorderThickness = new Thickness(2),
             Cursor = new Cursor(StandardCursorType.Hand)
         };
 
         private void SelectNode(LogicNode node, PointerPressedEventArgs e)
         {
-            _selectedNode = node;
+            if ((e.KeyModifiers & KeyModifiers.Control) != 0)
+                ToggleNodeSelection(node);
+            else
+                SelectSingleNode(node);
+
             GraphCanvas.Focus();
             e.Handled = true;
             Rebuild();
@@ -75,7 +80,7 @@ namespace tdg_dash_studio.Views
                     continue;
                 }
 
-                bool isSelected = _selectedNode?.Id == node.Id;
+                bool isSelected = IsNodeSelected(node);
                 bool isSharedPeer = IsSharedPeer(node);
 
                 border.BorderBrush = isSelected
@@ -356,49 +361,6 @@ namespace tdg_dash_studio.Views
             UpdateMiniMapViewport();
         }
 
-        private void OnNodePressed(LogicNode node, PointerPressedEventArgs e)
-        {
-            var point = e.GetCurrentPoint(GraphCanvas);
-
-            if (point.Properties.IsRightButtonPressed)
-            {
-                _selectedNode = node;
-                GraphCanvas.Focus();
-                UpdateInspector();
-                UpdateSelectionVisual();
-                RedrawLinks();
-                return;
-            }
-
-            if (!point.Properties.IsLeftButtonPressed)
-                return;
-
-            if (IsDraggable(node))
-            {
-                _selectedNode = node;
-                _draggedNode = node;
-                _draggedGroup = _nodeGroups.TryGetValue(node.Id, out var group) ? group : null;
-                _dragStartPointer = point.Position;
-                _dragStartX = node.X;
-                _dragStartY = node.Y;
-
-                GraphCanvas.Focus();
-                UpdateInspector();
-                UpdateSelectionVisual();
-                RedrawLinks();
-                UpdatePortHighlights(GetNodeValueType(node));
-                e.Pointer.Capture(GraphCanvas);
-            }
-            else
-            {
-                _selectedNode = node;
-                GraphCanvas.Focus();
-                Rebuild();
-            }
-
-            e.Handled = true;
-        }
-
         /// <summary>
         /// Вешает на ноду контекстное меню: дублирование и удаление.
         /// Выходные ноды элементов изменить нельзя.
@@ -461,6 +423,7 @@ namespace tdg_dash_studio.Views
                 node.HasManualPosition = false;
                 node.X = 0;
                 node.Y = 0;
+                _vm.Logic.NotifyChanged();
                 Rebuild();
             };
             menu.Items.Add(reset);
@@ -474,20 +437,22 @@ namespace tdg_dash_studio.Views
             if (copy is null)
                 return;
 
-            _selectedNode = copy;
+            SelectSingleNode(copy);
             Rebuild();
         }
 
         private void DeleteNodeFromMenu(LogicNode node)
         {
+            _selectedNodeIds.Remove(node.Id);
+
             if (_selectedNode?.Id == node.Id)
-                _selectedNode = null;
+            {
+                _selectedNode = _vm.Logic.Nodes.FirstOrDefault(
+                    item => _selectedNodeIds.Contains(item.Id));
+            }
 
             _vm.Logic.DeleteNode(node);
         }
-
-        private bool IsDraggable(LogicNode node) =>
-            !node.IsFixed || node.Kind == LogicNodeKind.ElementSink;
 
         private void BeginPaletteDrag(LogicNodeKind kind, PointerPressedEventArgs e)
         {
@@ -531,6 +496,14 @@ namespace tdg_dash_studio.Views
                 LogicNodeKind.CheckBit => "CHECK_BIT",
                 LogicNodeKind.Timer => "TIM",
                 LogicNodeKind.Counter => "COUNTER",
+                LogicNodeKind.CanStream => "CAN_STREAM",
+                LogicNodeKind.Can1Out => "CAN1_OUT",
+                LogicNodeKind.Can2Out => "CAN2_OUT",
+                LogicNodeKind.Peak => "PEAK",
+                LogicNodeKind.Math => "MATH",
+                LogicNodeKind.Memory => "MEMORY",
+                LogicNodeKind.Led => "LED",
+                LogicNodeKind.TvSetup => "TV_SETUP",
                 LogicNodeKind.LoggerSetup => "LOG SETUP",
                 LogicNodeKind.LoggerItem => "LOG ITEM",
                 LogicNodeKind.Wifi => "WIFI",
@@ -550,7 +523,7 @@ namespace tdg_dash_studio.Views
                 Child = new TextBlock
                 {
                     Text = title,
-                    Foreground = Brushes.White,
+                    Foreground = UiTheme.Brush("UiTextPrimary", "#FFFFFF"),
                     FontWeight = FontWeight.SemiBold,
                     FontSize = 11,
                     Margin = new Thickness(8, 2, 8, 0)
@@ -570,60 +543,6 @@ namespace tdg_dash_studio.Views
 
             Canvas.SetLeft(_palettePreview, _palettePreviewX);
             Canvas.SetTop(_palettePreview, _palettePreviewY);
-        }
-
-        private void OnGraphPointerMoved(object? sender, PointerEventArgs e)
-        {
-            if (_connectionDragSource is not null && _connectionDragPort is not null)
-            {
-                var previewPoint = e.GetPosition(GraphCanvas);
-                UpdateConnectionPreview(previewPoint);
-                UpdatePortHighlights(_connectionDragPort.ValueType);
-                e.Handled = true;
-                return;
-            }
-
-            if (_draggedNode is not null && _draggedGroup is not null)
-            {
-                var pointer = e.GetPosition(GraphCanvas);
-                double newX = Math.Max(0, _dragStartX + pointer.X - _dragStartPointer.X);
-                double newY = Math.Max(0, _dragStartY + pointer.Y - _dragStartPointer.Y);
-
-                SnapToConnectedInput(_draggedNode, ref newX, ref newY);
-
-                if (!_vm.Logic.Connections.Any(connection =>
-                        connection.SourceNodeId == _draggedNode.Id))
-                {
-                    SnapToClosestInput(_draggedNode, ref newX, ref newY);
-                }
-
-                double dx = newX - _draggedNode.X;
-                double dy = newY - _draggedNode.Y;
-
-                _draggedNode.X = newX;
-                _draggedNode.Y = newY;
-
-                Canvas.SetLeft(_draggedGroup, _draggedNode.X);
-                Canvas.SetTop(_draggedGroup, _draggedNode.Y);
-
-                if (dx != 0 || dy != 0)
-                {
-                    _draggedNode.HasManualPosition = true;
-                    MoveAttachedSources(_draggedNode, dx, dy);
-                }
-
-                GrowCanvasToContent();
-                RedrawLinks();
-                UpdateMiniMap();
-                UpdatePortHighlights(GetNodeValueType(_draggedNode));
-                return;
-            }
-
-            if (_isPaletteDragging)
-            {
-                UpdatePalettePreview(e.GetPosition(GraphCanvas));
-                UpdatePortHighlights(GetKindValueType(_paletteKind));
-            }
         }
 
         /// <summary>
@@ -785,146 +704,6 @@ namespace tdg_dash_studio.Views
 
                 MoveAttachedSources(source, dx, dy, visited);
             }
-        }
-
-        private void OnGraphPointerReleased(object? sender, PointerReleasedEventArgs e)
-        {
-            if (_connectionDragSource is not null && _connectionDragPort is not null)
-            {
-                FinishConnectionDrag(e.GetPosition(GraphCanvas));
-                e.Pointer.Capture(null);
-                ClearPortHighlights();
-                e.Handled = true;
-                return;
-            }
-
-            if (_draggedNode is not null)
-            {
-                var draggedSource = _draggedNode;
-                var sourcePort = draggedSource.Outputs.FirstOrDefault();
-                var sourceType = sourcePort?.ValueType ?? LogicValueType.Any;
-                var outputPoint = GetOutputPoint(draggedSource);
-                var pointer = e.GetPosition(GraphCanvas);
-
-                var dragTarget = FindSinkAtPoint(pointer, sourceType);
-                if (dragTarget.Node is null || dragTarget.Port is null)
-                    dragTarget = FindClosestInput(outputPoint, sourceType);
-
-                _draggedNode = null;
-                _draggedGroup = null;
-                e.Pointer.Capture(null);
-                ClearPortHighlights();
-
-                if (sourcePort is not null &&
-                    dragTarget.Node is not null &&
-                    dragTarget.Port is not null)
-                {
-                    _vm.Logic.Connect(
-                        draggedSource,
-                        sourcePort,
-                        dragTarget.Node,
-                        dragTarget.Port);
-                }
-                else
-                {
-                    _vm.Logic.NotifyChanged();
-                }
-
-                e.Handled = true;
-                return;
-            }
-
-            if (!_isPaletteDragging)
-                return;
-
-            var dropPoint = e.GetPosition(GraphCanvas);
-            var areaPoint = e.GetPosition(GraphAreaBorder);
-            bool validDrop =
-                dropPoint.X >= 0 &&
-                dropPoint.Y >= 0 &&
-                areaPoint.X >= 0 &&
-                areaPoint.Y >= 0 &&
-                areaPoint.X <= GraphAreaBorder.Bounds.Width &&
-                areaPoint.Y <= GraphAreaBorder.Bounds.Height;
-
-            var paletteType = GetKindValueType(_paletteKind);
-            var sourcePoint = new Point(
-                _palettePreviewX + GetKindWidth(_paletteKind),
-                _palettePreviewY + InputNodeHeight / 2.0);
-
-            var target = FindSinkAtPoint(dropPoint, paletteType);
-            if (target.Node is null || target.Port is null)
-                target = FindClosestInput(sourcePoint, paletteType);
-
-            double nodeX = _palettePreviewX;
-            double nodeY = _palettePreviewY;
-
-            RemovePalettePreview();
-            _isPaletteDragging = false;
-            e.Pointer.Capture(null);
-            ClearPortHighlights();
-
-            if (!validDrop)
-            {
-                e.Handled = true;
-                return;
-            }
-
-            var rawInput = FindInputAtPoint(dropPoint, PortSize);
-            if (rawInput.Node is not null &&
-                rawInput.Port is not null &&
-                _vm.Logic.IsInputBlockedByOtherInstance(
-                    rawInput.Node,
-                    rawInput.Port.Id))
-            {
-                _vm.ShowWarning(
-                    "Этот вход уже занят. Отключите его через ПКМ по порту.");
-                e.Handled = true;
-                return;
-            }
-
-            var node = _vm.Logic.AddInputNode(_paletteKind, nodeX, nodeY);
-
-            if (target.Node is not null &&
-                target.Port is not null &&
-                node.Outputs.Count > 0)
-            {
-                _vm.Logic.Connect(
-                    node,
-                    node.Outputs[0],
-                    target.Node,
-                    target.Port);
-            }
-            else
-            {
-                _vm.Logic.NotifyChanged();
-            }
-
-            e.Handled = true;
-        }
-
-        private void OnGraphPointerPressed(object? sender, PointerPressedEventArgs e)
-        {
-            if (!e.GetCurrentPoint(GraphCanvas).Properties.IsLeftButtonPressed)
-                return;
-
-            if (_draggedNode is not null || _isPaletteDragging)
-                return;
-
-            _selectedNode = null;
-            GraphCanvas.Focus();
-            Rebuild();
-            e.Handled = true;
-        }
-
-        private void OnGraphPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
-        {
-            _draggedNode = null;
-            _draggedGroup = null;
-            _isPaletteDragging = false;
-            CancelConnectionDrag();
-            RemovePalettePreview();
-            ClearPortHighlights();
         }
 
         private void RemovePalettePreview()

@@ -4,7 +4,7 @@
 // Часть partial-класса LogicEditorWindow.
 //
 // Автор: Likus
-// 18.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -23,6 +23,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using tdg_dash_studio.Models;
 using tdg_dash_studio.Models.Logic;
+using tdg_dash_studio.Services;
 using tdg_dash_studio.Services.Export;
 using tdg_dash_studio.ViewModels;
 
@@ -47,29 +48,29 @@ namespace tdg_dash_studio.Views
         private const double MiniMapWidth = 180;
         private const double MiniMapHeight = 120;
 
-        private static readonly IBrush NodeBackground = new SolidColorBrush(Color.Parse("#252B33"));
-        private static readonly IBrush SinkBackground = new SolidColorBrush(Color.Parse("#17313B"));
-        private static readonly IBrush TrueBackground = new SolidColorBrush(Color.Parse("#173D2A"));
-        private static readonly IBrush FalseBackground = new SolidColorBrush(Color.Parse("#3A2323"));
-        private static readonly IBrush DashBackground = new SolidColorBrush(Color.Parse("#332457"));
-        private static readonly IBrush SharedBackground = new SolidColorBrush(Color.Parse("#41306B"));
-        private static readonly IBrush AdcBackground = new SolidColorBrush(Color.Parse("#1B2C45"));
-        private static readonly IBrush DiBackground = new SolidColorBrush(Color.Parse("#163A36"));
-        private static readonly IBrush SystemBackground = new SolidColorBrush(Color.Parse("#1D2B3A"));
-        private static readonly IBrush GpsBackground = new SolidColorBrush(Color.Parse("#24351F"));
-        private static readonly IBrush CanBackground = new SolidColorBrush(Color.Parse("#3A2E1B"));
-        private static readonly IBrush AxisBackground = new SolidColorBrush(Color.Parse("#22333A"));
-        private static readonly IBrush ConvertBackground = new SolidColorBrush(Color.Parse("#252A45"));
-        private static readonly IBrush TimerBackground = new SolidColorBrush(Color.Parse("#3A2F1B"));
-        private static readonly IBrush CounterBackground = new SolidColorBrush(Color.Parse("#1F3530"));
-        private static readonly IBrush GateBackground = new SolidColorBrush(Color.Parse("#34232D"));
-        private static readonly IBrush LoggerBackground = new SolidColorBrush(Color.Parse("#24352E"));
+        private static readonly IBrush NodeBackground = new SolidColorBrush(Color.Parse("#405A5A66"));
+        private static readonly IBrush SinkBackground = new SolidColorBrush(Color.Parse("#4039C6D6"));
+        private static readonly IBrush TrueBackground = new SolidColorBrush(Color.Parse("#403CCB7F"));
+        private static readonly IBrush FalseBackground = new SolidColorBrush(Color.Parse("#40E06C6C"));
+        private static readonly IBrush DashBackground = new SolidColorBrush(Color.Parse("#40B58BFF"));
+        private static readonly IBrush SharedBackground = new SolidColorBrush(Color.Parse("#40E0C8FF"));
+        private static readonly IBrush AdcBackground = new SolidColorBrush(Color.Parse("#404A90E2"));
+        private static readonly IBrush DiBackground = new SolidColorBrush(Color.Parse("#402FD3A6"));
+        private static readonly IBrush SystemBackground = new SolidColorBrush(Color.Parse("#405AA9E6"));
+        private static readonly IBrush GpsBackground = new SolidColorBrush(Color.Parse("#40A3D977"));
+        private static readonly IBrush CanBackground = new SolidColorBrush(Color.Parse("#40E0A458"));
+        private static readonly IBrush AxisBackground = new SolidColorBrush(Color.Parse("#406FC3D9"));
+        private static readonly IBrush ConvertBackground = new SolidColorBrush(Color.Parse("#408C9EFF"));
+        private static readonly IBrush TimerBackground = new SolidColorBrush(Color.Parse("#40E0B45A"));
+        private static readonly IBrush CounterBackground = new SolidColorBrush(Color.Parse("#405FD3A6"));
+        private static readonly IBrush GateBackground = new SolidColorBrush(Color.Parse("#40E07A9A"));
+        private static readonly IBrush LoggerBackground = new SolidColorBrush(Color.Parse("#405FB88A"));
         private static readonly IBrush LoggerBorder = new SolidColorBrush(Color.Parse("#5FB88A"));
-        private static readonly IBrush WifiBackground = new SolidColorBrush(Color.Parse("#232C3D"));
+        private static readonly IBrush WifiBackground = new SolidColorBrush(Color.Parse("#408FA8FF"));
         private static readonly IBrush WifiBorder = new SolidColorBrush(Color.Parse("#8FA8FF"));
-        private static readonly IBrush IgnitionBackground = new SolidColorBrush(Color.Parse("#2B3320"));
+        private static readonly IBrush IgnitionBackground = new SolidColorBrush(Color.Parse("#40C7D96B"));
         private static readonly IBrush IgnitionBorder = new SolidColorBrush(Color.Parse("#C7D96B"));
-        private static readonly IBrush AlarmBackground = new SolidColorBrush(Color.Parse("#3A2320"));
+        private static readonly IBrush AlarmBackground = new SolidColorBrush(Color.Parse("#40E0805A"));
         private static readonly IBrush AlarmBorder = new SolidColorBrush(Color.Parse("#E0805A"));
         private static readonly IBrush NodeBorder = new SolidColorBrush(Color.Parse("#5A5A66"));
         private static readonly IBrush SinkBorder = new SolidColorBrush(Color.Parse("#39C6D6"));
@@ -94,8 +95,6 @@ namespace tdg_dash_studio.Views
         private static readonly IBrush PortAxis = new SolidColorBrush(Color.Parse("#E879F9"));
         private static readonly IBrush PortAny = new SolidColorBrush(Color.Parse("#A8A8B4"));
         private static readonly IBrush PortCompatible = new SolidColorBrush(Color.Parse("#7CF0B0"));
-        private static readonly IBrush MutedText = new SolidColorBrush(Color.Parse("#AAAAAA"));
-
         private readonly MainViewModel _vm;
         private readonly Dictionary<string, Canvas> _nodeGroups = new();
         private readonly List<(LogicNode Node, LogicPort Port, Point Center, Border Marker)> _inputPorts = new();
@@ -146,6 +145,8 @@ namespace tdg_dash_studio.Views
 
             InitializeComponent();
 
+            SubscribeToThemeChanges();
+
             _statusTimer.Tick += (_, _) =>
             {
                 _statusTimer.Stop();
@@ -158,6 +159,8 @@ namespace tdg_dash_studio.Views
             {
                 BuildInputPalette();
                 _vm.Logic.Refreshed += OnLogicRefreshed;
+                _vm.Logic.Changed += OnLogicChangedForHistory;
+                _vm.Project.ProjectLoaded += OnProjectLoadedForHistory;
 
                 GraphScrollViewer.ScrollChanged += (_, _) => UpdateMiniMapViewport();
                 GraphScrollViewer.SizeChanged += (_, _) => UpdateMiniMap();
@@ -171,15 +174,19 @@ namespace tdg_dash_studio.Views
                 };
 
                 Rebuild();
+                _history.Reset(_vm.Logic.ToDocument());
             };
 
             Closed += (_, _) =>
             {
                 _vm.Logic.Refreshed -= OnLogicRefreshed;
+                _vm.Logic.Changed -= OnLogicChangedForHistory;
+                _vm.Project.ProjectLoaded -= OnProjectLoadedForHistory;
             };
         }
 
-        private void OnLogicRefreshed(object? sender, EventArgs e) => Rebuild();
+        private void OnLogicRefreshed(object? sender, EventArgs e) =>
+            HandleLogicRefreshed();
 
         /// <summary>
         /// Строит палитру доступных входных нод.
@@ -220,7 +227,13 @@ namespace tdg_dash_studio.Views
                          LogicNodeKind.Not,
                          LogicNodeKind.CheckBit,
                          LogicNodeKind.Timer,
-                         LogicNodeKind.Counter
+                         LogicNodeKind.Counter,
+                         LogicNodeKind.CanStream,
+                         LogicNodeKind.Can1Out,
+                         LogicNodeKind.Can2Out,
+                         LogicNodeKind.Peak,
+                         LogicNodeKind.Math,
+                         LogicNodeKind.Memory
                      })
             {
                 InputPalettePanel.Children.Add(CreatePaletteItem(kind));
@@ -232,7 +245,9 @@ namespace tdg_dash_studio.Views
                      {
                          LogicNodeKind.LoggerSetup,
                          LogicNodeKind.LoggerItem,
-                         LogicNodeKind.Wifi
+                         LogicNodeKind.Wifi,
+                         LogicNodeKind.Led,
+                         LogicNodeKind.TvSetup
                      })
             {
                 InputPalettePanel.Children.Add(CreatePaletteItem(kind));
@@ -245,7 +260,7 @@ namespace tdg_dash_studio.Views
         private static TextBlock CreatePaletteSection(string text) => new()
         {
             Text = text,
-            Foreground = MutedText,
+            Foreground = PanelMutedText,
             FontSize = 10,
             FontWeight = FontWeight.SemiBold,
             Margin = new Thickness(2, 8, 0, 0)
@@ -264,7 +279,7 @@ namespace tdg_dash_studio.Views
             var titleText = new TextBlock
             {
                 Text = title,
-                Foreground = Brushes.White,
+                Foreground = UiTheme.Brush("UiTextPrimary", "#FFFFFF"),
                 FontWeight = FontWeight.SemiBold,
                 FontSize = 13
             };
@@ -275,7 +290,7 @@ namespace tdg_dash_studio.Views
             var subtitleText = new TextBlock
             {
                 Text = subtitle,
-                Foreground = MutedText,
+                Foreground = PanelMutedText,
                 FontSize = 10
             };
             Grid.SetColumn(subtitleText, 0);
@@ -288,7 +303,7 @@ namespace tdg_dash_studio.Views
                 Height = 14,
                 CornerRadius = new CornerRadius(7),
                 Background = GetPortBrush(kind),
-                BorderBrush = Brushes.White,
+                BorderBrush = UiTheme.Brush("UiTextPrimary", "#FFFFFF"),
                 BorderThickness = new Thickness(2),
                 VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
             };
@@ -340,6 +355,14 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.CheckBit => ("CHECK_BIT", "проверка бита"),
             LogicNodeKind.Timer => ("TIM", "таймер"),
             LogicNodeKind.Counter => ("COUNTER", "счётчик"),
+            LogicNodeKind.CanStream => ("CAN_STREAM", "сборка битов"),
+            LogicNodeKind.Can1Out => ("CAN1_OUT", "отправка CAN 1"),
+            LogicNodeKind.Can2Out => ("CAN2_OUT", "отправка CAN 2"),
+            LogicNodeKind.Peak => ("PEAK", "пик сигнала"),
+            LogicNodeKind.Math => ("MATH", "выражение"),
+            LogicNodeKind.Memory => ("MEMORY", "память значения"),
+            LogicNodeKind.Led => ("LED", "светодиод"),
+            LogicNodeKind.TvSetup => ("TV_SETUP", "видеовыход"),
             LogicNodeKind.LoggerSetup => ("LOGGER_SETUP", "включение логгера"),
             LogicNodeKind.LoggerItem => ("LOGGER_ITEM", "параметр логгера"),
             LogicNodeKind.Wifi => ("WIFI", "настройка Wi-Fi"),
@@ -362,6 +385,8 @@ namespace tdg_dash_studio.Views
             {
                 _selectedNode = null;
             }
+
+            PruneSelection();
 
             var sinks = _vm.Logic.Nodes
                 .Where(node => node.Kind == LogicNodeKind.ElementSink)
@@ -530,7 +555,7 @@ namespace tdg_dash_studio.Views
         {
             double width = GetNodeWidth(node);
             double height = GetNodeHeight(node);
-            bool isSelected = _selectedNode?.Id == node.Id;
+            bool isSelected = IsNodeSelected(node);
             bool isSharedPeer = IsSharedPeer(node);
             bool hasDashBadge = node.Kind == LogicNodeKind.Dash;
 
@@ -554,7 +579,7 @@ namespace tdg_dash_studio.Views
             var title = new TextBlock
             {
                 Text = LogicState.GetDisplayName(node),
-                Foreground = Brushes.White,
+                Foreground = UiTheme.Brush("UiTextPrimary", "#FFFFFF"),
                 FontWeight = FontWeight.SemiBold,
                 FontSize = 11,
                 Width = Math.Max(24, titleWidth),
@@ -638,7 +663,7 @@ namespace tdg_dash_studio.Views
                     var inputLabel = new TextBlock
                     {
                         Text = port.Name,
-                        Foreground = MutedText,
+                        Foreground = PanelMutedText,
                         FontSize = 9,
                         Width = width - 20,
                         TextTrimming = TextTrimming.CharacterEllipsis
@@ -668,7 +693,7 @@ namespace tdg_dash_studio.Views
                 {
                     if (e.GetCurrentPoint(marker).Properties.IsRightButtonPressed)
                     {
-                        _selectedNode = node;
+                        SelectSingleNode(node);
                         GraphCanvas.Focus();
                         UpdateInspector();
                         UpdateSelectionVisual();
@@ -751,6 +776,14 @@ namespace tdg_dash_studio.Views
                 LogicNodeKind.LoggerItem => GetLoggerItemSubtitle(node),
                 LogicNodeKind.Timer => GetTimerSubtitle(node),
                 LogicNodeKind.Counter => GetCounterSubtitle(node),
+                LogicNodeKind.CanStream => GetCanStreamSubtitle(node),
+                LogicNodeKind.Can1Out or LogicNodeKind.Can2Out =>
+                    GetCanOutSubtitle(node),
+                LogicNodeKind.Peak => GetPeakSubtitle(node),
+                LogicNodeKind.Math => GetMathSubtitle(node),
+                LogicNodeKind.Memory => GetMemorySubtitle(node),
+                LogicNodeKind.Led => GetLedSubtitle(node),
+                LogicNodeKind.TvSetup => GetTvSetupSubtitle(node),
                 LogicNodeKind.ElementSink => DescribeElement(node),
                 _ => null
             };
@@ -778,6 +811,60 @@ namespace tdg_dash_studio.Views
                 ? ""
                 : CanChannelCatalog.GetValue(node, definition);
         }
+
+        private string GetCanStreamSubtitle(LogicNode node)
+        {
+            int connected = node.Inputs.Count(port =>
+                _vm.Logic.GetInputExpression(node, port.Id) is not null);
+
+            return $"битов: {connected} из {node.Inputs.Count}";
+        }
+
+        private string GetCanOutSubtitle(LogicNode node)
+        {
+            string input = _vm.Logic.GetInputExpression(
+                node,
+                LogicState.InputPortId) ?? "INPUT не подключён";
+
+            return $"STD_ID {ExtraNodeCatalog.GetValue(node, ExtraNodeCatalog.StdIdKey, "0x000")} · {input}";
+        }
+
+        private string GetPeakSubtitle(LogicNode node)
+        {
+            string input = _vm.Logic.GetInputExpression(
+                node,
+                LogicState.InputPortId) ?? "INPUT не подключён";
+
+            return $"{ExtraNodeCatalog.GetValue(node, ExtraNodeCatalog.PeakTypeKey, "MAX")} · {input}";
+        }
+
+        private static string GetMathSubtitle(LogicNode node) =>
+            ExtraNodeCatalog.GetValue(node, ExtraNodeCatalog.ExpressionKey, "");
+
+        private string GetMemorySubtitle(LogicNode node)
+        {
+            string write = _vm.Logic.GetInputExpression(
+                node,
+                ExtraNodeCatalog.WritePortId) ?? "WRITE не подключён";
+            string input = _vm.Logic.GetInputExpression(
+                node,
+                LogicState.InputPortId) ?? "INPUT не подключён";
+
+            return $"{write} · {input}";
+        }
+
+        private string GetLedSubtitle(LogicNode node)
+        {
+            string enable = _vm.Logic.GetInputExpression(
+                node,
+                LogicState.EnablePortId) ?? "HI";
+
+            return $"{ExtraNodeCatalog.GetValue(node, ExtraNodeCatalog.ColorKey, "0x00FF00")} · {enable}";
+        }
+
+        private static string GetTvSetupSubtitle(LogicNode node) =>
+            $"{ExtraNodeCatalog.GetValue(node, ExtraNodeCatalog.TvTypeKey, "NTSC")} · " +
+            $"{ExtraNodeCatalog.GetValue(node, ExtraNodeCatalog.FlipKey, "VH")}";
 
         private string GetConvertSubtitle(LogicNode node)
         {

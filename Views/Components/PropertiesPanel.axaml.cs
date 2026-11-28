@@ -4,9 +4,9 @@
 // Панель свойств выделенного элемента.
 // Отправляет изменения в ViewModel только по Enter или потере фокуса.
 // Отменяет изменение по Escape (не снимая выделение).
-// 
+//
 // Автор: Likus
-// 18.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -48,12 +48,12 @@ namespace tdg_dash_studio.Views.Components
         protected override void OnDataContextChanged(EventArgs e)
         {
             base.OnDataContextChanged(e);
-    
+
             if (_vm != null)
                 _vm.PropertyChanged -= OnViewModelPropertyChanged;
-            
+
             _vm = DataContext as PropertiesViewModel;
-            
+
             if (_vm != null)
             {
                 _vm.PropertyChanged += OnViewModelPropertyChanged;
@@ -472,6 +472,24 @@ namespace tdg_dash_studio.Views.Components
             TicksFirstValueBox.Text = ticks.FirstValue.ToString("0.###", CultureInfo.InvariantCulture);
             TicksLastValueBox.Text = ticks.LastValue.ToString("0.###", CultureInfo.InvariantCulture);
             TicksDividerBox.Text = ticks.Divider.ToString(CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// Подключает новый шрифт и сразу назначает его выбранному
+        /// текстовому элементу или цифровому полю.
+        /// </summary>
+        private async void OnAddFontClick(object? sender, RoutedEventArgs e)
+        {
+            if (DataContext is not PropertiesViewModel vm)
+                return;
+
+            FontAsset? added = await vm.AddFontAsync();
+
+            if (added is not null &&
+                vm.SelectedElement is TextElement or DigitElement)
+            {
+                vm.SelectedElementFont = added;
+            }
         }
 
         /// <summary>

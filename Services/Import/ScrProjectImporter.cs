@@ -6,7 +6,7 @@
 // project.json в _work/.
 // 
 // Автор: Likus
-// 14.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -166,6 +166,27 @@ namespace tdg_dash_studio.Services.Import
                     {
                         Message = $"Не удалось скопировать шрифт " +
                                   $"«{font.FileName}»: {ex.Message}",
+                        IsError = false
+                    });
+                }
+            }
+
+            string splashSource = Path.Combine(systemDirectory, "logo.png");
+
+            if (File.Exists(splashSource))
+            {
+                try
+                {
+                    result.SplashFileName = "logo.png";
+                    result.SplashRelativePath =
+                        storage.CopySplashToWork(splashSource);
+                }
+                catch (Exception ex)
+                {
+                    diagnostics.Add(new ScrDiagnostic
+                    {
+                        Message = $"Не удалось скопировать заставку " +
+                                  $"«logo.png»: {ex.Message}",
                         IsError = false
                     });
                 }

@@ -4,25 +4,25 @@
         Title="Логика"
         Width="1400"
         Height="800"
-        Background="#1E1E1E"
+        Background="{DynamicResource UiSurfaceBackground}"
         WindowStartupLocation="CenterOwner">
 
     <Grid ColumnDefinitions="220,*">
 
             <Border Grid.Column="0"
-                    Background="#202020"
+                    Background="{DynamicResource UiPanelBackground}"
                     Padding="8"
-                    BorderBrush="#3F3F46"
+                    BorderBrush="{DynamicResource UiBorder}"
                     BorderThickness="0,0,1,0">
                 <Grid RowDefinitions="Auto,Auto,*,Auto">
                     <TextBlock Grid.Row="0"
                                Text="Ноды"
-                               Foreground="White"
+                               Foreground="{DynamicResource UiTextPrimary}"
                                FontWeight="Bold"
                                Margin="0,0,0,8"/>
                     <TextBlock Grid.Row="1"
-                               Text="Перетащите на холст. Совместимый порт подсветится. ПКМ по ноде или порту — меню."
-                               Foreground="#888888"
+                               Text="Перетащите на холст. Ctrl+клик — несколько нод, Ctrl+Z/Y — отмена и повтор. ПКМ по ноде или порту — меню."
+                               Foreground="{DynamicResource UiTextMuted}"
                                FontSize="11"
                                TextWrapping="Wrap"
                                Margin="0,0,0,8"/>
@@ -36,7 +36,7 @@
                                 Spacing="4"
                                 Margin="0,8,0,0">
                         <TextBlock Text="Порты"
-                                   Foreground="White"
+                                   Foreground="{DynamicResource UiTextPrimary}"
                                    FontWeight="Bold"
                                    FontSize="11"/>
                         <StackPanel Orientation="Horizontal" Spacing="10">
@@ -44,28 +44,28 @@
                                 <Border Width="10" Height="10" CornerRadius="2"
                                         Background="#3CCB7F"
                                         BorderBrush="White" BorderThickness="1"/>
-                                <TextBlock Text="bool" Foreground="#AAAAAA" FontSize="10"/>
+                                <TextBlock Text="bool" Foreground="{DynamicResource UiTextSecondary}" FontSize="10"/>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Spacing="4">
                                 <Border Width="10" Height="10" CornerRadius="2"
-                                        Background="#4A90E2"
+                                        Background="{DynamicResource UiAccent}"
                                         BorderBrush="White" BorderThickness="1"/>
-                                <TextBlock Text="число" Foreground="#AAAAAA" FontSize="10"/>
+                                <TextBlock Text="число" Foreground="{DynamicResource UiTextSecondary}" FontSize="10"/>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Spacing="4">
                                 <Border Width="10" Height="10" CornerRadius="2"
                                         Background="#E879F9"
                                         BorderBrush="White" BorderThickness="1"/>
-                                <TextBlock Text="ось" Foreground="#AAAAAA" FontSize="10"/>
+                                <TextBlock Text="ось" Foreground="{DynamicResource UiTextSecondary}" FontSize="10"/>
                             </StackPanel>
                         </StackPanel>
                         <TextBlock Text="Вход — квадрат, выход — круг."
-                                   Foreground="#888888"
+                                   Foreground="{DynamicResource UiTextMuted}"
                                    FontSize="10"
                                    TextWrapping="Wrap"/>
                         <CheckBox x:Name="MiniMapAlwaysCheckBox"
                                   Content="Мини-карта всегда"
-                                  Foreground="#AAAAAA"
+                                  Foreground="{DynamicResource UiTextSecondary}"
                                   FontSize="10"
                                   IsCheckedChanged="OnMiniMapAlwaysChanged"/>
                     </StackPanel>
@@ -76,7 +76,7 @@
 
             <Border x:Name="GraphAreaBorder"
                     Grid.Row="0"
-                    Background="#181818">
+                    Background="{DynamicResource UiLogicCanvasBackground}">
                 <Grid>
                     <ScrollViewer x:Name="GraphScrollViewer"
                                   HorizontalScrollBarVisibility="Auto"
@@ -84,7 +84,7 @@
                         <Canvas x:Name="GraphCanvas"
                                 Width="1160"
                                 Height="900"
-                                Background="#181818"
+                                Background="{DynamicResource UiLogicCanvasBackground}"
                                 Focusable="True"
                                 PointerPressed="OnGraphPointerPressed"
                                 PointerMoved="OnGraphPointerMoved"
@@ -98,7 +98,7 @@
                             Margin="10"
                             Padding="4"
                             Background="#CC1B1B1B"
-                            BorderBrush="#555555"
+                            BorderBrush="{DynamicResource UiBorder}"
                             BorderThickness="1"
                             CornerRadius="4"
                             IsVisible="False">
@@ -114,12 +114,12 @@
                       Height="4"
                       HorizontalAlignment="Stretch"
                       ResizeDirection="Rows"
-                      Background="#3F3F46"/>
+                      Background="{DynamicResource UiBorder}"/>
 
         <TabControl Grid.Row="2"
                     MinHeight="170"
-                    Background="#252526"
-                    BorderBrush="#3F3F46"
+                    Background="{DynamicResource UiPanelBackground}"
+                    BorderBrush="{DynamicResource UiBorder}"
                     BorderThickness="0,1,0,0"
                     Padding="0">
             <TabItem Header="Инспектор">
@@ -135,7 +135,7 @@
                                   Width="4"
                                   HorizontalAlignment="Stretch"
                                   ResizeDirection="Columns"
-                                  Background="#3F3F46"/>
+                                  Background="{DynamicResource UiBorder}"/>
 
                     <ScrollViewer Grid.Column="2"
                                   Padding="8"
@@ -146,13 +146,13 @@
                                     HorizontalAlignment="Left">
                             <TextBlock x:Name="InspectorTitle"
                                        Text="Выберите ноду"
-                                       Foreground="White"
+                                       Foreground="{DynamicResource UiTextPrimary}"
                                        FontWeight="Bold"
                                        FontSize="14"
                                        Cursor="Hand"/>
                             <TextBlock x:Name="InspectorSubtitle"
                                        Text=""
-                                       Foreground="#AAAAAA"
+                                       Foreground="{DynamicResource UiTextSecondary}"
                                        FontSize="11"
                                        TextWrapping="Wrap"/>
                             <TextBlock x:Name="InspectorStatus"
@@ -173,7 +173,7 @@
                                 Spacing="8"
                                 Margin="0,0,0,6">
                         <TextBlock Text="Блок после GREND; — только просмотр."
-                                   Foreground="#888888"
+                                   Foreground="{DynamicResource UiTextMuted}"
                                    FontSize="11"
                                    VerticalAlignment="Center"/>
                         <Button Content="Обновить"
@@ -190,9 +190,9 @@
                              TextWrapping="NoWrap"
                              FontFamily="Consolas,Menlo,monospace"
                              FontSize="12"
-                             Background="#1A1A1A"
-                             Foreground="#DDDDDD"
-                             BorderBrush="#3F3F46"
+                             Background="{DynamicResource UiSurfaceBackground}"
+                             Foreground="{DynamicResource UiTextPrimary}"
+                             BorderBrush="{DynamicResource UiBorder}"
                              ScrollViewer.VerticalScrollBarVisibility="Auto"
                              ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
                 </Grid>

@@ -8,42 +8,76 @@
         x:DataType="vm:MainViewModel"
         Title="{Binding Project.WindowTitle}"
         WindowState="Maximized"
-        Background="#1E1E1E">
+        Background="{DynamicResource UiSurfaceBackground}">
 
-    <Grid RowDefinitions="Auto,*"
-            ColumnDefinitions="Auto,*,Auto"  >
+    <Grid x:Name="MainLayoutGrid" RowDefinitions="Auto,*">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="250" MinWidth="180" MaxWidth="520"/>
+            <ColumnDefinition Width="4"/>
+            <ColumnDefinition Width="*" MinWidth="320"/>
+            <ColumnDefinition Width="4"/>
+            <ColumnDefinition Width="300" MinWidth="230" MaxWidth="620"/>
+        </Grid.ColumnDefinitions>
 
         <Grid Grid.Row="0"
             RowDefinitions="Auto,Auto,Auto"
-            Background="#252526"
-            Grid.ColumnSpan="3">
+            Background="{DynamicResource UiPanelBackground}"
+            Grid.ColumnSpan="5">
 
             <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="8">
-                <Button Content="Создать" Width="80" Click="OnCreateProjectClick"/>
-                <Button Content="Открыть" Width="80" Click="OnOpenProjectClick"/>
-                <Button Content="Импорт..." Width="100" Click="OnImportProjectClick" ToolTip.Tip="Импорт из scr.txt в новый проект"/>
-                <Button Content="Сохранить" Width="80" Click="OnSaveProjectClick" ToolTip.Tip="Сохранить (Ctrl+S)"/>
-                <Button Content="Сохранить как..." Width="100" Click="OnSaveProjectAsClick"/>
-                <Button Content="Собрать для панели..." Width="150" Click="OnExportClick" ToolTip.Tip="Собрать нативный пакет для панели"/>
-                <Button Content="Логика" Width="80" Click="OnOpenLogicClick" ToolTip.Tip="Открыть редактор логики"/>
-                <Button Content="Связать .tdgds" Width="120" Click="OnAssociateProjectFileClick" ToolTip.Tip="Открывать проекты двойным кликом по файлу"/>
-                <Button Content="Ресурсы" Width="80" Click="OnCheckAssetsClick" ToolTip.Tip="Проверить ссылки на изображения, цвета и шрифты"/>
+                <StackPanel.Styles>
+                    <Style Selector="Button">
+                        <Setter Property="Height" Value="32"/>
+                        <Setter Property="MinWidth" Value="72"/>
+                        <Setter Property="Padding" Value="12,0"/>
+                    </Style>
+                </StackPanel.Styles>
+                <Button Content="Создать" Click="OnCreateProjectClick"/>
+                <Button Content="Открыть" Click="OnOpenProjectClick"/>
+                <Button Content="Недавние" Click="OnRecentProjectsClick" ToolTip.Tip="Недавние проекты"/>
+                <Button Content="Шаблон" ToolTip.Tip="Проект-шаблон">
+                    <Button.Flyout>
+                        <MenuFlyout>
+                            <MenuItem Header="Создать из шаблона" Click="OnCreateFromTemplateClick"/>
+                            <MenuItem Header="Сохранить как шаблон" Click="OnSaveTemplateClick"/>
+                            <MenuItem Header="Удалить шаблон" Click="OnDeleteTemplateClick"/>
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+                <Button Content="Импорт..." Click="OnImportProjectClick" ToolTip.Tip="Импорт из scr.txt в новый проект"/>
+                <Button Content="Сохранить" Click="OnSaveProjectClick" ToolTip.Tip="Сохранить (Ctrl+S)"/>
+                <Button Content="Сохранить как..." Click="OnSaveProjectAsClick"/>
+                <Button Content="Собрать..." Click="OnExportClick" ToolTip.Tip="Собрать нативный пакет для панели"/>
+                <Button Content="Логика" Click="OnOpenLogicClick" ToolTip.Tip="Открыть редактор логики"/>
+                <Button Content="Связать .tdgds" Click="OnAssociateProjectFileClick" ToolTip.Tip="Открывать проекты двойным кликом по файлу"/>
+                <Button Content="Ресурсы" Click="OnCheckAssetsClick" ToolTip.Tip="Проверить ссылки на изображения, цвета и шрифты"/>
+                <Button Content="Сообщения" Click="OnMessagesClick" ToolTip.Tip="Журнал сообщений"/>
+                <Button Content="Заставка" Click="OnSplashClick" ToolTip.Tip="Заставка панели: предпросмотр и выбор PNG"/>
+                <Button Content="Тема" Click="OnToggleThemeClick" ToolTip.Tip="Переключить светлую и тёмную тему"/>
             </StackPanel>
 
             <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="8">
 
-                <Button Width="40" Height="40"
+                <StackPanel.Styles>
+                    <Style Selector="Button">
+                        <Setter Property="Height" Value="32"/>
+                    </Style>
+                </StackPanel.Styles>
+
+                <Button Width="32" Height="32"
+                        Padding="0"
                         ToolTip.Tip="Отменить (Ctrl+Z)"
                         Click="OnUndoClick"
                         IsEnabled="{Binding Project.History.CanUndo}">
-                    <TextBlock Text="↩️️" FontSize="18" VerticalAlignment="Center"/>
+                    <TextBlock Text="↩️️" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Button>
 
-                <Button Width="40" Height="40"
+                <Button Width="32" Height="32"
+                        Padding="0"
                         ToolTip.Tip="Повторить (Ctrl+Shift+Z)"
                         Click="OnRedoClick"
                         IsEnabled="{Binding Project.History.CanRedo}">
-                    <TextBlock Text="↪️" FontSize="18" VerticalAlignment="Center"/>
+                    <TextBlock Text="↪️" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Button>
 
                 <ItemsControl ItemsSource="{Binding ToolbarItems}" VerticalAlignment="Center">
@@ -59,12 +93,13 @@
                     </ItemsControl.Styles>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="models:ElementTypeDescriptor">
-                            <Button Width="40" Height="40"
+                            <Button Width="32" Height="32"
+                                    Padding="0"
                                     Click="OnAddElementClick"
                                     IsEnabled="{Binding IsImplemented}"
                                     ToolTip.Tip="{Binding DisplayName}">
                                 <TextBlock Text="{Binding Icon}"
-                                           FontSize="18"
+                                           FontSize="15"
                                            HorizontalAlignment="Center"
                                            VerticalAlignment="Center"/>
                             </Button>
@@ -72,7 +107,7 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <Button Content="Выровнять" Height="40" Padding="12,0"
+                <Button Content="Выровнять" Padding="12,0"
                         ToolTip.Tip="Выравнивание и распределение выделенных элементов">
                     <Button.Flyout>
                         <MenuFlyout>
@@ -90,7 +125,7 @@
                     </Button.Flyout>
                 </Button>
 
-                <Button Content="Группа" Height="40" Padding="12,0"
+                <Button Content="Группа" Padding="12,0"
                         ToolTip.Tip="Объединить выделенные элементы в группу или разгруппировать">
                     <Button.Flyout>
                         <MenuFlyout>
@@ -103,7 +138,7 @@
             </StackPanel>
 
             <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" Margin="8">
-                <TextBlock Text="Страница:" Foreground="White" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                <TextBlock Text="Страница:" Foreground="{DynamicResource UiTextPrimary}" VerticalAlignment="Center" Margin="0,0,4,0"/>
 
                 <ListBox ItemsSource="{Binding PageNumbers}"
                         SelectedItem="{Binding Editor.CurrentPage, Mode=TwoWay}"
@@ -123,8 +158,8 @@
                             <Setter Property="Padding" Value="0"/>
                             <Setter Property="HorizontalContentAlignment" Value="Center"/>
                             <Setter Property="VerticalContentAlignment" Value="Center"/>
-                            <Setter Property="Background" Value="#3F3F46"/>
-                            <Setter Property="Foreground" Value="White"/>
+                            <Setter Property="Background" Value="{DynamicResource UiBorder}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource UiTextPrimary}"/>
                             <Setter Property="CornerRadius" Value="4"/>
                             <Setter Property="Cursor" Value="Hand"/>
                             <Setter Property="Template">
@@ -144,11 +179,15 @@
                         </Style>
 
                         <Style Selector="ListBoxItem:pointerover /template/ Border">
-                            <Setter Property="Background" Value="#50505A"/>
+                            <Setter Property="Background" Value="{DynamicResource UiHover}"/>
+                        </Style>
+
+                        <Style Selector="ListBoxItem:selected">
+                            <Setter Property="Foreground" Value="White"/>
                         </Style>
 
                         <Style Selector="ListBoxItem:selected /template/ Border">
-                            <Setter Property="Background" Value="#4A90E2"/>
+                            <Setter Property="Background" Value="{DynamicResource UiAccent}"/>
                         </Style>
                     </ListBox.Styles>
 
@@ -157,27 +196,48 @@
 
         </Grid>
 
-        <Grid Grid.Row="1" Grid.Column="0" Width="250" Background="#252526" RowDefinitions="*,Auto">
+        <Grid Grid.Row="1" Grid.Column="0" x:Name="LeftPanel" Background="{DynamicResource UiPanelBackground}">
 
-            <Border Grid.Row="0" Grid.RowSpan="2" Padding="8" BorderBrush="#3F3F46" BorderThickness="0,0,1,0">
-                <Grid RowDefinitions="Auto,*,Auto">
-
-                    <components:ElementsListPanel Grid.Row="1" DataContext="{Binding EditorVM}"/>
-
-                </Grid>
+            <Border Padding="8" BorderBrush="{DynamicResource UiBorder}" BorderThickness="0,0,1,0">
+                <components:ElementsListPanel DataContext="{Binding EditorVM}"/>
             </Border>
 
         </Grid>
 
-        <views:CanvasView Grid.Row="1" Grid.Column="1" x:Name="CanvasViewControl"/>
+        <GridSplitter Grid.Row="1"
+                      Grid.Column="1"
+                      x:Name="LeftColumnSplitter"
+                      ResizeDirection="Columns"
+                      DragCompleted="OnLayoutSplitterDragCompleted"
+                      Background="{DynamicResource UiBorder}"
+                      HorizontalAlignment="Stretch"
+                      VerticalAlignment="Stretch"
+                      Cursor="SizeWestEast"
+                      ToolTip.Tip="Изменить ширину списка элементов"/>
 
-        <Grid Grid.Row="1" Grid.Column="2" x:Name="RightPanel" Width="250" Background="#252526" Margin="0">
+        <views:CanvasView Grid.Row="1" Grid.Column="2" x:Name="CanvasViewControl"/>
+
+        <GridSplitter Grid.Row="1"
+                      Grid.Column="3"
+                      x:Name="RightColumnSplitter"
+                      ResizeDirection="Columns"
+                      DragCompleted="OnLayoutSplitterDragCompleted"
+                      Background="{DynamicResource UiBorder}"
+                      HorizontalAlignment="Stretch"
+                      VerticalAlignment="Stretch"
+                      Cursor="SizeWestEast"
+                      ToolTip.Tip="Изменить ширину панелей свойств и библиотеки"/>
+
+        <Grid Grid.Row="1" Grid.Column="4" x:Name="RightPanel" Background="{DynamicResource UiPanelBackground}">
             <Grid.RowDefinitions>
-                <RowDefinition Height="*"/>
-                <RowDefinition Height="*"/>
+                <RowDefinition Height="2*"/>
+                <RowDefinition Height="4"/>
+                <RowDefinition Height="3*"/>
+                <RowDefinition Height="4"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <Border Grid.Row="0" Padding="8" BorderBrush="#3F3F46" BorderThickness="1,0,0,0">
+            <Border Grid.Row="0" x:Name="PropertiesSection" Padding="8" BorderBrush="{DynamicResource UiBorder}" BorderThickness="1,0,0,0">
                 <Grid RowDefinitions="Auto,*">
 
                     <Button Grid.Row="0"
@@ -186,8 +246,9 @@
                             Click="OnTogglePropertiesClick"
                             Background="Transparent"
                             BorderThickness="0"
-                            Foreground="White"
+                            Foreground="{DynamicResource UiTextPrimary}"
                             FontWeight="Bold"
+                            FontSize="11"
                             Padding="0,0,0,6"
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Left"
@@ -198,13 +259,95 @@
                 </Grid>
             </Border>
 
-            <Border Grid.Row="1" Padding="8" BorderBrush="#3F3F46" BorderThickness="1,1,0,0">
+            <GridSplitter Grid.Row="1"
+                          x:Name="RightSplitter"
+                          ResizeDirection="Rows"
+                          DragCompleted="OnLayoutSplitterDragCompleted"
+                          Background="{DynamicResource UiBorder}"
+                          HorizontalAlignment="Stretch"
+                          VerticalAlignment="Stretch"
+                          Cursor="SizeNorthSouth"
+                          ToolTip.Tip="Изменить высоту панелей свойств и библиотеки"/>
+
+            <Border Grid.Row="2" x:Name="LibrarySection" Padding="8" BorderBrush="{DynamicResource UiBorder}" BorderThickness="1,1,0,0">
                 <Grid RowDefinitions="Auto,*">
 
-                    <TextBlock Grid.Row="0" Text="Библиотека ассетов" Foreground="White" FontWeight="Bold" Margin="0,0,0,8"/>
+                    <Button Grid.Row="0"
+                            x:Name="LibraryToggleButton"
+                            Content="▾ Библиотека"
+                            Click="OnToggleLibraryClick"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Foreground="{DynamicResource UiTextPrimary}"
+                            FontWeight="Bold"
+                            FontSize="11"
+                            Padding="0,0,0,6"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            ToolTip.Tip="Свернуть или развернуть библиотеку"/>
 
-                    <Border Grid.Row="1" Background="#1E1E1E" CornerRadius="4" Padding="8" Margin="0,8,0,0">
+                    <Border Grid.Row="1"
+                            x:Name="LibraryContentHost"
+                            Background="{DynamicResource UiSurfaceBackground}"
+                            CornerRadius="4"
+                            Padding="4">
                         <components:AssetLibraryPanel DataContext="{Binding AssetsVM}"/>
+                    </Border>
+
+                </Grid>
+            </Border>
+
+            <GridSplitter Grid.Row="3"
+                          x:Name="SimulationSplitter"
+                          ResizeDirection="Rows"
+                          DragCompleted="OnLayoutSplitterDragCompleted"
+                          Background="{DynamicResource UiBorder}"
+                          HorizontalAlignment="Stretch"
+                          VerticalAlignment="Stretch"
+                          Cursor="SizeNorthSouth"
+                          ToolTip.Tip="Изменить высоту панели симуляции"/>
+
+            <Border Grid.Row="4"
+                    x:Name="SimulationSection"
+                    Padding="8"
+                    BorderBrush="{DynamicResource UiBorder}"
+                    BorderThickness="1,1,0,0">
+                <Grid RowDefinitions="Auto,*">
+
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+
+                        <Button x:Name="SimulationToggleButton"
+                                Content="▸ Симуляция"
+                                Click="OnToggleSimulationClick"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Foreground="{DynamicResource UiTextPrimary}"
+                                FontWeight="Bold"
+                                FontSize="11"
+                                Padding="0,0,0,6"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                ToolTip.Tip="Свернуть или развернуть симуляцию сигналов"/>
+
+                        <Button Grid.Column="1"
+                                Content="↺"
+                                Click="OnResetSimulationClick"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Foreground="{DynamicResource UiTextSecondary}"
+                                FontSize="12"
+                                Padding="4,0"
+                                ToolTip.Tip="Сбросить все сигналы"/>
+
+                    </Grid>
+
+                    <Border Grid.Row="1"
+                            x:Name="SimulationContentHost"
+                            IsVisible="False"
+                            Background="{DynamicResource UiSurfaceBackground}"
+                            CornerRadius="4"
+                            Padding="4">
+                        <components:SimulationPanel DataContext="{Binding Simulation}"/>
                     </Border>
 
                 </Grid>
@@ -214,7 +357,7 @@
 
         <ItemsControl ItemsSource="{Binding Notifications}"
                     Grid.RowSpan="2"
-                    Grid.ColumnSpan="3"
+                    Grid.ColumnSpan="5"
                     VerticalAlignment="Bottom"
                     HorizontalAlignment="Center"
                     Margin="0,0,0,40">

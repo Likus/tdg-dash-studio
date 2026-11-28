@@ -4,7 +4,7 @@
 // Строка списка элементов: элемент или заголовок группы.
 //
 // Автор: Likus
-// 26.11.2026
+// 28.11.2026
 // ============================================================================
 
 using tdg_dash_studio.Models;
@@ -56,9 +56,6 @@ namespace tdg_dash_studio.ViewModels
         /// <summary>True для элемента, вложенного в группу.</summary>
         public bool IsGroupMember { get; private init; }
 
-        /// <summary>Фон строки: заголовок группы выделяется.</summary>
-        public string RowBackground { get; private init; } = "Transparent";
-
         public static ElementListRow ForElement(
             Element element,
             bool inGroup = false) => new()
@@ -81,8 +78,7 @@ namespace tdg_dash_studio.ViewModels
         {
             GroupName = group,
             CountText = $"({count})",
-            IsExpanded = expanded,
-            RowBackground = "#2A2A2E"
+            IsExpanded = expanded
         };
     }
 }

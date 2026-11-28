@@ -4,7 +4,7 @@
 // Вычисляет сигнальный поворот ARROW для предпросмотра в редакторе.
 // 
 // Автор: Likus
-// 07.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -21,9 +21,11 @@ namespace tdg_dash_studio.Services
         /// Возвращает сигнальный угол для тестового входа.
         /// Если предпросмотр выключен или диапазон некорректен — 0.
         /// </summary>
-        public static double GetSignalAngle(ArrowElement element)
+        public static double GetSignalAngle(
+            ArrowElement element,
+            bool forcePreview = false)
         {
-            if (!element.ShowSignalPreview)
+            if (!element.ShowSignalPreview && !forcePreview)
                 return 0;
 
             double range = element.LastInput - element.FirstInput;
@@ -39,7 +41,9 @@ namespace tdg_dash_studio.Services
         /// <summary>
         /// Полный угол картинки на холсте: базовый поворот плюс сигнальный.
         /// </summary>
-        public static double GetDisplayAngle(ArrowElement element) =>
-            element.Rotation + GetSignalAngle(element);
+        public static double GetDisplayAngle(
+            ArrowElement element,
+            bool forcePreview = false) =>
+            element.Rotation + GetSignalAngle(element, forcePreview);
     }
 }

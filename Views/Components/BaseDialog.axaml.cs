@@ -3,9 +3,9 @@
 // ============================================================================
 // Базовый класс для кастомных модальных диалогов приложения.
 // Применяет общую тему и предоставляет базовую структуру.
-// 
+//
 // Автор: Likus
-// 10.2026
+// 28.11.2026
 // ============================================================================
 
 using Avalonia.Controls;
@@ -20,7 +20,7 @@ namespace tdg_dash_studio.Views.Components
     {
         protected BaseDialog()
         {
-            Background = Avalonia.Media.Brush.Parse("#2D2D30");
+            Classes.Add("dialog");
             CanResize = false;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             WindowDecorations = WindowDecorations.Full;

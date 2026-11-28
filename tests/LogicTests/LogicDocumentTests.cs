@@ -4,7 +4,7 @@
 // Сохранение ручной позиции выходных нод элементов в графе логики.
 //
 // Автор: Likus
-// 26.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -40,14 +40,20 @@ internal static partial class Program
         element.Group = "RPM";
         logic.Reconcile(elements);
 
-        Check("нода элемента: группа в названии",
-            sink.Title == "Прямоугольник (RPM)");
+        Check("нода элемента: группа и страница в названии",
+            sink.Title == "Прямоугольник (RPM, стр. 1)");
 
         element.Group = "";
         logic.Reconcile(elements);
 
         Check("нода элемента: без группы",
-            sink.Title == "Прямоугольник");
+            sink.Title == "Прямоугольник (стр. 1)");
+
+        element.Page = 5;
+        logic.Reconcile(elements);
+
+        Check("нода элемента: страница обновляется",
+            sink.Title == "Прямоугольник (стр. 5)");
 
         sink.X = 700;
         sink.Y = 320;

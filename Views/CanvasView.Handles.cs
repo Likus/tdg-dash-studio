@@ -4,7 +4,7 @@
 // Часть partial-класса CanvasView.
 //
 // Автор: Likus
-// 18.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -64,8 +64,9 @@ namespace tdg_dash_studio.Views
         }
 
         /// <summary>
-        /// Привязка края при изменении размера. Работает для неповёрнутых
-        /// элементов с якорем в левом верхнем углу.
+        /// Привязка края при изменении размера. Для неповёрнутых
+        /// элементов работает по осям холста, для повёрнутых —
+        /// по мировому положению перетаскиваемого маркера.
         /// </summary>
         private void ApplyResizeSnapping(
             Element element,
@@ -83,10 +84,21 @@ namespace tdg_dash_studio.Views
                 return;
 
             double rotation = NormalizeRotation(ElementVisualFactory.GetDisplayRotation(element));
-            if (rotation > 0.5 && rotation < 359.5)
-                return;
-
             double threshold = SnapThresholdScreen / Math.Max(_zoom, 0.01);
+
+            if (rotation > 0.5 && rotation < 359.5)
+            {
+                ApplyRotatedResizeSnapping(
+                    element,
+                    ref newWidth,
+                    ref newHeight,
+                    sx,
+                    sy,
+                    rotation,
+                    threshold);
+                return;
+            }
+
             const double minSize = 10.0;
 
             if (sx > 0)
@@ -144,6 +156,152 @@ namespace tdg_dash_studio.Views
                     ShowSnapGuideY(target);
                 }
             }
+        }
+
+        /// <summary>
+        /// Привязка маркера повёрнутого элемента к ближайшей
+        /// вертикальной или горизонтальной направляющей.
+        /// Ширина и высота меняются так, чтобы мировая точка маркера
+        /// попала на линию.
+        /// </summary>
+        private void ApplyRotatedResizeSnapping(
+            Element element,
+            ref double newWidth,
+            ref double newHeight,
+            int sx,
+            int sy,
+            double rotation,
+            double threshold)
+        {
+            if (sx == 0 && sy == 0)
+                return;
+
+            const double minSize = 10.0;
+            const double maxHandleShift = 2.0;
+
+            double theta = rotation * Math.PI / 180.0;
+            double cos = Math.Cos(theta);
+            double sin = Math.Sin(theta);
+
+            double startCenterX = _resizeStartX + _resizeStartWidth / 2.0;
+            double startCenterY = _resizeStartY + _resizeStartHeight / 2.0;
+
+            double anchorLocalX = sx > 0
+                ? -_resizeStartWidth / 2.0
+                : (sx < 0 ? _resizeStartWidth / 2.0 : 0);
+            double anchorLocalY = sy > 0
+                ? -_resizeStartHeight / 2.0
+                : (sy < 0 ? _resizeStartHeight / 2.0 : 0);
+
+            double anchorWorldX = startCenterX +
+                                  anchorLocalX * cos -
+                                  anchorLocalY * sin;
+            double anchorWorldY = startCenterY +
+                                  anchorLocalX * sin +
+                                  anchorLocalY * cos;
+
+            double handleX = anchorWorldX +
+                             sx * newWidth * cos -
+                             sy * newHeight * sin;
+            double handleY = anchorWorldY +
+                             sx * newWidth * sin +
+                             sy * newHeight * cos;
+
+            double nearestX = FindNearestTarget(
+                BuildSnapTargets(element, horizontal: true),
+                handleX,
+                threshold);
+            double nearestY = FindNearestTarget(
+                BuildSnapTargets(element, horizontal: false),
+                handleY,
+                threshold);
+
+            double distanceX = double.IsNaN(nearestX)
+                ? double.MaxValue
+                : Math.Abs(nearestX - handleX);
+            double distanceY = double.IsNaN(nearestY)
+                ? double.MaxValue
+                : Math.Abs(nearestY - handleY);
+
+            if (distanceX <= distanceY)
+            {
+                if (double.IsNaN(nearestX))
+                    return;
+
+                double delta = nearestX - handleX;
+
+                // По X обычно двигает ширину; если ширина почти
+                // перпендикулярна X, пробуем высоту.
+                if (TryAdjustResizedDimension(
+                        delta,
+                        sx * cos,
+                        ref newWidth,
+                        threshold * maxHandleShift,
+                        minSize) ||
+                    TryAdjustResizedDimension(
+                        delta,
+                        -sy * sin,
+                        ref newHeight,
+                        threshold * maxHandleShift,
+                        minSize))
+                {
+                    ShowSnapGuideX(nearestX);
+                }
+
+                return;
+            }
+
+            if (double.IsNaN(nearestY))
+                return;
+
+            double deltaY = nearestY - handleY;
+
+            if (TryAdjustResizedDimension(
+                    deltaY,
+                    sy * cos,
+                    ref newHeight,
+                    threshold * maxHandleShift,
+                    minSize) ||
+                TryAdjustResizedDimension(
+                    deltaY,
+                    sx * sin,
+                    ref newWidth,
+                    threshold * maxHandleShift,
+                    minSize))
+            {
+                ShowSnapGuideY(nearestY);
+            }
+        }
+
+        /// <summary>
+        /// Меняет размер на величину, которая сдвигает маркер на
+        /// <paramref name="delta"/> по нужной оси. Слишком косое
+        /// направление пропускается, чтобы маркер не прыгал.
+        /// </summary>
+        private static bool TryAdjustResizedDimension(
+            double delta,
+            double direction,
+            ref double dimension,
+            double maxChange,
+            double minSize)
+        {
+            const double minDirection = 0.15;
+
+            if (Math.Abs(direction) < minDirection)
+                return false;
+
+            double change = delta / direction;
+
+            if (Math.Abs(change) > maxChange)
+                return false;
+
+            double candidate = Math.Max(minSize, dimension + change);
+
+            if (Math.Abs(candidate - dimension) < 0.001)
+                return false;
+
+            dimension = candidate;
+            return true;
         }
 
         private static double FindNearestTarget(

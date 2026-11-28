@@ -5,7 +5,7 @@
 // визуалов элементов на холсте.
 //
 // Автор: Likus
-// 26.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -183,7 +183,9 @@ namespace tdg_dash_studio.Views
                 Canvas.SetTop(visual, bounds.Y);
 
                 visual.RenderTransform = new RotateTransform(
-                    ElementVisualFactory.GetDisplayRotation(element));
+                    ElementVisualFactory.GetDisplayRotation(
+                        element,
+                        _isPreviewMode));
                 visual.RenderTransformOrigin = ElementVisualFactory.GetRotationOrigin(element);
             }
 

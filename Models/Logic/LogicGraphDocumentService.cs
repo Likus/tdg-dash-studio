@@ -5,7 +5,7 @@
 // LogicState оставляет публичный API и коллекции нод и связей.
 //
 // Автор: Likus
-// 18.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -260,8 +260,12 @@ namespace tdg_dash_studio.Models.Logic
 
                 _elementsById[element.Id] = element;
 
-                if (_owner.FindElementNode(element.Id) is not null)
+                var existing = _owner.FindElementNode(element.Id);
+                if (existing is not null)
+                {
+                    existing.Title = GetElementNodeTitle(element);
                     continue;
+                }
 
                 _owner.Nodes.Add(CreateElementNode(element));
             }
@@ -340,7 +344,7 @@ namespace tdg_dash_studio.Models.Logic
             if (sender is not Element element)
                 return;
 
-            if (e.PropertyName is not (nameof(Element.Name) or nameof(Element.Group)))
+            if (e.PropertyName is not (nameof(Element.Name) or nameof(Element.Group) or nameof(Element.Page)))
                 return;
 
             var node = _owner.FindElementNode(element.Id);
@@ -352,15 +356,20 @@ namespace tdg_dash_studio.Models.Logic
         }
 
         /// <summary>
-        /// Имя выходной ноды элемента: имя и группа, если она задана.
+        /// Имя выходной ноды элемента: имя, группа и страница.
         /// </summary>
         private static string GetElementNodeTitle(Element element)
         {
+            string name = string.IsNullOrWhiteSpace(element.Name)
+                ? "Элемент"
+                : element.Name;
+
             string group = (element.Group ?? "").Trim();
+            string page = $"стр. {element.Page}";
 
             return group.Length == 0
-                ? element.Name
-                : $"{element.Name} ({group})";
+                ? $"{name} ({page})"
+                : $"{name} ({group}, {page})";
         }
     }
 }

@@ -1,0 +1,124 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:tdg_dash_studio.ViewModels"
+             x:Class="tdg_dash_studio.Views.Components.SimulationPanel"
+             x:DataType="vm:SimulationViewModel"
+             HorizontalAlignment="Stretch"
+             VerticalAlignment="Stretch">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.simSection">
+            <Setter Property="Foreground" Value="{DynamicResource UiAccent}"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Margin" Value="0,6,0,2"/>
+        </Style>
+        <Style Selector="TextBlock.simLabel">
+            <Setter Property="Foreground" Value="{DynamicResource UiTextPrimary}"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style Selector="TextBlock.simValue">
+            <Setter Property="Foreground" Value="{DynamicResource UiTextSecondary}"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="TextAlignment" Value="Right"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </UserControl.Styles>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="2" Margin="0,0,6,0">
+
+            <TextBlock Classes="simSection" Text="ADC · аналоговые"/>
+
+            <ItemsControl ItemsSource="{Binding AnalogInputs}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SimulationSignal">
+                        <Grid ColumnDefinitions="46,*,40" ColumnSpacing="4" Margin="0,1">
+                            <TextBlock Classes="simLabel" Text="{Binding DisplayName}"/>
+                            <Slider Grid.Column="1"
+                                    Minimum="{Binding Minimum}"
+                                    Maximum="{Binding Maximum}"
+                                    Value="{Binding Value, Mode=TwoWay}"
+                                    TickFrequency="{Binding Step}"
+                                    IsSnapToTickEnabled="True"
+                                    MinHeight="20"
+                                    VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="2"
+                                       Classes="simValue"
+                                       Text="{Binding ValueText}"/>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Classes="simSection" Text="DI · цифровые"/>
+
+            <ItemsControl ItemsSource="{Binding DigitalInputs}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SimulationSignal">
+                        <Grid ColumnDefinitions="46,*,40" ColumnSpacing="4" Margin="0,1">
+                            <TextBlock Classes="simLabel" Text="{Binding DisplayName}"/>
+                            <CheckBox Grid.Column="1"
+                                      IsChecked="{Binding BoolValue, Mode=TwoWay}"
+                                      HorizontalAlignment="Left"
+                                      VerticalAlignment="Center"
+                                      ToolTip.Tip="Включить сигнал"/>
+                            <TextBlock Grid.Column="2"
+                                       Classes="simValue"
+                                       Text="{Binding ValueText}"/>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Classes="simSection" Text="ALARM · аварии"/>
+
+            <ItemsControl ItemsSource="{Binding AlarmSignals}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SimulationSignal">
+                        <Grid ColumnDefinitions="86,*,40" ColumnSpacing="4" Margin="0,1">
+                            <TextBlock Classes="simLabel"
+                                       Text="{Binding DisplayName}"
+                                       ToolTip.Tip="{Binding Key}"/>
+                            <CheckBox Grid.Column="1"
+                                      IsChecked="{Binding BoolValue, Mode=TwoWay}"
+                                      HorizontalAlignment="Left"
+                                      VerticalAlignment="Center"
+                                      ToolTip.Tip="{Binding Key}"/>
+                            <TextBlock Grid.Column="2"
+                                       Classes="simValue"
+                                       Text="{Binding ValueText}"/>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Classes="simSection" Text="DASH · параметры"/>
+
+            <ItemsControl ItemsSource="{Binding DashSignals}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SimulationSignal">
+                        <Grid ColumnDefinitions="86,*,40" ColumnSpacing="4" Margin="0,1">
+                            <TextBlock Classes="simLabel" Text="{Binding DisplayName}"/>
+                            <Slider Grid.Column="1"
+                                    Minimum="{Binding Minimum}"
+                                    Maximum="{Binding Maximum}"
+                                    Value="{Binding Value, Mode=TwoWay}"
+                                    TickFrequency="{Binding Step}"
+                                    IsSnapToTickEnabled="True"
+                                    MinHeight="20"
+                                    VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="2"
+                                       Classes="simValue"
+                                       Text="{Binding ValueText}"/>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

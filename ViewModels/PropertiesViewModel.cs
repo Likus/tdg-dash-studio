@@ -5,11 +5,12 @@
 // и ресурсы библиотеки. Главное окно больше не дублирует эти свойства.
 //
 // Автор: Likus
-// 18.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Threading.Tasks;
 using tdg_dash_studio.Models;
 using TextAlignment = tdg_dash_studio.Models.TextAlignment;
 
@@ -162,6 +163,11 @@ namespace tdg_dash_studio.ViewModels
             get => _editor.SelectedElementFont;
             set => _editor.SelectedElementFont = value;
         }
+
+        /// <summary>
+        /// Подключает новый шрифт из свойств элемента.
+        /// </summary>
+        public Task<FontAsset?> AddFontAsync() => _assets.AddFontAsync();
 
         public TextAlignment SelectedElementTextAlignment
         {

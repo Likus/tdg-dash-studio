@@ -3,9 +3,9 @@
 // ============================================================================
 // Линейка вдоль края холста: деления и подписи с учётом масштаба
 // и смещения. Используется для горизонтальной и вертикальной линейки.
-// 
+//
 // Автор: Likus
-// 14.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -13,6 +13,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using tdg_dash_studio.Services;
 
 namespace tdg_dash_studio.Views.Components
 {
@@ -33,8 +34,12 @@ namespace tdg_dash_studio.Views.Components
         public static readonly StyledProperty<double> ArtboardLengthProperty =
             AvaloniaProperty.Register<CanvasRuler, double>(nameof(ArtboardLength), 1024.0);
 
-        private static readonly IBrush TickBrush = new SolidColorBrush(Color.Parse("#7F7F7F"));
-        private static readonly IBrush LabelBrush = new SolidColorBrush(Color.Parse("#B0B0B0"));
+        private static IBrush TickBrush =>
+            UiTheme.Brush("UiRulerTick", "#7F7F7F");
+
+        private static IBrush LabelBrush =>
+            UiTheme.Brush("UiRulerLabel", "#B0B0B0");
+
         private static readonly Typeface LabelTypeface = new(FontFamily.Default);
 
         private static readonly double[] Steps = { 10, 20, 25, 50, 100, 200, 250, 500, 1000 };

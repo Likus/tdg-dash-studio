@@ -24,6 +24,7 @@ namespace tdg_dash_studio.Services.Export
     {
         private const int TotalPages = 10;
         private const string SystemFolderName = "System";
+        private const string SplashImageFileName = "logo.png";
 
         private readonly ImageBakingService _baking = new();
 
@@ -35,7 +36,8 @@ namespace tdg_dash_studio.Services.Export
             string outputDirectory,
             IReadOnlyList<Element> elements,
             AssetLibrary assets,
-            IReadOnlyList<string>? logicLines = null)
+            IReadOnlyList<string>? logicLines = null,
+            string? splashImagePath = null)
         {
             if (string.IsNullOrWhiteSpace(outputDirectory))
                 throw new ArgumentException("Не указана папка экспорта.", nameof(outputDirectory));
@@ -105,6 +107,22 @@ namespace tdg_dash_studio.Services.Export
 
                 foreach (var file in context.Files)
                     File.WriteAllBytes(Path.Combine(systemDirectory, file.Name), file.Data);
+
+                if (!string.IsNullOrWhiteSpace(splashImagePath))
+                {
+                    if (File.Exists(splashImagePath))
+                    {
+                        File.Copy(
+                            splashImagePath,
+                            Path.Combine(systemDirectory, SplashImageFileName),
+                            overwrite: true);
+                    }
+                    else
+                    {
+                        context.Warnings.Add(
+                            $"Заставка не найдена: {splashImagePath}");
+                    }
+                }
 
                 var scrPath = Path.Combine(systemDirectory, "scr.txt");
                 File.WriteAllText(

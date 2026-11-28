@@ -5,7 +5,7 @@
 // Хранит только общие свойства; всё специфичное — в наследниках.
 // 
 // Автор: Likus
-// 26.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -26,6 +26,7 @@ namespace tdg_dash_studio.Models
         private double _height = 100;
         private string _enableExpression = "HI";
         private string _group = "";
+        private bool? _previewEnabled;
 
         /// <summary>
         /// Стабильный уникальный идентификатор элемента (без дефисов).
@@ -136,10 +137,31 @@ namespace tdg_dash_studio.Models
         /// LO считается выключенным состоянием.
         /// </summary>
         public bool IsEnabledByExpression =>
+            _previewEnabled ??
             !string.Equals(
                 (EnableExpression ?? "").Trim(),
                 "LO",
                 StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Временное состояние активности из симуляции сигналов.
+        /// Не сохраняется в проекте; null — обычное поведение ENABLE.
+        /// </summary>
+        [JsonIgnore]
+        public bool? PreviewEnabled
+        {
+            get => _previewEnabled;
+            set
+            {
+                if (_previewEnabled == value)
+                    return;
+
+                _previewEnabled = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(IsEnabledByExpression));
+                OnPropertyChanged(nameof(ListOpacity));
+            }
+        }
 
         /// <summary>
         /// Прозрачность элемента в списке: выключенные элементы приглушаются.

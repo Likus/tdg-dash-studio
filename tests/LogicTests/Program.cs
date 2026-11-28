@@ -5,7 +5,7 @@
 // импорт, round-trip и удаление. Без UI и без внешних тестовых пакетов.
 //
 // Автор: Likus
-// 26.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System.Text.Json;
@@ -28,9 +28,14 @@ internal static partial class Program
         Run("Импорт логики", TestImport);
         Run("Дублирование и удаление", TestDuplicateAndDelete);
         Run("Документ и элементы", TestDocuments);
+        Run("Логика: отмена и повтор", TestLogicHistory);
+        Run("Логика: дополнительные ноды", TestExtraNodes);
+        Run("Симуляция: входные сигналы", TestSimulation);
         Run("Проект: сохранение и открытие", TestProjectStorageRoundTrip);
         Run("Проект: битые элементы и версии", TestProjectLoadIsolation);
         Run("Проект: неудачное открытие", TestProjectLoadFailureKeepsWork);
+        Run("Сеанс: недавние проекты", TestRecentProjects);
+        Run("Сценарий: импорт → сохранение → экспорт", TestFullScenario);
         Run("Запуск: аргументы командной строки", TestLaunchArguments);
         Run("Ресурсы: битые ссылки", TestAssetReferences);
         Run("Редактор: агрегированные события", TestEditorEvents);
@@ -40,6 +45,7 @@ internal static partial class Program
         Run("Стрелка: сигнальный поворот", TestArrowPreview);
         Run("BAR_T: ход маркера", TestBarTTravel);
         Run("Изображение: подложка-макет", TestImageOverlay);
+        Run("Библиотека: общая палитра цветов", TestColors);
 
         Console.WriteLine();
         Console.WriteLine(_failures == 0
@@ -377,7 +383,7 @@ internal static partial class Program
         Check("документ: ID элемента", document.ElementIds.Contains("el_test"));
 
         digit.Name = "Speed 2";
-        Check("переименование: заголовок", sink?.Title == "Speed 2");
+        Check("переименование: заголовок", sink?.Title == "Speed 2 (стр. 1)");
         Check("переименование: событие", refreshed > 1);
 
         logic.NotifyChanged();

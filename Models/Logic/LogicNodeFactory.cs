@@ -6,7 +6,7 @@
 // связи, группы, настройки и публичный API.
 //
 // Автор: Likus
-// 18.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -31,6 +31,9 @@ namespace tdg_dash_studio.Models.Logic
             double y,
             int adcChannel = 1)
         {
+            if (ExtraNodeCatalog.IsExtraKind(kind))
+                return CreateExtraNode(owner, kind, x, y);
+
             if (CanChannelCatalog.IsCanKind(kind))
                 return CreateCanChannelNode(owner, kind, x, y);
 
@@ -138,6 +141,12 @@ namespace tdg_dash_studio.Models.Logic
         /// </summary>
         public static void Normalize(LogicState owner, LogicNode node)
         {
+            if (ExtraNodeCatalog.IsExtraKind(node.Kind))
+            {
+                NormalizeExtraNode(node);
+                return;
+            }
+
             switch (node.Kind)
             {
                 case LogicNodeKind.Adc:

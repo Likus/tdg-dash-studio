@@ -5,7 +5,7 @@
 // битых элементов, совместимость версий и безопасное открытие.
 //
 // Автор: Likus
-// 26.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -65,6 +65,46 @@ internal static partial class Program
                 (result.Document.Elements?[1] as TextElement)?.Rotation == 45);
             Check("round-trip: метаданные",
                 result.Document.Metadata?.Format == AppInfo.FormatId);
+        }
+        finally
+        {
+            DeleteTempDirectory(root);
+        }
+    }
+
+    private static void TestRecentProjects()
+    {
+        string root = CreateTempDirectory();
+
+        try
+        {
+            string sessionPath = Path.Combine(root, "session.json");
+            var service = new SessionStateService(sessionPath);
+            string first = Path.Combine(root, "a.tdgds");
+            string second = Path.Combine(root, "b.tdgds");
+
+            service.SaveLastProjectPath(first);
+            service.SaveLastProjectPath(second);
+            service.SaveLastProjectPath(first);
+
+            var recent = service.LoadRecentProjects();
+
+            Check("недавние: порядок",
+                recent.Count == 2 &&
+                recent[0] == first &&
+                recent[1] == second);
+
+            Check("недавние: последний проект",
+                service.LoadLastProjectPath() == first);
+
+            service.SaveLastProjectPath(null);
+            Check("недавние: не очищаются новым проектом",
+                service.LoadRecentProjects().Count == 2 &&
+                service.LoadLastProjectPath() is null);
+
+            service.ClearRecentProjects();
+            Check("недавние: очистка",
+                service.LoadRecentProjects().Count == 0);
         }
         finally
         {

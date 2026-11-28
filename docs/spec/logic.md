@@ -3,7 +3,7 @@
 > **Статус:** формат сверяется с официальной wiki TDG Electronics.
 > **Источник:** <https://tdg-racing.ru/index.php/Logic> (oldid=327,
 > последняя правка страницы 27.12.2025).
-> **Дата:** 18.11.2026.
+> **Дата:** 28.11.2026.
 > **Автор:** Likus.
 
 ## 1. Размещение в `scr.txt`
@@ -388,6 +388,8 @@ PEAK.1=INPUT:DASH_SPEED|REMEMBER:0|RESET:DI.1|RESET_VALUE:0|TYPE:MAX;
 
 - `PEAK` запоминает экстремальное значение входного сигнала.
 - В исходном примере также встречается `ENABLE:HI`.
+- В редакторе: входы `ENABLE`, `INPUT`, `RESET`; поля `TYPE`
+  (`MAX`/`MIN`), `RESET_VALUE`, `REMEMBER`.
 
 ## 11. CAN_STREAM и CAN1_OUT / CAN2_OUT
 
@@ -402,6 +404,16 @@ CAN1_OUT.N=BYTE_ORDER:MS|INPUT:CAN_STREAM.2|START_POS:2|DATA_TYPE:U16|MULTIPLIER
 - `CAN1_OUT`/`CAN2_OUT` отправляют пакет в CAN.
 - Поля отправки: `ENABLE`, `STD_ID`, `DLC`, `PERIOD`, `BYTE_ORDER`,
   `INPUT`, `START_POS`, `DATA_TYPE`, `MULTIPLIER`, `DIVIDER`, `OFFSET`.
+
+**Реализация в редакторе:**
+
+- `CAN_STREAM` имеет номер `1…999` и входы `BIT_7…BIT_0`.
+  В экспорт попадают только подключённые биты, от старшего к младшему.
+- `CAN1_OUT`/`CAN2_OUT` имеют номер `1…999`. Ноды с одним номером
+  образуют один кадр: первая нода с подключённым `INPUT` пишет
+  `ENABLE`, `STD_ID`, `DLC` и `PERIOD`, остальные — только поля данных.
+- `STD_ID` вводится как HEX и сохраняется с префиксом `0x`.
+- `DLC` — `1…8`, `PERIOD` — миллисекунды. `DIVIDER` не может быть нулём.
 
 ## 12. Прочие блоки Dash7
 
@@ -418,6 +430,14 @@ LOGGER_ITEM=NAME:"name"|UNIT:"unit"|RATE:10|DATA_TYPE:U16|INPUT:DASH_RPM|DECIMAL
 ```
 
 `MEMORY` умеет ссылаться на накопленные значения вроде `ODO`.
+
+**Реализация в редакторе:**
+
+- `MATH.N` — текстовое числовое выражение. Выход числовой.
+- `MEMORY.N` — входы `WRITE` и `INPUT`, поле `DELAY`; выход числовой.
+- `LED.N` — вход `ENABLE` и поле `COLOR` (`0xRRGGBB`).
+- `TV_SETUP` — вход `ENABLE`, поля `TYPE` (`NTSC`/`PAL`) и `FLIP`
+  (`NONE`/`H`/`V`/`VH`); в экспорт попадает первая нода.
 
 ### 12.1 Логгер
 
@@ -798,9 +818,8 @@ WIFI_SETUP=AP_SSID:TDG_DashV2|AP_PASSWORD:123456789|AP_CHANNEL:6|STA_SSID:TDG|ST
 
 ### 14.7 Открытые вопросы
 
-1. Какие ноды идут после `COMPARE` / `AND` / `OR` / `NOT`
-   (`TIM`, `CHECK_BIT`, `COUNTER`, …)?
+1. Какие ещё ноды появятся в следующих версиях Dash7?
 2. Нужен ли текстовый режим как альтернатива/для отладки?
-3. Нужны ли `PEAK`, `MATH`, `MEMORY`, `LED`, `TV_SETUP`
-   в следующих версиях?
+3. `PEAK`, `MATH`, `MEMORY`, `LED`, `TV_SETUP` реализованы;
+   требуется проверка строк на реальной панели.
 

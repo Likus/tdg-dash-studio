@@ -4,7 +4,7 @@
 // Сборка проекта в нативный пакет Dash7: выбор папки, запуск и отчёт.
 // 
 // Автор: Likus
-// 08.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -26,6 +26,7 @@ namespace tdg_dash_studio.ViewModels
         private readonly EditorState _editor;
         private readonly AssetLibrary _assets;
         private readonly LogicState _logic;
+        private readonly ProjectViewModel _project;
         private readonly DialogService _dialogService;
         private readonly NotificationService _notificationService;
         private readonly ScrExportService _exportService = new();
@@ -34,12 +35,14 @@ namespace tdg_dash_studio.ViewModels
             EditorState editor,
             AssetLibrary assets,
             LogicState logic,
+            ProjectViewModel project,
             DialogService dialogService,
             NotificationService notificationService)
         {
             _editor = editor ?? throw new ArgumentNullException(nameof(editor));
             _assets = assets ?? throw new ArgumentNullException(nameof(assets));
             _logic = logic ?? throw new ArgumentNullException(nameof(logic));
+            _project = project ?? throw new ArgumentNullException(nameof(project));
             _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
             _notificationService = notificationService ?? throw new ArgumentNullException(nameof(notificationService));
         }
@@ -72,9 +75,23 @@ namespace tdg_dash_studio.ViewModels
                     assetsSnapshot.AddFont(font);
 
                 var logicLines = LogicTextGenerator.Generate(_logic);
+                string splashImagePath = _project.GetSplashFullPath();
+
+                if (string.IsNullOrWhiteSpace(splashImagePath))
+                {
+                    // Заставка по умолчанию из настроек интерфейса.
+                    splashImagePath = UiLayoutSettingsService
+                        .Load()
+                        .SplashImagePath;
+                }
 
                 result = await Task.Run(
-                    () => _exportService.Export(folder, elements, assetsSnapshot, logicLines));
+                    () => _exportService.Export(
+                        folder,
+                        elements,
+                        assetsSnapshot,
+                        logicLines,
+                        splashImagePath));
             }
             catch (Exception ex)
             {

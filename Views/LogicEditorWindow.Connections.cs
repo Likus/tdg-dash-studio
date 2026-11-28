@@ -5,7 +5,7 @@
 // Прямое соединение пазлами при перетаскивании ноды остаётся.
 //
 // Автор: Likus
-// 26.11.2026
+// 28.11.2026
 // ============================================================================
 
 using Avalonia;
@@ -33,7 +33,7 @@ namespace tdg_dash_studio.Views
         {
             CancelConnectionDrag();
 
-            _selectedNode = node;
+            SelectSingleNode(node);
             _connectionDragSource = node;
             _connectionDragPort = port;
 

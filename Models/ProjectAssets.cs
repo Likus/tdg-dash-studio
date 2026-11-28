@@ -3,9 +3,9 @@
 // ============================================================================
 // Модели данных для библиотеки ресурсов проекта (изображения, цвета, шрифты).
 // Реализуют INotifyPropertyChanged там, где требуется реакция UI на изменения.
-// 
+//
 // Автор: Likus
-// 12.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -48,17 +48,17 @@ namespace tdg_dash_studio.Models
         /// <summary>
         /// Путь относительно корня рабочей папки _work/ (например, "assets/images/logo.png").
         /// </summary>
-        public string RelativePath { get; set; } = ""; 
+        public string RelativePath { get; set; } = "";
 
         /// <summary>
         /// Полный абсолютный путь к файлу на диске. Не сохраняется в JSON.
         /// </summary>
         [JsonIgnore]
         public string FullPath => Path.Combine(
-            AppDomain.CurrentDomain.BaseDirectory, 
-            "_work", 
+            AppDomain.CurrentDomain.BaseDirectory,
+            "_work",
             RelativePath);
-        
+
         private Avalonia.Media.Imaging.Bitmap? _previewImage;
         private bool _previewLoaded;
 
@@ -73,18 +73,18 @@ namespace tdg_dash_studio.Models
             get
             {
                 if (_previewLoaded) return _previewImage;
-                
-                if (string.IsNullOrEmpty(FullPath) || !File.Exists(FullPath)) 
+
+                if (string.IsNullOrEmpty(FullPath) || !File.Exists(FullPath))
                 {
                     _previewLoaded = true;
                     return null;
                 }
 
-                try 
+                try
                 {
                     _previewImage = new Avalonia.Media.Imaging.Bitmap(new MemoryStream(File.ReadAllBytes(FullPath)));
                 }
-                catch 
+                catch
                 {
                     _previewImage = null;
                 }
@@ -92,7 +92,7 @@ namespace tdg_dash_studio.Models
                 {
                     _previewLoaded = true;
                 }
-                
+
                 return _previewImage;
             }
         }
@@ -106,25 +106,29 @@ namespace tdg_dash_studio.Models
         /// Короткий стабильный ID (8 символов).
         /// </summary>
         public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
-        
+
         private string _name = "Color";
         /// <summary>
         /// Отображаемое имя цвета.
         /// </summary>
-        public string Name 
-        { 
-            get => _name; 
-            set => SetProperty(ref _name, value); 
+        public string Name
+        {
+            get => _name;
+            set => SetProperty(ref _name, value);
         }
-        
+
         private string _hex = "#FFFFFFFF";
         /// <summary>
         /// HEX-значение цвета с альфа-каналом (например, #FF19CE3D).
         /// </summary>
-        public string Hex 
-        { 
-            get => _hex; 
-            set => SetProperty(ref _hex, value); 
+        public string Hex
+        {
+            get => _hex;
+            set
+            {
+                if (SetProperty(ref _hex, value))
+                    OnPropertyChanged(nameof(Brush));
+            }
         }
 
         /// <summary>
@@ -135,15 +139,15 @@ namespace tdg_dash_studio.Models
         {
             get
             {
-                if (string.IsNullOrEmpty(Hex)) 
+                if (string.IsNullOrEmpty(Hex))
                     return Avalonia.Media.Brushes.Transparent;
-                    
-                try 
-                { 
-                    return new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse(Hex)); 
+
+                try
+                {
+                    return new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse(Hex));
                 }
-                catch 
-                { 
+                catch
+                {
                     return Avalonia.Media.Brushes.Gray;
                 }
             }
@@ -167,24 +171,24 @@ namespace tdg_dash_studio.Models
         /// Короткий стабильный ID (8 символов).
         /// </summary>
         public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
-        
+
         /// <summary>
         /// Оригинальное имя файла шрифта.
         /// </summary>
         public string FileName { get; set; } = "";
-        
+
         /// <summary>
         /// Путь относительно корня рабочей папки _work/ (например, "assets/fonts/Magistral.fon").
         /// </summary>
-        public string RelativePath { get; set; } = ""; 
-        
+        public string RelativePath { get; set; } = "";
+
         /// <summary>
         /// Полный абсолютный путь к файлу на диске. Не сохраняется в JSON.
         /// </summary>
         [JsonIgnore]
         public string FullPath => Path.Combine(
-            AppDomain.CurrentDomain.BaseDirectory, 
-            "_work", 
+            AppDomain.CurrentDomain.BaseDirectory,
+            "_work",
             RelativePath);
 
         /// <summary>

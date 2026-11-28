@@ -4,7 +4,7 @@
 // Сигнальный поворот ARROW: базовый угол плюс угол по тестовому входу.
 //
 // Автор: Likus
-// 26.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -29,6 +29,13 @@ internal static partial class Program
         Check("стрелка: без предпросмотра только база",
             SameAngle(ArrowPreviewService.GetDisplayAngle(arrow), 10));
 
+        arrow.PreviewInput = 100;
+        Check("стрелка: предпросмотр включает поворот без галочки",
+            SameAngle(ArrowPreviewService.GetDisplayAngle(arrow, true), 40));
+        Check("стрелка: без принудительного предпросмотра база",
+            SameAngle(ArrowPreviewService.GetDisplayAngle(arrow), 10));
+
+        arrow.PreviewInput = 50;
         arrow.ShowSignalPreview = true;
         Check("стрелка: середина диапазона",
             SameAngle(ArrowPreviewService.GetDisplayAngle(arrow), 10));

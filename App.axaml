@@ -1,9 +1,95 @@
+<!--
+    Общая тема и единые размеры базовых элементов интерфейса.
+    Автор: Likus, 28.11.2026.
+-->
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="tdg_dash_studio.App"
              RequestedThemeVariant="Dark">
 
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="UiSurfaceBackground" Color="#1E1E1E"/>
+                    <SolidColorBrush x:Key="UiWorkspaceBackground" Color="#2D2D30"/>
+                    <SolidColorBrush x:Key="UiRulerTick" Color="#7F7F7F"/>
+                    <SolidColorBrush x:Key="UiRulerLabel" Color="#B0B0B0"/>
+                    <SolidColorBrush x:Key="UiPanelBackground" Color="#252526"/>
+                    <SolidColorBrush x:Key="UiPanelAltBackground" Color="#2D2D30"/>
+                    <SolidColorBrush x:Key="UiLogicCanvasBackground" Color="#181818"/>
+                    <SolidColorBrush x:Key="UiBorder" Color="#3F3F46"/>
+                    <SolidColorBrush x:Key="UiHover" Color="#50505A"/>
+                    <SolidColorBrush x:Key="UiGroupHeaderBackground" Color="#2A2A2E"/>
+                    <SolidColorBrush x:Key="UiTextPrimary" Color="#FFFFFF"/>
+                    <SolidColorBrush x:Key="UiTextSecondary" Color="#AAAAAA"/>
+                    <SolidColorBrush x:Key="UiTextMuted" Color="#888888"/>
+                    <SolidColorBrush x:Key="UiAccent" Color="#4A90E2"/>
+                </ResourceDictionary>
+
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="UiSurfaceBackground" Color="#F5F5F5"/>
+                    <SolidColorBrush x:Key="UiWorkspaceBackground" Color="#E8E8E8"/>
+                    <SolidColorBrush x:Key="UiRulerTick" Color="#707070"/>
+                    <SolidColorBrush x:Key="UiRulerLabel" Color="#404040"/>
+                    <SolidColorBrush x:Key="UiPanelBackground" Color="#FFFFFF"/>
+                    <SolidColorBrush x:Key="UiPanelAltBackground" Color="#FFFFFF"/>
+                    <SolidColorBrush x:Key="UiLogicCanvasBackground" Color="#E6E6E6"/>
+                    <SolidColorBrush x:Key="UiBorder" Color="#C9C9C9"/>
+                    <SolidColorBrush x:Key="UiHover" Color="#E2E2E2"/>
+                    <SolidColorBrush x:Key="UiGroupHeaderBackground" Color="#EAF2FB"/>
+                    <SolidColorBrush x:Key="UiTextPrimary" Color="#1A1A1A"/>
+                    <SolidColorBrush x:Key="UiTextSecondary" Color="#555555"/>
+                    <SolidColorBrush x:Key="UiTextMuted" Color="#777777"/>
+                    <SolidColorBrush x:Key="UiAccent" Color="#2F6FB3"/>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+
     <Application.Styles>
         <FluentTheme />
+
+        <Style Selector="Window.dialog">
+            <Setter Property="Background" Value="{DynamicResource UiPanelAltBackground}"/>
+        </Style>
+
+        <Style Selector="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+
+        <Style Selector="Button">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="Padding" Value="10,3"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+
+        <Style Selector="TextBox">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="MinHeight" Value="26"/>
+            <Setter Property="Padding" Value="6,3"/>
+        </Style>
+
+        <Style Selector="ComboBox">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="MinHeight" Value="26"/>
+        </Style>
+
+        <Style Selector="CheckBox">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="MinHeight" Value="24"/>
+        </Style>
+
+        <Style Selector="TabItem">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="MinHeight" Value="28"/>
+            <Setter Property="Padding" Value="10,4"/>
+        </Style>
+
+        <Style Selector="MenuItem">
+            <Setter Property="FontSize" Value="11"/>
+        </Style>
     </Application.Styles>
 </Application>

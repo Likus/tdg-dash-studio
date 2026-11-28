@@ -5,7 +5,7 @@
 // Отвечает за сохранение/загрузку .tdgds (ZIP), автосейв, контрольные суммы.
 // 
 // Автор: Likus
-// 26.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -74,6 +74,7 @@ namespace tdg_dash_studio.Services
             Directory.CreateDirectory(_workDir);
             Directory.CreateDirectory(Path.Combine(_workDir, "assets", "images"));
             Directory.CreateDirectory(Path.Combine(_workDir, "assets", "fonts"));
+            Directory.CreateDirectory(Path.Combine(_workDir, "assets", "splash"));
         }
 
         /// <summary>
@@ -315,6 +316,49 @@ namespace tdg_dash_studio.Services
             File.SetAttributes(destPath, FileAttributes.Normal);
             return relativePath;
         }
+
+        /// <summary>
+        /// Копирует заставку проекта в отдельную папку рабочего каталога.
+        /// Файл не попадает в библиотеку ресурсов.
+        /// </summary>
+        /// <param name="sourcePath">Путь к PNG-файлу.</param>
+        /// <returns>Относительный путь внутри _work/.</returns>
+        public string CopySplashToWork(string sourcePath)
+        {
+            if (string.IsNullOrWhiteSpace(sourcePath))
+                throw new ArgumentException(
+                    "Путь к заставке не задан.",
+                    nameof(sourcePath));
+
+            string source = Path.GetFullPath(sourcePath);
+            string relativePath = Path.Combine(
+                "assets",
+                "splash",
+                "logo.png");
+            string destPath = Path.Combine(_workDir, relativePath);
+
+            Directory.CreateDirectory(
+                Path.GetDirectoryName(destPath)!);
+
+            if (!string.Equals(
+                    source,
+                    Path.GetFullPath(destPath),
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                File.Copy(source, destPath, overwrite: true);
+                File.SetAttributes(destPath, FileAttributes.Normal);
+            }
+
+            return relativePath;
+        }
+
+        /// <summary>
+        /// Преобразует путь внутри _work/ в полный путь.
+        /// </summary>
+        public string GetWorkPath(string relativePath) =>
+            Path.Combine(
+                _workDir,
+                relativePath.Replace('/', Path.DirectorySeparatorChar));
 
         /// <summary>
         /// Сохраняет ProjectDocument в project.json внутри рабочей папки.

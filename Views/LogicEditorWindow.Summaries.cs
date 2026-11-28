@@ -4,7 +4,7 @@
 // Часть partial-класса LogicEditorWindow.
 //
 // Автор: Likus
-// 18.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -25,6 +25,7 @@ using tdg_dash_studio.Models;
 using tdg_dash_studio.Models.Logic;
 using tdg_dash_studio.Services.Export;
 using tdg_dash_studio.ViewModels;
+using tdg_dash_studio.Services;
 
 namespace tdg_dash_studio.Views
 {
@@ -127,6 +128,148 @@ namespace tdg_dash_studio.Views
                 AddInfoText($"Выход подключён к: {target.Title}");
         }
 
+        private void AddCanStreamSummary(LogicNode node)
+        {
+            int number = ExtraNodeCatalog.GetNumber(node);
+            AddInfoText($"{ExtraNodeCatalog.FormatNodeName(LogicNodeKind.CanStream, number)}.");
+
+            int connected = node.Inputs.Count(port =>
+                _vm.Logic.GetInputExpression(node, port.Id) is not null);
+
+            AddInfoText($"Подключено битов: {connected} из {node.Inputs.Count}.");
+
+            foreach (var port in node.Inputs)
+            {
+                string? expression = _vm.Logic.GetInputExpression(node, port.Id);
+                if (expression is not null)
+                    AddInfoText($"{port.Name}: {expression}");
+            }
+
+            var connection = _vm.Logic.Connections.FirstOrDefault(item =>
+                item.SourceNodeId == node.Id);
+
+            if (connection is null)
+            {
+                AddInfoText("Свободная нода. Подключите к INPUT ноды CAN1_OUT/CAN2_OUT.");
+                return;
+            }
+
+            var target = _vm.Logic.FindNode(connection.TargetNodeId);
+            if (target is not null)
+                AddInfoText($"Выход подключён к: {target.Title}");
+        }
+
+        private void AddCanOutSummary(LogicNode node)
+        {
+            int number = ExtraNodeCatalog.GetNumber(node);
+            AddInfoText($"{ExtraNodeCatalog.FormatNodeName(node.Kind, number)}.");
+
+            string? enable = _vm.Logic.GetInputExpression(
+                node,
+                LogicState.EnablePortId);
+            string? input = _vm.Logic.GetInputExpression(
+                node,
+                LogicState.InputPortId);
+
+            AddInfoText(enable is null ? "ENABLE: HI (по умолчанию)" : $"ENABLE: {enable}");
+            AddInfoText(input is null ? "INPUT: не подключён" : $"INPUT: {input}");
+
+            AddInfoText(
+                $"STD_ID: {ExtraNodeCatalog.GetValue(node, ExtraNodeCatalog.StdIdKey, "0x000")}, " +
+                $"DLC: {ExtraNodeCatalog.GetValue(node, ExtraNodeCatalog.DlcKey, "8")}, " +
+                $"PERIOD: {ExtraNodeCatalog.GetValue(node, ExtraNodeCatalog.PeriodKey, "100")} мс.");
+
+            AddInfoText(input is null
+                ? "Не готово: подключите INPUT."
+                : "Готово к сборке.");
+        }
+
+        private void AddPeakSummary(LogicNode node)
+        {
+            AddInfoText($"{ExtraNodeCatalog.FormatNodeName(LogicNodeKind.Peak, ExtraNodeCatalog.GetNumber(node))}.");
+
+            string? input = _vm.Logic.GetInputExpression(node, LogicState.InputPortId);
+            string? reset = _vm.Logic.GetInputExpression(node, LogicState.ResetPortId);
+
+            AddInfoText(input is null ? "INPUT: не подключён" : $"INPUT: {input}");
+            AddInfoText(reset is null ? "RESET: LO" : $"RESET: {reset}");
+            AddInfoText(
+                $"TYPE: {ExtraNodeCatalog.GetValue(node, ExtraNodeCatalog.PeakTypeKey, "MAX")}, " +
+                $"RESET_VALUE: {ExtraNodeCatalog.GetValue(node, ExtraNodeCatalog.ResetValueKey, "0")}.");
+
+            AddInfoText(input is null
+                ? "Не готово: подключите INPUT."
+                : "Готово к сборке.");
+        }
+
+        private void AddMathSummary(LogicNode node)
+        {
+            AddInfoText($"{ExtraNodeCatalog.FormatNodeName(LogicNodeKind.Math, ExtraNodeCatalog.GetNumber(node))}.");
+            AddInfoText(
+                $"Выражение: {ExtraNodeCatalog.GetValue(node, ExtraNodeCatalog.ExpressionKey, "")}.");
+
+            var connection = _vm.Logic.Connections.FirstOrDefault(item =>
+                item.SourceNodeId == node.Id);
+
+            if (connection is null)
+            {
+                AddInfoText("Свободная нода. Подключите выход к числовому входу.");
+                return;
+            }
+
+            var target = _vm.Logic.FindNode(connection.TargetNodeId);
+            if (target is not null)
+                AddInfoText($"Выход подключён к: {target.Title}");
+        }
+
+        private void AddMemorySummary(LogicNode node)
+        {
+            AddInfoText($"{ExtraNodeCatalog.FormatNodeName(LogicNodeKind.Memory, ExtraNodeCatalog.GetNumber(node))}.");
+
+            string? write = _vm.Logic.GetInputExpression(
+                node,
+                ExtraNodeCatalog.WritePortId);
+            string? input = _vm.Logic.GetInputExpression(
+                node,
+                LogicState.InputPortId);
+
+            AddInfoText(write is null ? "WRITE: не подключён" : $"WRITE: {write}");
+            AddInfoText(input is null ? "INPUT: не подключён" : $"INPUT: {input}");
+            AddInfoText(
+                $"DELAY: {ExtraNodeCatalog.GetValue(node, ExtraNodeCatalog.DelayKey, "100")} мс.");
+
+            AddInfoText(write is null || input is null
+                ? "Не готово: подключите WRITE и INPUT."
+                : "Готово к сборке.");
+        }
+
+        private void AddLedSummary(LogicNode node)
+        {
+            AddInfoText($"{ExtraNodeCatalog.FormatNodeName(LogicNodeKind.Led, ExtraNodeCatalog.GetNumber(node))}.");
+
+            string? enable = _vm.Logic.GetInputExpression(
+                node,
+                LogicState.EnablePortId);
+
+            AddInfoText(enable is null ? "ENABLE: HI" : $"ENABLE: {enable}");
+            AddInfoText(
+                $"COLOR: {ExtraNodeCatalog.GetValue(node, ExtraNodeCatalog.ColorKey, "0x00FF00")}.");
+        }
+
+        private void AddTvSetupSummary(LogicNode node)
+        {
+            AddInfoText("TV_SETUP.");
+
+            string? enable = _vm.Logic.GetInputExpression(
+                node,
+                LogicState.EnablePortId);
+
+            AddInfoText(enable is null ? "ENABLE: HI" : $"ENABLE: {enable}");
+            AddInfoText(
+                $"TYPE: {ExtraNodeCatalog.GetValue(node, ExtraNodeCatalog.TvTypeKey, "NTSC")}, " +
+                $"FLIP: {ExtraNodeCatalog.GetValue(node, ExtraNodeCatalog.FlipKey, "VH")}.");
+        }
+
         private void AddLoggerSetupSummary(LogicNode node)
         {
             string? enable = _vm.Logic.GetInputExpression(
@@ -210,7 +353,7 @@ namespace tdg_dash_studio.Views
             InspectorInfoPanel.Children.Add(new TextBlock
             {
                 Text = text,
-                Foreground = MutedText,
+                Foreground = PanelMutedText,
                 FontSize = 11,
                 TextWrapping = TextWrapping.Wrap
             });
@@ -225,7 +368,7 @@ namespace tdg_dash_studio.Views
             var block = new TextBlock
             {
                 Text = text,
-                Foreground = new SolidColorBrush(Color.Parse("#7FB6FF")),
+                Foreground = UiTheme.Brush("UiAccent", "#7FB6FF"),
                 FontSize = 11,
                 TextWrapping = TextWrapping.Wrap,
                 Cursor = new Cursor(StandardCursorType.Hand)
@@ -235,7 +378,7 @@ namespace tdg_dash_studio.Views
             {
                 block.PointerPressed += (_, e) =>
                 {
-                    _selectedNode = target;
+                    SelectSingleNode(target);
                     Rebuild();
                     CenterOnNode(target);
                     e.Handled = true;
@@ -270,6 +413,14 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.CheckBit => "Логическая нода · проверка бита",
             LogicNodeKind.Timer => "Промежуточная нода · таймер",
             LogicNodeKind.Counter => "Промежуточная нода · счётчик",
+            LogicNodeKind.CanStream => "Промежуточная нода · сборка битов CAN",
+            LogicNodeKind.Can1Out => "Служебная нода · отправка CAN 1",
+            LogicNodeKind.Can2Out => "Служебная нода · отправка CAN 2",
+            LogicNodeKind.Peak => "Промежуточная нода · пик сигнала",
+            LogicNodeKind.Math => "Промежуточная нода · выражение",
+            LogicNodeKind.Memory => "Промежуточная нода · память значения",
+            LogicNodeKind.Led => "Служебная нода · светодиод",
+            LogicNodeKind.TvSetup => "Служебная нода · видео",
             LogicNodeKind.LoggerSetup => "Служебная нода · включение логгера",
             LogicNodeKind.LoggerItem => "Служебная нода · параметр логгера",
             LogicNodeKind.Wifi => "Служебная нода · настройка Wi-Fi",
@@ -288,7 +439,7 @@ namespace tdg_dash_studio.Views
             var label = new TextBlock
             {
                 Text = field.Label,
-                Foreground = MutedText,
+                Foreground = PanelMutedText,
                 FontSize = 11,
                 VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
             };
@@ -301,6 +452,7 @@ namespace tdg_dash_studio.Views
                 LogicFieldType.Enum => CreateEnumEditor(node, field),
                 LogicFieldType.Number => CreateTextEditor(node, field, true),
                 LogicFieldType.Table => CreateTableEditor(node, field),
+                LogicFieldType.Color => CreateColorEditor(node, field),
                 _ => CreateTextEditor(node, field, false)
             };
 
@@ -354,9 +506,9 @@ namespace tdg_dash_studio.Views
             var textBox = new TextBox
             {
                 Text = field.Value,
-                Background = new SolidColorBrush(Color.Parse("#1E1E1E")),
-                Foreground = Brushes.White,
-                BorderBrush = new SolidColorBrush(Color.Parse("#3F3F46")),
+                Background = UiTheme.Brush("UiSurfaceBackground", "#1E1E1E"),
+                Foreground = UiTheme.Brush("UiTextPrimary", "#FFFFFF"),
+                BorderBrush = UiTheme.Brush("UiBorder", "#3F3F46"),
                 TextAlignment = isNumber
                     ? Avalonia.Media.TextAlignment.Right
                     : Avalonia.Media.TextAlignment.Left
@@ -401,9 +553,9 @@ namespace tdg_dash_studio.Views
                 TextWrapping = TextWrapping.NoWrap,
                 MinHeight = 110,
                 MaxHeight = 240,
-                Background = new SolidColorBrush(Color.Parse("#1E1E1E")),
-                Foreground = Brushes.White,
-                BorderBrush = new SolidColorBrush(Color.Parse("#3F3F46"))
+                Background = UiTheme.Brush("UiSurfaceBackground", "#1E1E1E"),
+                Foreground = UiTheme.Brush("UiTextPrimary", "#FFFFFF"),
+                BorderBrush = UiTheme.Brush("UiBorder", "#3F3F46")
             };
 
             ScrollViewer.SetVerticalScrollBarVisibility(
@@ -436,7 +588,7 @@ namespace tdg_dash_studio.Views
                     new TextBlock
                     {
                         Text = "2–32 значения, по одному в строке.",
-                        Foreground = MutedText,
+                        Foreground = PanelMutedText,
                         FontSize = 10,
                         Margin = new Thickness(0, 3, 0, 0)
                     }
@@ -644,6 +796,30 @@ namespace tdg_dash_studio.Views
                 return;
             }
 
+            if (node is { } extra && ExtraNodeCatalog.IsExtraKind(extra.Kind))
+            {
+                if (field.Value == value &&
+                    field.Key != ExtraNodeCatalog.NumberKey)
+                {
+                    return;
+                }
+
+                if (!ExtraNodeCatalog.TrySetField(
+                        extra,
+                        field,
+                        value,
+                        out string extraError))
+                {
+                    _vm.ShowWarning(extraError);
+                    RefreshInspector(node);
+                    return;
+                }
+
+                _vm.Logic.NotifyChanged();
+                ShowInspectorStatus("Применено");
+                return;
+            }
+
             if (field.Value == value)
                 return;
 
@@ -668,20 +844,43 @@ namespace tdg_dash_studio.Views
         {
             base.OnKeyDown(e);
 
-            if (e.Key != Key.Delete)
-                return;
-
             if (e.Source is TextBox or ComboBox)
                 return;
 
-            if (_selectedNode is null || _selectedNode.IsFixed)
+            bool control = (e.KeyModifiers & KeyModifiers.Control) != 0;
+            bool shift = (e.KeyModifiers & KeyModifiers.Shift) != 0;
+
+            if (control && e.Key == Key.Z && !shift)
+            {
+                UndoLogic();
+                e.Handled = true;
+                return;
+            }
+
+            if (control && (e.Key == Key.Y || (e.Key == Key.Z && shift)))
+            {
+                RedoLogic();
+                e.Handled = true;
+                return;
+            }
+
+            if (e.Key != Key.Delete)
                 return;
 
-            var node = _selectedNode;
+            var nodes = _vm.Logic.Nodes
+                .Where(node => IsNodeSelected(node) && !node.IsFixed)
+                .ToList();
+
+            if (nodes.Count == 0)
+                return;
+
+            _selectedNodeIds.Clear();
             _selectedNode = null;
 
-            if (_vm.Logic.DeleteNode(node))
-                e.Handled = true;
+            foreach (var node in nodes)
+                _vm.Logic.DeleteNode(node);
+
+            e.Handled = true;
         }
 
         private static double GetNodeWidth(LogicNode node) =>
@@ -726,160 +925,5 @@ namespace tdg_dash_studio.Views
             _ => PortAny
         };
 
-        private static IBrush GetNodeBackground(LogicNode node) => node.Kind switch
-        {
-            LogicNodeKind.ConstantTrue => TrueBackground,
-            LogicNodeKind.ConstantFalse => FalseBackground,
-            LogicNodeKind.IgnitionSt => IgnitionBackground,
-            LogicNodeKind.AlarmSignal => AlarmBackground,
-            LogicNodeKind.Adc => AdcBackground,
-            LogicNodeKind.Di => DiBackground,
-            LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
-                SystemBackground,
-            LogicNodeKind.Dash => DashBackground,
-            LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel => CanBackground,
-            LogicNodeKind.Axis => AxisBackground,
-            LogicNodeKind.Convert => ConvertBackground,
-            LogicNodeKind.Timer => TimerBackground,
-            LogicNodeKind.Counter => CounterBackground,
-            LogicNodeKind.Compare or LogicNodeKind.And or
-                LogicNodeKind.Or or LogicNodeKind.Not or
-                LogicNodeKind.CheckBit => GateBackground,
-            LogicNodeKind.LoggerSetup or LogicNodeKind.LoggerItem =>
-                LoggerBackground,
-            LogicNodeKind.Wifi => WifiBackground,
-            LogicNodeKind.ElementSink => SinkBackground,
-            _ => node.Kind == LogicNodeKind.Gps ? GpsBackground : NodeBackground
-        };
-
-        private static IBrush GetNodeBorder(LogicNode node) => node.Kind switch
-        {
-            LogicNodeKind.ConstantTrue => TrueBorder,
-            LogicNodeKind.ConstantFalse => FalseBorder,
-            LogicNodeKind.IgnitionSt => IgnitionBorder,
-            LogicNodeKind.AlarmSignal => AlarmBorder,
-            LogicNodeKind.Adc => AdcBorder,
-            LogicNodeKind.Di => DiBorder,
-            LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
-                SystemBorder,
-            LogicNodeKind.Dash => DashBorder,
-            LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel => CanBorder,
-            LogicNodeKind.Axis => AxisBorder,
-            LogicNodeKind.Convert => ConvertBorder,
-            LogicNodeKind.Timer => TimerBorder,
-            LogicNodeKind.Counter => CounterBorder,
-            LogicNodeKind.Compare or LogicNodeKind.And or
-                LogicNodeKind.Or or LogicNodeKind.Not or
-                LogicNodeKind.CheckBit => GateBorder,
-            LogicNodeKind.LoggerSetup or LogicNodeKind.LoggerItem =>
-                LoggerBorder,
-            LogicNodeKind.Wifi => WifiBorder,
-            LogicNodeKind.ElementSink => SinkBorder,
-            _ => node.Kind == LogicNodeKind.Gps ? GpsBorder : NodeBorder
-        };
-
-        private static IBrush GetNodeAccent(LogicNode node) => node.Kind switch
-        {
-            LogicNodeKind.ConstantTrue => PortLogical,
-            LogicNodeKind.ConstantFalse => FalseBorder,
-            LogicNodeKind.IgnitionSt => IgnitionBorder,
-            LogicNodeKind.AlarmSignal => AlarmBorder,
-            LogicNodeKind.Adc => AdcBorder,
-            LogicNodeKind.Di => DiBorder,
-            LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
-                SystemBorder,
-            LogicNodeKind.Dash => DashBorder,
-            LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel => CanBorder,
-            LogicNodeKind.Axis => AxisBorder,
-            LogicNodeKind.Convert => ConvertBorder,
-            LogicNodeKind.Timer => TimerBorder,
-            LogicNodeKind.Counter => CounterBorder,
-            LogicNodeKind.Compare or LogicNodeKind.And or
-                LogicNodeKind.Or or LogicNodeKind.Not or
-                LogicNodeKind.CheckBit => GateBorder,
-            LogicNodeKind.LoggerSetup or LogicNodeKind.LoggerItem =>
-                LoggerBorder,
-            LogicNodeKind.Wifi => WifiBorder,
-            LogicNodeKind.ElementSink => SinkBorder,
-            _ => node.Kind == LogicNodeKind.Gps ? GpsBorder : NodeBorder
-        };
-
-        /// <summary>
-        /// Свечение выбранной ноды и связанных экземпляров DASH.
-        /// </summary>
-        private static BoxShadows GetNodeGlow(bool isSelected, bool isSharedPeer)
-        {
-            if (isSelected)
-            {
-                return new BoxShadows(new BoxShadow
-                {
-                    Blur = 14,
-                    Spread = 2,
-                    Color = Color.Parse("#AAFFD166")
-                });
-            }
-
-            if (isSharedPeer)
-            {
-                return new BoxShadows(new BoxShadow
-                {
-                    Blur = 10,
-                    Spread = 1,
-                    Color = Color.Parse("#66E0C8FF")
-                });
-            }
-
-            return default;
-        }
-
-        private static IBrush GetBackground(LogicNodeKind kind) => kind switch
-        {
-            LogicNodeKind.ConstantTrue => TrueBackground,
-            LogicNodeKind.ConstantFalse => FalseBackground,
-            LogicNodeKind.IgnitionSt => IgnitionBackground,
-            LogicNodeKind.AlarmSignal => AlarmBackground,
-            LogicNodeKind.Adc => AdcBackground,
-            LogicNodeKind.Di => DiBackground,
-            LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
-                SystemBackground,
-            LogicNodeKind.Dash => DashBackground,
-            LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel => CanBackground,
-            LogicNodeKind.Axis => AxisBackground,
-            LogicNodeKind.Convert => ConvertBackground,
-            LogicNodeKind.Timer => TimerBackground,
-            LogicNodeKind.Counter => CounterBackground,
-            LogicNodeKind.Compare or LogicNodeKind.And or
-                LogicNodeKind.Or or LogicNodeKind.Not or
-                LogicNodeKind.CheckBit => GateBackground,
-            LogicNodeKind.LoggerSetup or LogicNodeKind.LoggerItem =>
-                LoggerBackground,
-            LogicNodeKind.Wifi => WifiBackground,
-            _ => kind == LogicNodeKind.Gps ? GpsBackground : NodeBackground
-        };
-
-        private static IBrush GetBorder(LogicNodeKind kind) => kind switch
-        {
-            LogicNodeKind.ConstantTrue => TrueBorder,
-            LogicNodeKind.ConstantFalse => FalseBorder,
-            LogicNodeKind.IgnitionSt => IgnitionBorder,
-            LogicNodeKind.AlarmSignal => AlarmBorder,
-            LogicNodeKind.Adc => AdcBorder,
-            LogicNodeKind.Di => DiBorder,
-            LogicNodeKind.Data or LogicNodeKind.TimeHHMM or LogicNodeKind.TimeHHMMSS =>
-                SystemBorder,
-            LogicNodeKind.Dash => DashBorder,
-            LogicNodeKind.Can1Channel or LogicNodeKind.Can2Channel => CanBorder,
-            LogicNodeKind.Axis => AxisBorder,
-            LogicNodeKind.Convert => ConvertBorder,
-            LogicNodeKind.Timer => TimerBorder,
-            LogicNodeKind.Counter => CounterBorder,
-            LogicNodeKind.Compare or LogicNodeKind.And or
-                LogicNodeKind.Or or LogicNodeKind.Not or
-                LogicNodeKind.CheckBit => GateBorder,
-            LogicNodeKind.LoggerSetup or LogicNodeKind.LoggerItem =>
-                LoggerBorder,
-            LogicNodeKind.Wifi => WifiBorder,
-            _ => kind == LogicNodeKind.Gps ? GpsBorder : NodeBorder
-        };
     }
 }

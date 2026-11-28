@@ -5,7 +5,7 @@
 // Не содержат бизнес-логики, используются исключительно для сохранения/загрузки.
 // 
 // Автор: Likus
-// 26.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System.Collections.Generic;
@@ -27,6 +27,11 @@ namespace tdg_dash_studio.Models
         /// Глобальные настройки холста (ширина, высота).
         /// </summary>
         public CanvasSettings? Canvas { get; set; }
+
+        /// <summary>
+        /// Заставка панели. Хранится в проекте отдельно от библиотеки ресурсов.
+        /// </summary>
+        public ProjectSplash? Splash { get; set; }
 
         /// <summary>
         /// Библиотека ресурсов проекта (изображения, цвета, шрифты).
@@ -94,5 +99,21 @@ namespace tdg_dash_studio.Models
         /// Высота холста в пикселях.
         /// </summary>
         public int Height { get; set; }
+    }
+
+    /// <summary>
+    /// Заставка панели, сохранённая вместе с проектом.
+    /// </summary>
+    public class ProjectSplash
+    {
+        /// <summary>
+        /// Исходное имя файла для отображения в редакторе.
+        /// </summary>
+        public string? FileName { get; set; }
+
+        /// <summary>
+        /// Путь к PNG внутри архива проекта.
+        /// </summary>
+        public string? RelativePath { get; set; }
     }
 }

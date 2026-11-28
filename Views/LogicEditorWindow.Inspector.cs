@@ -4,7 +4,7 @@
 // Часть partial-класса LogicEditorWindow.
 //
 // Автор: Likus
-// 18.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -179,8 +179,17 @@ namespace tdg_dash_studio.Views
                     or LogicNodeKind.Can2Channel
                     or LogicNodeKind.Convert
                     or LogicNodeKind.Counter
+                    or LogicNodeKind.CanStream
+                    or LogicNodeKind.Peak
+                    or LogicNodeKind.Math
+                    or LogicNodeKind.Memory
                     ? LogicValueType.Numeric
-                    : LogicValueType.Logical;
+                    : kind is LogicNodeKind.Can1Out
+                        or LogicNodeKind.Can2Out
+                        or LogicNodeKind.Led
+                        or LogicNodeKind.TvSetup
+                        ? LogicValueType.Any
+                        : LogicValueType.Logical;
 
         private static LogicValueType GetNodeValueType(LogicNode node) =>
             node.Outputs.FirstOrDefault()?.ValueType ?? LogicValueType.Any;
@@ -249,7 +258,7 @@ namespace tdg_dash_studio.Views
                 InspectorFieldsPanel.Children.Add(new TextBlock
                 {
                     Text = "Параметры появятся после выбора ноды.",
-                    Foreground = MutedText,
+                    Foreground = PanelMutedText,
                     FontSize = 11,
                     TextWrapping = TextWrapping.Wrap
                 });
@@ -285,6 +294,20 @@ namespace tdg_dash_studio.Views
                 AddTimerSummary(_selectedNode);
             else if (_selectedNode.Kind == LogicNodeKind.Counter)
                 AddCounterSummary(_selectedNode);
+            else if (_selectedNode.Kind == LogicNodeKind.CanStream)
+                AddCanStreamSummary(_selectedNode);
+            else if (ExtraNodeCatalog.IsCanOutKind(_selectedNode.Kind))
+                AddCanOutSummary(_selectedNode);
+            else if (_selectedNode.Kind == LogicNodeKind.Peak)
+                AddPeakSummary(_selectedNode);
+            else if (_selectedNode.Kind == LogicNodeKind.Math)
+                AddMathSummary(_selectedNode);
+            else if (_selectedNode.Kind == LogicNodeKind.Memory)
+                AddMemorySummary(_selectedNode);
+            else if (_selectedNode.Kind == LogicNodeKind.Led)
+                AddLedSummary(_selectedNode);
+            else if (_selectedNode.Kind == LogicNodeKind.TvSetup)
+                AddTvSetupSummary(_selectedNode);
 
             if (_selectedNode.Kind == LogicNodeKind.Adc)
             {
@@ -431,6 +454,49 @@ namespace tdg_dash_studio.Views
                     "TYPE OVER переполняет счётчик по кругу, LIMIT останавливает " +
                     "на границах MIN/MAX. REMEMBER зависит от прошивки.");
             }
+            else if (_selectedNode.Kind == LogicNodeKind.CanStream)
+            {
+                AddInfoText(
+                    "CAN_STREAM собирает биты в пакет. Подключите нужные " +
+                    "BIT_7…BIT_0; неподключённые биты не попадают в строку.");
+            }
+            else if (ExtraNodeCatalog.IsCanOutKind(_selectedNode.Kind))
+            {
+                AddInfoText(
+                    "CAN1_OUT/CAN2_OUT отправляют поле в кадр. Ноды с одним " +
+                    "номером образуют один кадр: заголовок берётся из первой " +
+                    "ноды с подключённым INPUT.");
+            }
+            else if (_selectedNode.Kind == LogicNodeKind.Peak)
+            {
+                AddInfoText(
+                    "PEAK запоминает максимум или минимум INPUT. RESET " +
+                    "сбрасывает пик к RESET_VALUE.");
+            }
+            else if (_selectedNode.Kind == LogicNodeKind.Math)
+            {
+                AddInfoText(
+                    "MATH — числовое выражение. Используйте сигналы и номера " +
+                    "нод, например ADC.1+27*8.");
+            }
+            else if (_selectedNode.Kind == LogicNodeKind.Memory)
+            {
+                AddInfoText(
+                    "MEMORY запоминает INPUT по фронту WRITE. Выход доступен " +
+                    "другим числовым входам.");
+            }
+            else if (_selectedNode.Kind == LogicNodeKind.Led)
+            {
+                AddInfoText(
+                    "LED управляет цветом по ENABLE. Цвет задаётся в формате " +
+                    "0xRRGGBB.");
+            }
+            else if (_selectedNode.Kind == LogicNodeKind.TvSetup)
+            {
+                AddInfoText(
+                    "TV_SETUP настраивает видеовыход: стандарт и ориентацию. " +
+                    "В экспорт попадает первая нода.");
+            }
 
             var visibleFields = GetVisibleInspectorFields(node).ToList();
 
@@ -442,101 +508,12 @@ namespace tdg_dash_studio.Views
                 InspectorFieldsPanel.Children.Add(new TextBlock
                 {
                     Text = "Настраиваемых полей нет.",
-                    Foreground = MutedText,
+                    Foreground = PanelMutedText,
                     FontSize = 11
                 });
             }
 
             ApplyInspectorStatus();
-        }
-
-        /// <summary>
-        /// Поле с редактируемым именем ноды.
-        /// </summary>
-        private Control CreateNameEditor(LogicNode node)
-        {
-            var grid = new Grid
-            {
-                ColumnDefinitions = new ColumnDefinitions("150,240,Auto"),
-                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left
-            };
-
-            var label = new TextBlock
-            {
-                Text = "Имя ноды",
-                Foreground = MutedText,
-                FontSize = 11,
-                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
-            };
-            Grid.SetColumn(label, 0);
-            grid.Children.Add(label);
-
-            var textBox = new TextBox
-            {
-                Text = LogicState.GetDisplayName(node),
-                PlaceholderText = "автоматическое имя",
-                Background = new SolidColorBrush(Color.Parse("#1E1E1E")),
-                Foreground = Brushes.White,
-                BorderBrush = new SolidColorBrush(Color.Parse("#3F3F46"))
-            };
-            Grid.SetColumn(textBox, 1);
-            grid.Children.Add(textBox);
-
-            void Commit()
-            {
-                string value = textBox.Text ?? "";
-
-                if (string.Equals(
-                        value.Trim(),
-                        (node.DisplayName ?? "").Trim(),
-                        StringComparison.Ordinal))
-                {
-                    return;
-                }
-
-                _vm.Logic.SetDisplayName(node, value);
-                ShowInspectorStatus("Имя сохранено");
-            }
-
-            textBox.LostFocus += (_, _) => Commit();
-            textBox.KeyDown += (_, e) =>
-            {
-                if (e.Key != Key.Enter)
-                    return;
-
-                Commit();
-                e.Handled = true;
-            };
-
-            var autoButton = new Button
-            {
-                Content = "Авто",
-                Padding = new Thickness(8, 2, 8, 2),
-                Margin = new Thickness(6, 0, 0, 0)
-            };
-            autoButton.Click += (_, _) =>
-            {
-                _vm.Logic.SetDisplayName(node, "");
-                ShowInspectorStatus("Автоматическое имя");
-            };
-            Grid.SetColumn(autoButton, 2);
-            grid.Children.Add(autoButton);
-
-            var hint = new TextBlock
-            {
-                Text = $"Пустое поле — авто: " +
-                       $"{LogicState.GetDefaultDisplayName(node)}",
-                Foreground = MutedText,
-                FontSize = 10,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(150, 2, 0, 0)
-            };
-
-            return new StackPanel
-            {
-                Spacing = 2,
-                Children = { grid, hint }
-            };
         }
 
         private void ShowInspectorStatus(string text)
@@ -605,6 +582,18 @@ namespace tdg_dash_studio.Views
 
         private void AddConnectionSummary(LogicNode node)
         {
+            string? description = DescribeElement(node);
+
+            if (!string.IsNullOrWhiteSpace(description))
+                AddInfoText(description);
+
+            var element = ElementOf(node);
+            if (element is not null &&
+                !string.IsNullOrWhiteSpace(element.Group))
+            {
+                AddInfoText($"Группа: {element.Group}.");
+            }
+
             foreach (var port in node.Inputs)
             {
                 var connection = _vm.Logic.Connections.FirstOrDefault(item =>
@@ -621,7 +610,6 @@ namespace tdg_dash_studio.Views
                     continue;
                 }
 
-                var element = ElementOf(node);
                 string expression = port.Id == LogicState.EnablePortId
                     ? element?.EnableExpression?.Trim() ?? ""
                     : element is ISignalInput signalInput

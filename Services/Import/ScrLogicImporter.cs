@@ -4,9 +4,9 @@
 // Импорт блока логики и CAN из scr.txt в LogicGraphDocument.
 // Разбирает поддерживаемые строки, создаёт ноды и связи, а неподдержанные
 // команды возвращает в диагностику, не теряя остальные данные.
-// 
+//
 // Автор: Likus
-// 18.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -20,7 +20,7 @@ namespace tdg_dash_studio.Services.Import
     /// <summary>
     /// Переносит строки после GREND; в граф логики.
     /// </summary>
-    public sealed class ScrLogicImporter
+    public sealed partial class ScrLogicImporter
     {
         private readonly LogicState _logic = new();
         private readonly List<PendingConnection> _pending = new();
@@ -139,6 +139,75 @@ namespace tdg_dash_studio.Services.Import
             if (CounterCatalog.TryParseNodeName(command, out int counter))
             {
                 ImportCounter(statement, counter);
+                return;
+            }
+
+            if (ExtraNodeCatalog.TryParseNodeName(
+                    LogicNodeKind.CanStream,
+                    command,
+                    out int stream))
+            {
+                ImportCanStream(statement, stream);
+                return;
+            }
+
+            if (ExtraNodeCatalog.TryParseNodeName(
+                    LogicNodeKind.Can1Out,
+                    command,
+                    out int can1Out))
+            {
+                ImportCanOut(statement, LogicNodeKind.Can1Out, can1Out);
+                return;
+            }
+
+            if (ExtraNodeCatalog.TryParseNodeName(
+                    LogicNodeKind.Can2Out,
+                    command,
+                    out int can2Out))
+            {
+                ImportCanOut(statement, LogicNodeKind.Can2Out, can2Out);
+                return;
+            }
+
+            if (ExtraNodeCatalog.TryParseNodeName(
+                    LogicNodeKind.Peak,
+                    command,
+                    out int peak))
+            {
+                ImportPeak(statement, peak);
+                return;
+            }
+
+            if (ExtraNodeCatalog.TryParseNodeName(
+                    LogicNodeKind.Math,
+                    command,
+                    out int math))
+            {
+                ImportMath(statement, math);
+                return;
+            }
+
+            if (ExtraNodeCatalog.TryParseNodeName(
+                    LogicNodeKind.Memory,
+                    command,
+                    out int memory))
+            {
+                ImportMemory(statement, memory);
+                return;
+            }
+
+            if (ExtraNodeCatalog.TryParseNodeName(
+                    LogicNodeKind.Led,
+                    command,
+                    out int led))
+            {
+                ImportLed(statement, led);
+                return;
+            }
+
+            if (command.Equals("TV_SETUP", System.StringComparison.OrdinalIgnoreCase))
+            {
+                ImportTvSetup(statement);
                 return;
             }
 

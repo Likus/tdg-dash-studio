@@ -4,21 +4,28 @@
              xmlns:models="using:tdg_dash_studio.Models"
              x:Class="tdg_dash_studio.Views.Components.ElementsListPanel"
              x:DataType="vm:EditorViewModel">
-    
+
+    <UserControl.Styles>
+        <Style Selector="Border.groupheader">
+            <Setter Property="Background" Value="{DynamicResource UiGroupHeaderBackground}"/>
+        </Style>
+    </UserControl.Styles>
+
     <Grid RowDefinitions="Auto,*,Auto,Auto">
-        
-        <TextBlock Grid.Row="0" Text="Элементы" Foreground="White" FontWeight="Bold" Margin="0,0,0,8"/>
-        
-        <ListBox Grid.Row="1" 
+
+        <TextBlock Grid.Row="0" Text="Элементы" Foreground="{DynamicResource UiTextPrimary}" FontWeight="Bold" Margin="0,0,0,8"/>
+
+        <ListBox Grid.Row="1"
                  x:Name="ElementsListBox"
                  ItemsSource="{Binding ElementRows}"
                  SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
-                 Background="#1E1E1E"
-                 BorderBrush="#3F3F46">
-            
+                 Background="{DynamicResource UiSurfaceBackground}"
+                 BorderBrush="{DynamicResource UiBorder}">
+
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:ElementListRow">
-                    <Border Background="{Binding RowBackground}"
+                    <Border Background="Transparent"
+                            Classes.groupheader="{Binding IsGroupHeader}"
                             CornerRadius="3"
                             Padding="2,2">
                         <Panel Margin="0,1">
@@ -33,12 +40,12 @@
                                            FontSize="12"
                                            VerticalAlignment="Center"/>
                                 <TextBlock Text="{Binding GroupName}"
-                                           Foreground="#8FC7F5"
+                                           Foreground="{DynamicResource UiAccent}"
                                            FontWeight="Bold"
                                            VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis"/>
                                 <TextBlock Text="{Binding CountText}"
-                                           Foreground="#888888"
+                                           Foreground="{DynamicResource UiTextMuted}"
                                            FontSize="11"
                                            VerticalAlignment="Center"/>
                             </StackPanel>
@@ -46,7 +53,7 @@
                                         Margin="{Binding IndentMargin}"
                                         IsVisible="{Binding !IsGroupHeader}">
                                 <Border Width="1"
-                                        Background="#4A4A52"
+                                        Background="{DynamicResource UiBorder}"
                                         Margin="0,2,2,2"
                                         IsVisible="{Binding IsGroupMember}"/>
                                 <TextBlock Text="{Binding Icon}"
@@ -60,7 +67,7 @@
                                            IsVisible="{Binding HasBrokenAssets}"
                                            ToolTip.Tip="Ссылка на ресурс не найдена"/>
                                 <TextBlock Text="{Binding Title}"
-                                           Foreground="White"
+                                           Foreground="{DynamicResource UiTextPrimary}"
                                            Padding="2,4"
                                            VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis"
@@ -70,33 +77,33 @@
                     </Border>
                 </DataTemplate>
             </ListBox.ItemTemplate>
-            
+
         </ListBox>
-        
+
         <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0" HorizontalAlignment="Center">
-            <Button Content="↑" Width="40" Click="OnMoveUpClick" ToolTip.Tip="Переместить выше"/>
-            <Button Content="↓" Width="40" Click="OnMoveDownClick" ToolTip.Tip="Переместить ниже"/>
-            <Button Content="✕" Width="40" Click="OnRemoveClick" ToolTip.Tip="Удалить"/>
+            <Button Content="↑" Width="40" Padding="0" Click="OnMoveUpClick" ToolTip.Tip="Переместить выше"/>
+            <Button Content="↓" Width="40" Padding="0" Click="OnMoveDownClick" ToolTip.Tip="Переместить ниже"/>
+            <Button Content="✕" Width="40" Padding="0" Click="OnRemoveClick" ToolTip.Tip="Удалить"/>
         </StackPanel>
 
         <Border Grid.Row="3"
                 Margin="0,8,0,0"
                 Padding="6"
-                Background="#1E1E1E"
-                BorderBrush="#3F3F46"
+                Background="{DynamicResource UiSurfaceBackground}"
+                BorderBrush="{DynamicResource UiBorder}"
                 BorderThickness="1"
                 CornerRadius="4">
             <StackPanel Spacing="4">
                 <TextBlock Text="Подложка-макет"
-                           Foreground="#CCCCCC"
+                           Foreground="{DynamicResource UiTextSecondary}"
                            FontSize="11"/>
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
                     <ComboBox Grid.Column="0"
                               ItemsSource="{Binding Images}"
                               SelectedItem="{Binding OverlayImage, Mode=TwoWay}"
-                              Background="#252526"
-                              Foreground="White"
-                              BorderBrush="#3F3F46"
+                              Background="{DynamicResource UiPanelBackground}"
+                              Foreground="{DynamicResource UiTextPrimary}"
+                              BorderBrush="{DynamicResource UiBorder}"
                               HorizontalAlignment="Stretch">
                         <ComboBox.ItemTemplate>
                             <DataTemplate x:DataType="models:ImageAsset">
@@ -115,13 +122,13 @@
                 <ComboBox ItemsSource="{Binding OverlayModeOptions}"
                           SelectedIndex="{Binding SelectedOverlayModeIndex, Mode=TwoWay}"
                           IsEnabled="{Binding HasOverlay}"
-                          Background="#252526"
-                          Foreground="White"
-                          BorderBrush="#3F3F46"
+                          Background="{DynamicResource UiPanelBackground}"
+                          Foreground="{DynamicResource UiTextPrimary}"
+                          BorderBrush="{DynamicResource UiBorder}"
                           HorizontalAlignment="Stretch"/>
             </StackPanel>
         </Border>
-        
+
     </Grid>
-    
+
 </UserControl>

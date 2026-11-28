@@ -2,16 +2,16 @@
 // AssetLibraryViewModel.cs
 // ============================================================================
 // Управляет библиотекой ресурсов: добавление, удаление и выделение ассетов.
-// 
+//
 // Автор: Likus
-// 14.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
-using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using tdg_dash_studio.Models;
 using tdg_dash_studio.Services;
@@ -42,6 +42,8 @@ namespace tdg_dash_studio.ViewModels
             _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
             _notificationService = notificationService ?? throw new ArgumentNullException(nameof(notificationService));
             _onStateChanged = onStateChanged ?? throw new ArgumentNullException(nameof(onStateChanged));
+
+            _editor.ElementsCollectionChanged += (_, _) => RefreshColorUsage();
         }
 
         public ReadOnlyObservableCollection<ImageAsset> Images => _assets.Images;
@@ -52,7 +54,46 @@ namespace tdg_dash_studio.ViewModels
         public ImageAsset? SelectedImage { get => _selectedImage; set { if (SetProperty(ref _selectedImage, value)) OnPropertyChanged(nameof(HasSelectedAsset)); } }
 
         private ColorAsset? _selectedColor;
-        public ColorAsset? SelectedColor { get => _selectedColor; set { if (SetProperty(ref _selectedColor, value)) OnPropertyChanged(nameof(HasSelectedAsset)); } }
+        public ColorAsset? SelectedColor
+        {
+            get => _selectedColor;
+            set
+            {
+                if (!SetProperty(ref _selectedColor, value))
+                    return;
+
+                RefreshColorUsage();
+                OnPropertyChanged(nameof(ColorUsageText));
+                OnPropertyChanged(nameof(HasSelectedColor));
+                OnPropertyChanged(nameof(HasSelectedAsset));
+            }
+        }
+
+        private int _colorUsageCount;
+        /// <summary>
+        /// Сколько элементов ссылается на выбранный цвет.
+        /// </summary>
+        public int ColorUsageCount
+        {
+            get => _colorUsageCount;
+            private set
+            {
+                if (SetProperty(ref _colorUsageCount, value))
+                    OnPropertyChanged(nameof(ColorUsageText));
+            }
+        }
+
+        /// <summary>
+        /// Текст счётчика использования выбранного цвета.
+        /// </summary>
+        public string ColorUsageText => SelectedColor is null
+            ? ""
+            : $"Используется элементов: {ColorUsageCount}";
+
+        /// <summary>
+        /// Выбран ли цвет для редактора.
+        /// </summary>
+        public bool HasSelectedColor => SelectedColor != null;
 
         private FontAsset? _selectedFont;
         public FontAsset? SelectedFont { get => _selectedFont; set { if (SetProperty(ref _selectedFont, value)) OnPropertyChanged(nameof(HasSelectedAsset)); } }
@@ -70,7 +111,7 @@ namespace tdg_dash_studio.ViewModels
                 var storage = new ProjectStorage();
                 var fileName = Path.GetFileName(filePath);
                 var relativePath = storage.CopyImageToWork(filePath, fileName);
-                
+
                 _assets.AddImage(new ImageAsset { FileName = fileName, RelativePath = relativePath });
                 _notificationService.ShowSuccess($"Добавлено изображение: {fileName}");
                 _onStateChanged();
@@ -80,30 +121,117 @@ namespace tdg_dash_studio.ViewModels
 
         public async Task AddColorAsync()
         {
-            var hex = await _dialogService.ShowTextInputAsync("Добавить цвет", "Введите HEX-код (например, #FF0000 или #FFFF0000):", "#FFFFFFFF");
-            if (string.IsNullOrWhiteSpace(hex)) return;
+            string defaultName = MakeUniqueColorName(
+                $"Color_{_assets.Colors.Count + 1}");
 
-            if (!hex.StartsWith("#") || (hex.Length != 7 && hex.Length != 9))
-            {
-                _notificationService.ShowError("Неверный формат HEX. Используйте #RRGGBB или #AARRGGBB");
+            ColorEditResult? result = await _dialogService.ShowAddColorAsync(
+                defaultName,
+                "#FFFFFFFF");
+
+            if (result is null)
                 return;
-            }
 
-            try
+            var color = new ColorAsset
             {
-                _ = Color.Parse(hex);
-                _assets.AddColor(new ColorAsset { Name = $"Color_{_assets.Colors.Count + 1}", Hex = hex.ToUpper() });
-                _notificationService.ShowSuccess("Цвет добавлен");
-                _onStateChanged();
-            }
-            catch { _notificationService.ShowError("Не удалось распознать цвет. Проверьте HEX-код."); }
+                Name = result.Name,
+                Hex = result.Hex
+            };
+
+            _assets.AddColor(color);
+            SelectedColor = color;
+            _notificationService.ShowSuccess("Цвет добавлен");
+            _onStateChanged();
         }
 
-        public async Task AddFontAsync()
+        /// <summary>
+        /// Открывает модальный диалог имени и HEX выбранного цвета.
+        /// Изменения применяются ко всем элементам с этим цветом.
+        /// </summary>
+        public async Task EditSelectedColorAsync()
+        {
+            if (SelectedColor is null)
+                return;
+
+            ColorEditResult? result = await _dialogService.ShowEditColorAsync(
+                SelectedColor.Name,
+                SelectedColor.Hex,
+                ColorUsageText);
+
+            if (result is null)
+                return;
+
+            bool changed = false;
+
+            if (!string.Equals(SelectedColor.Name, result.Name, StringComparison.Ordinal))
+            {
+                SelectedColor.Name = result.Name;
+                changed = true;
+            }
+
+            if (!string.Equals(SelectedColor.Hex, result.Hex, StringComparison.OrdinalIgnoreCase))
+            {
+                SelectedColor.Hex = result.Hex;
+                changed = true;
+            }
+
+            if (!changed)
+                return;
+
+            _notificationService.ShowSuccess($"Цвет обновлён: {SelectedColor.Name}");
+            _onStateChanged();
+        }
+
+        /// <summary>
+        /// Создаёт копию выбранного цвета с новым ID.
+        /// Элементы остаются на исходном цвете.
+        /// </summary>
+        public void DuplicateColor()
+        {
+            if (SelectedColor is null)
+                return;
+
+            var copy = new ColorAsset
+            {
+                Name = MakeUniqueColorName($"{SelectedColor.Name} копия"),
+                Hex = SelectedColor.Hex
+            };
+
+            _assets.AddColor(copy);
+            SelectedColor = copy;
+            _notificationService.ShowSuccess($"Создан цвет: {copy.Name}");
+            _onStateChanged();
+        }
+
+        private void RefreshColorUsage()
+        {
+            ColorUsageCount = _selectedColor is null
+                ? 0
+                : _assets.CountUsage(_selectedColor.Id, _editor.Elements);
+        }
+
+        private string MakeUniqueColorName(string baseName)
+        {
+            string name = baseName;
+            int suffix = 2;
+
+            while (_assets.Colors.Any(color =>
+                       string.Equals(
+                           color.Name,
+                           name,
+                           StringComparison.OrdinalIgnoreCase)))
+            {
+                name = $"{baseName} {suffix}";
+                suffix++;
+            }
+
+            return name;
+        }
+
+        public async Task<FontAsset?> AddFontAsync()
         {
             var filters = new FilePickerFileType[] { new("Шрифты") { Patterns = new[] { "*.ttf", "*.otf", "*.fon" } } };
             var filePath = await _dialogService.ShowOpenFileDialogAsync("Добавить шрифт", filters);
-            if (string.IsNullOrEmpty(filePath)) return;
+            if (string.IsNullOrEmpty(filePath)) return null;
 
             try
             {
@@ -116,14 +244,20 @@ namespace tdg_dash_studio.ViewModels
                 if (asset.IsFon && asset.FonFont is null)
                 {
                     _notificationService.ShowError($"Не удалось прочитать .fon: {fileName}");
-                    return;
+                    return null;
                 }
 
                 _assets.AddFont(asset);
+                SelectedFont = asset;
                 _notificationService.ShowSuccess($"Добавлен шрифт: {fileName}");
                 _onStateChanged();
+                return asset;
             }
-            catch (Exception ex) { _notificationService.ShowError($"Ошибка добавления шрифта: {ex.Message}"); }
+            catch (Exception ex)
+            {
+                _notificationService.ShowError($"Ошибка добавления шрифта: {ex.Message}");
+                return null;
+            }
         }
 
         /// <summary>

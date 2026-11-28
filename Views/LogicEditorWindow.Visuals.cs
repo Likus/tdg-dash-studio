@@ -48,6 +48,12 @@ namespace tdg_dash_studio.Views
             LogicNodeKind.Convert => PortNumeric,
             LogicNodeKind.Timer => PortLogical,
             LogicNodeKind.Counter => PortNumeric,
+            LogicNodeKind.CanStream => PortNumeric,
+            LogicNodeKind.Can1Out or LogicNodeKind.Can2Out => PortAny,
+            LogicNodeKind.Peak => PortNumeric,
+            LogicNodeKind.Math => PortNumeric,
+            LogicNodeKind.Memory => PortNumeric,
+            LogicNodeKind.Led or LogicNodeKind.TvSetup => PortAny,
             LogicNodeKind.Compare or LogicNodeKind.And or
                 LogicNodeKind.Or or LogicNodeKind.Not or
                 LogicNodeKind.CheckBit => PortLogical,

@@ -4,7 +4,7 @@
 // Имена нод и выражения источников для нативного текста.
 //
 // Автор: Likus
-// 18.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -79,6 +79,14 @@ namespace tdg_dash_studio.Models.Logic
                 LogicNodeKind.Wifi => "Wi-Fi",
                 LogicNodeKind.Timer => $"Таймер {LogicState.GetTimerNumber(node)}",
                 LogicNodeKind.Counter => $"Счётчик {LogicState.GetCounterNumber(node)}",
+                LogicNodeKind.CanStream => $"CAN-поток {ExtraNodeCatalog.GetNumber(node)}",
+                LogicNodeKind.Can1Out => $"CAN1 отправка {ExtraNodeCatalog.GetNumber(node)}",
+                LogicNodeKind.Can2Out => $"CAN2 отправка {ExtraNodeCatalog.GetNumber(node)}",
+                LogicNodeKind.Peak => $"Пик {ExtraNodeCatalog.GetNumber(node)}",
+                LogicNodeKind.Math => $"Выражение {ExtraNodeCatalog.GetNumber(node)}",
+                LogicNodeKind.Memory => $"Память {ExtraNodeCatalog.GetNumber(node)}",
+                LogicNodeKind.Led => $"Светодиод {ExtraNodeCatalog.GetNumber(node)}",
+                LogicNodeKind.TvSetup => "Настройка видео",
                 _ => null
             };
 
@@ -130,6 +138,18 @@ namespace tdg_dash_studio.Models.Logic
                 LogicState.GetTimerNumber(source)),
             LogicNodeKind.Counter => CounterCatalog.FormatNodeName(
                 LogicState.GetCounterNumber(source)),
+            LogicNodeKind.CanStream => ExtraNodeCatalog.FormatNodeName(
+                LogicNodeKind.CanStream,
+                ExtraNodeCatalog.GetNumber(source)),
+            LogicNodeKind.Peak => ExtraNodeCatalog.FormatNodeName(
+                LogicNodeKind.Peak,
+                ExtraNodeCatalog.GetNumber(source)),
+            LogicNodeKind.Math => ExtraNodeCatalog.FormatNodeName(
+                LogicNodeKind.Math,
+                ExtraNodeCatalog.GetNumber(source)),
+            LogicNodeKind.Memory => ExtraNodeCatalog.FormatNodeName(
+                LogicNodeKind.Memory,
+                ExtraNodeCatalog.GetNumber(source)),
             _ => source.Title
         };
     }

@@ -4,7 +4,7 @@
 // Измерение текста для TEXT-элементов.
 // 
 // Автор: Likus
-// 17.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -42,17 +42,28 @@ namespace tdg_dash_studio.Services
 
             var family = font?.FontFamily ?? FontFamily.Default;
 
-            var formatted = new FormattedText(
-                text ?? "",
-                CultureInfo.CurrentCulture,
-                FlowDirection.LeftToRight,
-                new Typeface(family),
-                Math.Max(1, fontSize),
-                Brushes.Black);
+            try
+            {
+                var formatted = new FormattedText(
+                    text ?? "",
+                    CultureInfo.CurrentCulture,
+                    FlowDirection.LeftToRight,
+                    new Typeface(family),
+                    Math.Max(1, fontSize),
+                    Brushes.Black);
 
-            return new Size(
-                Math.Max(1, formatted.WidthIncludingTrailingWhitespace),
-                Math.Max(1, formatted.Height));
+                return new Size(
+                    Math.Max(1, formatted.WidthIncludingTrailingWhitespace),
+                    Math.Max(1, formatted.Height));
+            }
+            catch
+            {
+                // В автотестах и при отсутствии платформы шрифтов
+                // Avalonia недоступна: оцениваем размер по эм-квадрату.
+                return new Size(
+                    Math.Max(1, (text?.Length ?? 0) * Math.Max(1, fontSize) * 0.6),
+                    Math.Max(1, fontSize * 1.2));
+            }
         }
 
         private static Size? MeasureTrueType(string? text, FontAsset font, double fontSize)

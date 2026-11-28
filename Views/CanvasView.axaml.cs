@@ -4,7 +4,7 @@
 // Часть partial-класса CanvasView.
 //
 // Автор: Likus
-// 26.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -138,6 +138,12 @@ namespace tdg_dash_studio.Views
         public CanvasView()
         {
             InitializeComponent();
+
+            ActualThemeVariantChanged += (_, _) =>
+            {
+                TopRuler.InvalidateVisual();
+                LeftRuler.InvalidateVisual();
+            };
 
             _systemClockTimer.Tick += OnSystemClockTick;
 
@@ -486,13 +492,14 @@ namespace tdg_dash_studio.Views
         protected override void OnDataContextChanged(EventArgs e)
         {
             base.OnDataContextChanged(e);
-            
+
             if (_viewModel != null)
             {
                 _viewModel.Editor.ElementsCollectionChanged -= OnElementsCollectionChanged;
                 _viewModel.Editor.ElementChanged -= OnElementChanged;
                 _viewModel.Editor.PropertyChanged -= OnEditorPropertyChanged;
                 _viewModel.EditorVM.PropertyChanged -= OnViewModelPropertyChanged;
+                _viewModel.Assets.ColorChanged -= OnColorAssetChanged;
             }
 
             _viewModel = DataContext as MainViewModel;
@@ -506,12 +513,22 @@ namespace tdg_dash_studio.Views
                 _viewModel.Editor.ElementChanged += OnElementChanged;
                 _viewModel.Editor.PropertyChanged += OnEditorPropertyChanged;
                 _viewModel.EditorVM.PropertyChanged += OnViewModelPropertyChanged;
+                _viewModel.Assets.ColorChanged += OnColorAssetChanged;
 
                 RedrawElements();
             }
         }
 
         private void OnElementsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            SyncElementVisuals();
+        }
+
+        /// <summary>
+        /// Цвета общие: правка HEX в библиотеке меняет все элементы,
+        /// которые ссылаются на этот ColorAsset.
+        /// </summary>
+        private void OnColorAssetChanged(object? sender, EventArgs e)
         {
             SyncElementVisuals();
         }
@@ -633,7 +650,9 @@ namespace tdg_dash_studio.Views
             Canvas.SetLeft(border, bounds.X);
             Canvas.SetTop(border, bounds.Y);
             border.RenderTransform = new RotateTransform(
-                ElementVisualFactory.GetDisplayRotation(element));
+                ElementVisualFactory.GetDisplayRotation(
+                    element,
+                    _isPreviewMode));
             border.RenderTransformOrigin = ElementVisualFactory.GetRotationOrigin(element);
 
             ApplyElementVisualState(element, border);
@@ -692,7 +711,9 @@ namespace tdg_dash_studio.Views
                     var members = Services.ElementGroupService.GetGroupMembers(
                         _viewModel.Editor.Elements,
                         element);
-                    _viewModel.EditorVM.SelectElements(members);
+                    _viewModel.EditorVM.SelectGroupElements(
+                        element.Group,
+                        members);
                 }
                 else
                 {

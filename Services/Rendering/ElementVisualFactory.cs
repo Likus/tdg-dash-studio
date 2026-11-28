@@ -6,7 +6,7 @@
 // а внешний вид элементов собирается здесь.
 //
 // Автор: Likus
-// 18.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -73,7 +73,17 @@ namespace tdg_dash_studio.Services.Rendering
                     return new Image
                     {
                         Source = bitmap,
-                        Stretch = Stretch.Fill,
+                        // Не растягиваем глифы: при смене значения ширина
+                        // элемента пересчитывается, а пропорции текста
+                        // должны оставаться неизменными.
+                        Stretch = Stretch.Uniform,
+                        HorizontalAlignment = element.Alignment switch
+                        {
+                            ModelTextAlignment.Center => HorizontalAlignment.Center,
+                            ModelTextAlignment.Right => HorizontalAlignment.Right,
+                            _ => HorizontalAlignment.Left
+                        },
+                        VerticalAlignment = VerticalAlignment.Top,
                         IsHitTestVisible = false
                     };
                 }
@@ -137,9 +147,13 @@ namespace tdg_dash_studio.Services.Rendering
         /// <summary>
         /// Угол отображения с учётом сигнального предпросмотра ARROW.
         /// </summary>
-        public static double GetDisplayRotation(Element element) => element switch
+        public static double GetDisplayRotation(
+            Element element,
+            bool showSignalPreview = false) => element switch
         {
-            ArrowElement arrow => ArrowPreviewService.GetDisplayAngle(arrow),
+            ArrowElement arrow => ArrowPreviewService.GetDisplayAngle(
+                arrow,
+                showSignalPreview),
             IRotatable rotatable => rotatable.Rotation,
             _ => 0
         };
@@ -678,7 +692,14 @@ namespace tdg_dash_studio.Services.Rendering
                     return new Image
                     {
                         Source = bitmap,
-                        Stretch = Stretch.Fill,
+                        Stretch = Stretch.Uniform,
+                        HorizontalAlignment = element.Alignment switch
+                        {
+                            ModelTextAlignment.Center => HorizontalAlignment.Center,
+                            ModelTextAlignment.Right => HorizontalAlignment.Right,
+                            _ => HorizontalAlignment.Left
+                        },
+                        VerticalAlignment = VerticalAlignment.Top,
                         IsHitTestVisible = false
                     };
                 }

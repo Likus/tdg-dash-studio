@@ -3,13 +3,13 @@
 // ============================================================================
 // Библиотека ресурсов проекта: изображения, цвета, шрифты.
 // Управляет импортом, удалением и проверкой использования ассетов.
-// 
+//
 // НЕ работает с файловой системой напрямую. Физическое удаление файлов
 // происходит при сохранении проекта через ProjectStorage, который
 // копирует только те файлы, что присутствуют в коллекциях.
 //
 // Автор: Likus
-// 12.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -17,6 +17,7 @@ using System.Linq;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.ComponentModel;
 
 namespace tdg_dash_studio.Models
 {
@@ -57,6 +58,13 @@ namespace tdg_dash_studio.Models
         /// </summary>
         public event EventHandler? AssetsChanged;
 
+        /// <summary>
+        /// Событие изменения HEX-значения существующего цвета.
+        /// Кисти элементов ссылаются на ColorAsset по ID, поэтому
+        /// после правки цвета нужно перерисовать холст.
+        /// </summary>
+        public event EventHandler? ColorChanged;
+
         public AssetLibrary()
         {
             _readOnlyImages = new ReadOnlyObservableCollection<ImageAsset>(_images);
@@ -71,6 +79,15 @@ namespace tdg_dash_studio.Models
         private void OnAssetsChanged(object? sender, NotifyCollectionChangedEventArgs e)
         {
             AssetsChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        private void OnColorPropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(ColorAsset.Hex))
+                ColorChanged?.Invoke(this, EventArgs.Empty);
+
+            if (e.PropertyName is nameof(ColorAsset.Hex) or nameof(ColorAsset.Name))
+                AssetsChanged?.Invoke(this, EventArgs.Empty);
         }
 
         /// <summary>
@@ -113,6 +130,7 @@ namespace tdg_dash_studio.Models
             if (_colors.Any(c => c.Id == color.Id))
                 throw new InvalidOperationException($"Цвет с ID {color.Id} уже существует");
             _colors.Add(color);
+            color.PropertyChanged += OnColorPropertyChanged;
         }
 
         /// <summary>
@@ -120,7 +138,8 @@ namespace tdg_dash_studio.Models
         /// </summary>
         public void RemoveColor(ColorAsset color)
         {
-            _colors.Remove(color);
+            if (_colors.Remove(color))
+                color.PropertyChanged -= OnColorPropertyChanged;
         }
 
         /// <summary>
@@ -157,7 +176,7 @@ namespace tdg_dash_studio.Models
         /// <param name="id">ID шрифта для поиска.</param>
         /// <returns>Шрифт или null, если не найдено.</returns>
         public FontAsset? FindFontById(string id) => _fonts.FirstOrDefault(f => f.Id == id);
-    
+
         /// <summary>
         /// Проверяет, используется ли ассет хотя бы одним элементом.
         /// </summary>
@@ -166,7 +185,21 @@ namespace tdg_dash_studio.Models
         /// <returns>True, если хотя бы один элемент ссылается на этот ассет.</returns>
         public bool IsAssetUsed(string assetId, IEnumerable<Element> elements)
         {
-            return elements.Any(e => e switch
+            return elements.Any(element => ReferencesAsset(element, assetId));
+        }
+
+        /// <summary>
+        /// Считает элементы, которые ссылаются на ассет.
+        /// Один элемент считается один раз, даже если использует цвет дважды.
+        /// </summary>
+        public int CountUsage(string assetId, IEnumerable<Element> elements)
+        {
+            return elements.Count(element => ReferencesAsset(element, assetId));
+        }
+
+        private static bool ReferencesAsset(Element element, string assetId)
+        {
+            return element switch
             {
                 RectangleElement rectangle =>
                     rectangle.ColorAssetId == assetId ||
@@ -197,9 +230,9 @@ namespace tdg_dash_studio.Models
                     ticks.ImageAssetId == assetId ||
                     ticks.ColorAssetId == assetId,
                 _ => false
-            });
+            };
         }
-    
+
         /// <summary>
         /// Удаляет из библиотеки все ассеты, на которые не ссылается ни один элемент.
         /// Физические файлы на диске не удаляются — это произойдёт при сохранении проекта.
@@ -215,7 +248,7 @@ namespace tdg_dash_studio.Models
             var unusedFonts = _fonts.Where(fnt => !IsAssetUsed(fnt.Id, elementsList)).ToList();
 
             foreach (var img in unusedImages) _images.Remove(img);
-            foreach (var col in unusedColors) _colors.Remove(col);
+            foreach (var col in unusedColors) RemoveColor(col);
             foreach (var fnt in unusedFonts) _fonts.Remove(fnt);
 
             return (unusedImages.Count, unusedColors.Count, unusedFonts.Count);
@@ -237,6 +270,9 @@ namespace tdg_dash_studio.Models
         /// </summary>
         public void Clear()
         {
+            foreach (var color in _colors)
+                color.PropertyChanged -= OnColorPropertyChanged;
+
             _images.Clear();
             _colors.Clear();
             _fonts.Clear();

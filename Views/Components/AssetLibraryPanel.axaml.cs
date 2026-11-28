@@ -2,9 +2,9 @@
 // AssetLibraryPanel.axaml.cs
 // ============================================================================
 // Панель библиотеки ассетов (изображения, цвета, шрифты).
-// 
+//
 // Автор: Likus
-// 18.11.2026
+// 28.11.2026
 // ============================================================================
 
 using Avalonia.Controls;
@@ -24,6 +24,23 @@ namespace tdg_dash_studio.Views.Components
         private async void OnAddColorClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
             if (DataContext is AssetLibraryViewModel vm) await vm.AddColorAsync();
+        }
+
+        private async void OnEditColorClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            if (DataContext is AssetLibraryViewModel vm)
+                await vm.EditSelectedColorAsync();
+        }
+
+        private async void OnColorDoubleTapped(object? sender, Avalonia.Input.TappedEventArgs e)
+        {
+            if (DataContext is AssetLibraryViewModel vm)
+                await vm.EditSelectedColorAsync();
+        }
+
+        private void OnDuplicateColorClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        {
+            if (DataContext is AssetLibraryViewModel vm) vm.DuplicateColor();
         }
 
         private async void OnAddFontClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)

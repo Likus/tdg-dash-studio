@@ -4,9 +4,9 @@
 // Сервис для показа модальных диалогов.
 // Обёртка над кастомными диалогами (ConfirmDialog) и системными диалогами
 // выбора файлов (StorageProvider).
-// 
+//
 // Автор: Likus
-// 05.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -112,10 +112,33 @@ namespace tdg_dash_studio.Services
 
             return null;
         }
-    
-        public async Task<string?> ShowTextInputAsync(string title, string message, string defaultValue = "")
+
+        /// <summary>
+        /// Диалог добавления цвета.
+        /// </summary>
+        public async Task<ColorEditResult?> ShowAddColorAsync(
+            string name,
+            string hex)
         {
-            return await TextInputDialog.ShowAsync(_owner, title, message, defaultValue);
+            return await ColorEditDialog.ShowAddAsync(
+                _owner,
+                name,
+                hex);
+        }
+
+        /// <summary>
+        /// Диалог редактирования цвета.
+        /// </summary>
+        public async Task<ColorEditResult?> ShowEditColorAsync(
+            string name,
+            string hex,
+            string usage)
+        {
+            return await ColorEditDialog.ShowEditAsync(
+                _owner,
+                name,
+                hex,
+                usage);
         }
 
         /// <summary>

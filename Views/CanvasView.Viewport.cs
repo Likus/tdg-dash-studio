@@ -4,7 +4,7 @@
 // Часть partial-класса CanvasView.
 //
 // Автор: Likus
-// 26.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -185,12 +185,17 @@ namespace tdg_dash_studio.Views
 
         private void OnPreviewToggleClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
+            bool previous = _isPreviewMode;
             _isPreviewMode = PreviewToggleButton.IsChecked == true;
             ApplyChromeVisibility();
+            RefreshSignalPreviewRotation();
 
             // После скрытия линеек и панели рабочая область меняется:
             // вписываем холст, чтобы предпросмотр показывал его целиком.
             Dispatcher.UIThread.Post(FitToView);
+
+            if (previous != _isPreviewMode)
+                PreviewModeChanged?.Invoke(this, _isPreviewMode);
         }
 
         private void OnPreviewExitClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
@@ -204,6 +209,11 @@ namespace tdg_dash_studio.Views
         public bool IsPreviewMode => _isPreviewMode;
 
         /// <summary>
+        /// Режим предпросмотра включён или выключен.
+        /// </summary>
+        public event EventHandler<bool>? PreviewModeChanged;
+
+        /// <summary>
         /// Выходит из режима предпросмотра.
         /// </summary>
         public void ExitPreviewMode()
@@ -214,7 +224,29 @@ namespace tdg_dash_studio.Views
             _isPreviewMode = false;
             PreviewToggleButton.IsChecked = false;
             ApplyChromeVisibility();
+            RefreshSignalPreviewRotation();
             Dispatcher.UIThread.Post(FitToView);
+            PreviewModeChanged?.Invoke(this, false);
+        }
+
+        /// <summary>
+        /// В предпросмотре сигнальный поворот ARROW показывается всегда,
+        /// независимо от галочки в свойствах.
+        /// </summary>
+        private void RefreshSignalPreviewRotation()
+        {
+            foreach (var pair in _elementVisuals)
+            {
+                if (pair.Key is not ArrowElement arrow)
+                    continue;
+
+                pair.Value.RenderTransform = new RotateTransform(
+                    ElementVisualFactory.GetDisplayRotation(
+                        arrow,
+                        _isPreviewMode));
+                pair.Value.RenderTransformOrigin =
+                    ElementVisualFactory.GetRotationOrigin(arrow);
+            }
         }
 
         /// <summary>
