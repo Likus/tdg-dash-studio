@@ -159,11 +159,10 @@ dist\win-x64\
 - [`docs/spec/import.md`](./docs/spec/import.md) — импорт Dash7.
 - [`docs/spec/project-format.md`](./docs/spec/project-format.md) — формат `.tdgds`.
 - [`docs/known-limitations.md`](./docs/known-limitations.md) — известные ограничения.
-- [`roadmap.md`](./roadmap.md) — задачи, проверки и зафиксированные решения.
 
 ## Статус
 
-`0.1.0.5`, подготовка к первому пробному релизу.
+`0.2.0.0`, подготовка к первому пробному релизу.
 
 Основные ограничения:
 
@@ -173,7 +172,6 @@ dist\win-x64\
   не планируется — распространение только портативное.
 
 Полный список — в [`docs/known-limitations.md`](./docs/known-limitations.md).
-Актуальный список задач — в [`roadmap.md`](./roadmap.md).
 
 ## Лицензия
 
