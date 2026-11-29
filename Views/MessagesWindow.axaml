@@ -1,0 +1,64 @@
+<local:BaseDialog xmlns="https://github.com/avaloniaui"
+                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                  xmlns:local="using:tdg_dash_studio.Views.Components"
+                  xmlns:vm="using:tdg_dash_studio.ViewModels"
+                  xmlns:models="using:tdg_dash_studio.Models"
+                  x:Class="tdg_dash_studio.Views.MessagesWindow"
+                  x:DataType="vm:MainViewModel"
+                  Title="Сообщения"
+                  Width="620"
+                  Height="500">
+    <Grid Margin="16" RowDefinitions="Auto,*,Auto">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,0,0,8">
+            <TextBlock Text="Журнал сообщений"
+                       Foreground="{DynamicResource UiTextPrimary}"
+                       FontWeight="Bold"
+                       FontSize="14"
+                       VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1"
+                       Text="{Binding NotificationHistory.Count, StringFormat='Всего: {0}'}"
+                       Foreground="{DynamicResource UiTextSecondary}"
+                       FontSize="11"
+                       VerticalAlignment="Center"/>
+            <Button Grid.Column="2"
+                    Content="Очистить"
+                    Click="OnClearClick"/>
+        </Grid>
+
+        <ListBox Grid.Row="1"
+                 ItemsSource="{Binding NotificationHistory}"
+                 Background="{DynamicResource UiSurfaceBackground}"
+                 BorderBrush="{DynamicResource UiBorder}">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="models:Notification">
+                    <Grid ColumnDefinitions="64,22,*" ColumnSpacing="6" Margin="4,2">
+                        <TextBlock Text="{Binding TimeText}"
+                                   Foreground="{DynamicResource UiTextMuted}"
+                                   FontSize="10"
+                                   VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding SeverityGlyph}"
+                                   Foreground="{Binding SeverityColor}"
+                                   FontSize="14"
+                                   FontWeight="Bold"
+                                   VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="2"
+                                   Text="{Binding Message}"
+                                   Foreground="{DynamicResource UiTextPrimary}"
+                                   FontSize="11"
+                                   TextWrapping="Wrap"
+                                   VerticalAlignment="Center"/>
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <Button Grid.Row="2"
+                Content="Закрыть"
+                Width="100"
+                HorizontalAlignment="Right"
+                Margin="0,8,0,0"
+                Click="OnCloseClick"
+                IsCancel="True"/>
+    </Grid>
+</local:BaseDialog>

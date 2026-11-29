@@ -3,15 +3,15 @@
 // ============================================================================
 // Генерация нативного текста логики для блока после GREND;.
 // Генерируются назначения DASH_*, строки CAN, AXIS, CONVERT,
-// COMPARE, AND/OR/NOT, CHECK_BIT и логгера. Строки TIM и COUNTER
-// появятся вместе с этими нодами.
-// 
+// COMPARE, AND/OR/NOT, CHECK_BIT, TIM, COUNTER и логгера.
+//
 // Автор: Likus
-// 15.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using tdg_dash_studio.Models;
@@ -22,7 +22,7 @@ namespace tdg_dash_studio.Services.Export
     /// <summary>
     /// Собирает строки логики и отладочный текст графа.
     /// </summary>
-    public static class LogicTextGenerator
+    public static partial class LogicTextGenerator
     {
         /// <summary>
         /// Строки, которые вставляются в scr.txt после GREND;.
@@ -63,6 +63,8 @@ namespace tdg_dash_studio.Services.Export
             var exportedAxes = new HashSet<int>();
             var exportedConverts = new HashSet<int>();
             var exportedGates = new HashSet<(LogicNodeKind, int)>();
+            var exportedTimers = new HashSet<int>();
+            var exportedCounters = new HashSet<int>();
             bool loggerSetupExported = false;
             bool wifiExported = false;
 
@@ -82,6 +84,12 @@ namespace tdg_dash_studio.Services.Export
                              : 0)
                          .ThenBy(node => GateCatalog.IsGateKind(node.Kind)
                              ? LogicState.GetGateNumber(node)
+                             : 0)
+                         .ThenBy(node => node.Kind == LogicNodeKind.Timer
+                             ? LogicState.GetTimerNumber(node)
+                             : 0)
+                         .ThenBy(node => node.Kind == LogicNodeKind.Counter
+                             ? LogicState.GetCounterNumber(node)
                              : 0)
                          .ThenBy(node => node.Title, StringComparer.OrdinalIgnoreCase))
             {
@@ -125,6 +133,36 @@ namespace tdg_dash_studio.Services.Export
 
                     exportedGates.Add(key);
                     lines.Add(WithDisplayName(gateLine, node));
+                    continue;
+                }
+
+                if (node.Kind == LogicNodeKind.Timer)
+                {
+                    int number = LogicState.GetTimerNumber(node);
+                    if (exportedTimers.Contains(number))
+                        continue;
+
+                    string? timerLine = BuildTimerLine(logic, node);
+                    if (timerLine is null)
+                        continue;
+
+                    exportedTimers.Add(number);
+                    lines.Add(WithDisplayName(timerLine, node));
+                    continue;
+                }
+
+                if (node.Kind == LogicNodeKind.Counter)
+                {
+                    int number = LogicState.GetCounterNumber(node);
+                    if (exportedCounters.Contains(number))
+                        continue;
+
+                    string? counterLine = BuildCounterLine(logic, node);
+                    if (counterLine is null)
+                        continue;
+
+                    exportedCounters.Add(number);
+                    lines.Add(WithDisplayName(counterLine, node));
                     continue;
                 }
 
@@ -311,6 +349,14 @@ namespace tdg_dash_studio.Services.Export
             LogicNodeKind.LoggerSetup => BuildLoggerSetupLine(logic, node),
             LogicNodeKind.LoggerItem => BuildLoggerItemLine(logic, node),
             LogicNodeKind.Wifi => WifiCatalog.FormatLine(node),
+            LogicNodeKind.CanStream => BuildCanStreamLine(logic, node),
+            LogicNodeKind.Can1Out or LogicNodeKind.Can2Out =>
+                BuildCanOutLine(logic, node),
+            LogicNodeKind.Peak => BuildPeakLine(logic, node),
+            LogicNodeKind.Math => BuildMathLine(node),
+            LogicNodeKind.Memory => BuildMemoryLine(logic, node),
+            LogicNodeKind.Led => BuildLedLine(logic, node),
+            LogicNodeKind.TvSetup => BuildTvSetupLine(logic, node),
             _ => null
         };
 
@@ -376,6 +422,77 @@ namespace tdg_dash_studio.Services.Export
                 return $"{name}={string.Join("|", binding.Inputs)};";
 
             return $"{name}={binding.Inputs.FirstOrDefault()};";
+        }
+
+        /// <summary>
+        /// Строка таймера TIM.N.
+        /// </summary>
+        private static string? BuildTimerLine(
+            LogicState logic,
+            LogicNode node)
+        {
+            string? enable = logic.GetInputExpression(
+                node,
+                LogicState.EnablePortId);
+
+            if (enable is null)
+                return null;
+
+            string hi = GetTimerDuration(node, TimerCatalog.HighKey, TimerCatalog.DefaultHigh);
+            string lo = GetTimerDuration(node, TimerCatalog.LowKey, TimerCatalog.DefaultLow);
+
+            return $"{LogicState.GetSourceExpression(node)}=" +
+                   $"HI:{hi}|LO:{lo}|ENABLE:{enable};";
+        }
+
+        private static string GetTimerDuration(LogicNode node, string key, string fallback)
+        {
+            string value = TimerCatalog.GetValue(node, key, fallback);
+
+            return TimerCatalog.TryNormalizeDuration(value, out string normalized)
+                ? normalized
+                : fallback;
+        }
+
+        /// <summary>
+        /// Строка счётчика COUNTER.N.
+        /// </summary>
+        private static string? BuildCounterLine(
+            LogicState logic,
+            LogicNode node)
+        {
+            string? up = logic.GetInputExpression(node, LogicState.UpPortId);
+            if (up is null)
+                return null;
+
+            string down = logic.GetInputExpression(node, LogicState.DownPortId) ?? "NULL";
+            string reset = logic.GetInputExpression(node, LogicState.ResetPortId) ?? "NULL";
+
+            int def = CounterCatalog.GetInt(
+                node,
+                CounterCatalog.DefaultKey,
+                CounterCatalog.DefaultValue);
+            int min = CounterCatalog.GetInt(
+                node,
+                CounterCatalog.MinKey,
+                CounterCatalog.DefaultMin);
+            int max = CounterCatalog.GetInt(
+                node,
+                CounterCatalog.MaxKey,
+                CounterCatalog.DefaultMax);
+
+            string line =
+                $"{LogicState.GetSourceExpression(node)}=" +
+                $"UP:{up}|DOWN_F:{down}|RESET_F:{reset}|" +
+                $"DEF:{def.ToString(CultureInfo.InvariantCulture)}|" +
+                $"MIN:{min.ToString(CultureInfo.InvariantCulture)}|" +
+                $"MAX:{max.ToString(CultureInfo.InvariantCulture)}|" +
+                $"TYPE:{CounterCatalog.GetType(node)}";
+
+            if (CounterCatalog.GetRemember(node))
+                line += "|REMEMBER:1";
+
+            return line + ";";
         }
 
         /// <summary>

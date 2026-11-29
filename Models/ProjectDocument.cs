@@ -5,13 +5,11 @@
 // Не содержат бизнес-логики, используются исключительно для сохранения/загрузки.
 // 
 // Автор: Likus
-// 07.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System.Collections.Generic;
-using System.Text.Json.Serialization;
 using tdg_dash_studio.Models.Logic;
-using tdg_dash_studio.Models.Serialization;
 
 namespace tdg_dash_studio.Models
 {
@@ -31,6 +29,11 @@ namespace tdg_dash_studio.Models
         public CanvasSettings? Canvas { get; set; }
 
         /// <summary>
+        /// Заставка панели. Хранится в проекте отдельно от библиотеки ресурсов.
+        /// </summary>
+        public ProjectSplash? Splash { get; set; }
+
+        /// <summary>
         /// Библиотека ресурсов проекта (изображения, цвета, шрифты).
         /// </summary>
         public ProjectAssets? Assets { get; set; }
@@ -38,8 +41,8 @@ namespace tdg_dash_studio.Models
         /// <summary>
         /// Плоский список всех элементов на всех страницах.
         /// Страница элемента определяется его свойством Page.
+        /// Конвертер списка регистрируется в <see cref="ProjectJsonSerializer"/>.
         /// </summary>
-        [JsonConverter(typeof(ElementListJsonConverter))]
         public List<Element>? Elements { get; set; }
 
         /// <summary>
@@ -96,5 +99,21 @@ namespace tdg_dash_studio.Models
         /// Высота холста в пикселях.
         /// </summary>
         public int Height { get; set; }
+    }
+
+    /// <summary>
+    /// Заставка панели, сохранённая вместе с проектом.
+    /// </summary>
+    public class ProjectSplash
+    {
+        /// <summary>
+        /// Исходное имя файла для отображения в редакторе.
+        /// </summary>
+        public string? FileName { get; set; }
+
+        /// <summary>
+        /// Путь к PNG внутри архива проекта.
+        /// </summary>
+        public string? RelativePath { get; set; }
     }
 }

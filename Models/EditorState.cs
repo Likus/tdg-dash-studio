@@ -5,13 +5,14 @@
 // Отвечает за фильтрацию, сортировку и групповые операции с элементами.
 // 
 // Автор: Likus
-// 14.11.2026
+// 26.11.2026
 // ============================================================================
 
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Linq;
 
 namespace tdg_dash_studio.Models
@@ -47,6 +48,13 @@ namespace tdg_dash_studio.Models
         public event NotifyCollectionChangedEventHandler? ElementsCollectionChanged;
 
         /// <summary>
+        /// Событие изменения свойства любого элемента. EditorState сам
+        /// подписывается на элементы, чтобы потребителям не приходилось
+        /// слушать каждый объект.
+        /// </summary>
+        public event EventHandler<ElementChangedEventArgs>? ElementChanged;
+
+        /// <summary>
         /// Возвращает элементы, принадлежащие указанной странице.
         /// </summary>
         /// <param name="pageNumber">Номер страницы (1-10).</param>
@@ -68,6 +76,7 @@ namespace tdg_dash_studio.Models
         /// </summary>
         public void AddElement(Element element)
         {
+            element.PropertyChanged += OnElementPropertyChanged;
             _elements.Add(element);
         }
 
@@ -76,6 +85,7 @@ namespace tdg_dash_studio.Models
         /// </summary>
         public void RemoveElement(Element element)
         {
+            element.PropertyChanged -= OnElementPropertyChanged;
             _elements.Remove(element);
         }
 
@@ -90,11 +100,22 @@ namespace tdg_dash_studio.Models
             ElementsCollectionChanged?.Invoke(this, e);
         }
 
+        private void OnElementPropertyChanged(
+            object? sender,
+            PropertyChangedEventArgs e)
+        {
+            if (sender is Element element)
+                ElementChanged?.Invoke(this, new ElementChangedEventArgs(element, e.PropertyName));
+        }
+
         /// <summary>
         /// Очищает все элементы и сбрасывает текущую страницу.
         /// </summary>
         public void Clear()
         {
+            foreach (var element in _elements)
+                element.PropertyChanged -= OnElementPropertyChanged;
+
             _elements.Clear();
             CurrentPage = 1;
         }

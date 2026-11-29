@@ -4,7 +4,7 @@
 // Перевод якоря элемента в прямоугольник на холсте.
 // 
 // Автор: Likus
-// 14.11.2026
+// 29.11.2026
 // ============================================================================
 
 using System;
@@ -22,6 +22,12 @@ namespace tdg_dash_studio.Models
         /// </summary>
         public static Rect GetBounds(Element element)
         {
+            // У BAR_T X/Y — начало хода центра картинки. Рамка элемента
+            // охватывает полный ход: половину картинки до X/Y и половину
+            // после конца диапазона.
+            if (element is BarTElement barT)
+                return GetBarTBounds(barT);
+
             // У BAR_S X/Y — центр, а Width/Height — нативные W/H:
             // толщина и радиус (внешний для C) или длина. Поэтому
             // габариты считаются отдельно.
@@ -60,11 +66,37 @@ namespace tdg_dash_studio.Models
         }
 
         /// <summary>
-        /// Габариты TICKS: центр шкалы плюс выступы изображений делений.
+        /// Габариты BAR_T: полный ход маркера плюс половина картинки
+        /// с каждой стороны, потому что центр картинки стоит на значении.
+        /// </summary>
+        private static Rect GetBarTBounds(BarTElement barT)
+        {
+            var (imageWidth, imageHeight) = barT.GetImageBounds();
+
+            if (imageWidth <= 0 || imageHeight <= 0)
+                return new Rect(barT.X, barT.Y, barT.Width, barT.Height);
+
+            return barT.Orientation == BarOrientation.Horizontal
+                ? new Rect(
+                    barT.X - imageWidth / 2.0,
+                    barT.Y,
+                    barT.Width,
+                    barT.Height)
+                : new Rect(
+                    barT.X,
+                    barT.Y - imageHeight / 2.0,
+                    barT.Width,
+                    barT.Height);
+        }
+
+        /// <summary>
+        /// Габариты TICKS: для круговой — центр и радиус; для H/V —
+        /// первая картинка в X/Y, последняя со сдвигом LAST-FIRST пикселей.
         /// </summary>
         private static Rect GetTicksBounds(TicksElement ticks)
         {
             double radius = Math.Max(1, ticks.Yc);
+            double span = ticks.LastValue - ticks.FirstValue;
             double imageWidth = ticks.ImageWidth > 0 ? ticks.ImageWidth : 16;
             double imageHeight = ticks.ImageHeight > 0 ? ticks.ImageHeight : 16;
 
@@ -75,16 +107,16 @@ namespace tdg_dash_studio.Models
                     radius + 1.0),
 
                 BarType.Horizontal => new Rect(
-                    ticks.X - radius - imageWidth / 2.0,
-                    ticks.Y - imageHeight / 2.0,
-                    radius * 2.0 + imageWidth,
+                    Math.Min(ticks.X, ticks.X + span) - imageWidth / 2.0,
+                    ticks.Y,
+                    Math.Abs(span) + imageWidth,
                     imageHeight),
 
                 _ => new Rect(
-                    ticks.X - imageHeight / 2.0,
-                    ticks.Y - radius - imageWidth / 2.0,
-                    imageHeight,
-                    radius * 2.0 + imageWidth)
+                    ticks.X,
+                    Math.Min(ticks.Y, ticks.Y + span) - imageHeight / 2.0,
+                    imageWidth,
+                    Math.Abs(span) + imageHeight)
             };
         }
 

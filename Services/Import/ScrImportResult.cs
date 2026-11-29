@@ -5,7 +5,7 @@
 // Импорт всегда создаёт новый проект, а не вливает данные в текущий.
 // 
 // Автор: Likus
-// 14.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System.Collections.Generic;
@@ -40,6 +40,12 @@ namespace tdg_dash_studio.Services.Import
 
         /// <summary>Импортированный граф логики и CAN.</summary>
         public LogicGraphDocument? Logic { get; set; }
+
+        /// <summary>Имя файла заставки, найденного рядом с scr.txt.</summary>
+        public string? SplashFileName { get; set; }
+
+        /// <summary>Путь к заставке внутри рабочей папки проекта.</summary>
+        public string? SplashRelativePath { get; set; }
 
         /// <summary>Сообщения парсера и маппинга.</summary>
         public List<ScrDiagnostic> Diagnostics { get; } = new();

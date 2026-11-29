@@ -41,6 +41,9 @@ ScaffoldingReadMe.txt
 ~$*
 *~
 CodeCoverage/
+ui.layout.json
+session.json
+template.tdgds
 
 # MSBuild Binary and Structured Log
 *.binlog
@@ -53,5 +56,3 @@ CodeCoverage/
 *.VisualState.xml
 TestResult.xml
 nunit-*.xml
-
-Assets/

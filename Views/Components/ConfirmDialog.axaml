@@ -4,32 +4,32 @@
         x:Class="tdg_dash_studio.Views.Components.ConfirmDialog"
         Title="Подтверждение"
         Width="400" Height="200">
-    
+
     <Grid RowDefinitions="*,Auto">
-        
-        <TextBlock Name="MessageTextBlock" 
+
+        <TextBlock Name="MessageTextBlock"
                    Grid.Row="0"
                    Text="Вы уверены?"
-                   Foreground="White"
+                   Foreground="{DynamicResource UiTextPrimary}"
                    TextWrapping="Wrap"
                    VerticalAlignment="Center"
                    HorizontalAlignment="Center"
                    Margin="0,0,0,20"/>
-        
-        <StackPanel Grid.Row="1" 
-                    Orientation="Horizontal" 
+
+        <StackPanel Grid.Row="1"
+                    Orientation="Horizontal"
                     HorizontalAlignment="Right"
                     Spacing="10">
-            <Button Name="NoButton" 
-                    Content="Нет" 
-                    Width="100" 
+            <Button Name="NoButton"
+                    Content="Нет"
+                    Width="100"
                     Click="NoButton_Click"/>
-            <Button Name="YesButton" 
-                    Content="Да" 
-                    Width="100" 
+            <Button Name="YesButton"
+                    Content="Да"
+                    Width="100"
                     Click="YesButton_Click"/>
         </StackPanel>
-        
+
     </Grid>
-    
+
 </components:BaseDialog>

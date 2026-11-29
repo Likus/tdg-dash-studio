@@ -4,7 +4,7 @@
 // Запекание изображений: масштабирование, поворот и обрезка по холсту.
 // 
 // Автор: Likus
-// 07.11.2026
+// 29.11.2026
 // ============================================================================
 
 using System;
@@ -147,6 +147,14 @@ namespace tdg_dash_studio.Services.Baking
         private readonly object _cacheLock = new();
 
         /// <summary>
+        /// Качественная фильтрация при повороте и масштабировании.
+        /// Без неё Skia использует ближайший пиксель, и края текста
+        /// после поворота выглядят рваными.
+        /// </summary>
+        private static readonly SKSamplingOptions HighQualitySampling =
+            new(SKCubicResampler.Mitchell);
+
+        /// <summary>
         /// Запекает изображение под размеры и угол элемента.
         /// </summary>
         /// <param name="sourcePath">Путь к исходному изображению.</param>
@@ -260,10 +268,20 @@ namespace tdg_dash_studio.Services.Baking
             canvas.Translate((float)-minX, (float)-minY);
             canvas.Translate((float)pivotX, (float)pivotY);
             canvas.RotateDegrees((float)normalizedRotation);
+            canvas.Translate((float)-pivotX, (float)-pivotY);
             canvas.Scale(
                 targetWidth / (float)source.Width,
                 targetHeight / (float)source.Height);
-            canvas.DrawBitmap(source, 0, 0);
+
+            using (var sourceImage = SKImage.FromBitmap(source))
+            {
+                canvas.DrawImage(
+                    sourceImage,
+                    0,
+                    0,
+                    HighQualitySampling,
+                    null);
+            }
 
             using var image = surface.Snapshot();
             using var data = image.Encode(SKEncodedImageFormat.Png, 100);
@@ -373,7 +391,8 @@ namespace tdg_dash_studio.Services.Baking
             double height,
             double rotation = 0,
             string? cacheId = null,
-            bool cropToCanvas = true)
+            bool cropToCanvas = true,
+            int supersample = 1)
         {
             if (source is null)
                 throw new ArgumentNullException(nameof(source));
@@ -384,6 +403,7 @@ namespace tdg_dash_studio.Services.Baking
             int targetWidth = Math.Max(1, (int)Math.Round(width));
             int targetHeight = Math.Max(1, (int)Math.Round(height));
             double normalizedRotation = NormalizeRotation(rotation);
+            supersample = Math.Clamp(supersample, 1, 4);
 
             var (boundsWidth, boundsHeight) = GetBoundingBox(
                 targetWidth,
@@ -443,7 +463,8 @@ namespace tdg_dash_studio.Services.Baking
                     bakedX,
                     bakedY,
                     outputWidth,
-                    outputHeight);
+                    outputHeight,
+                    supersample);
 
             if (key is not null)
             {
@@ -454,29 +475,65 @@ namespace tdg_dash_studio.Services.Baking
                 }
             }
 
+            int renderWidth = outputWidth * supersample;
+            int renderHeight = outputHeight * supersample;
+
             using var surface = SKSurface.Create(new SKImageInfo(
-                outputWidth,
-                outputHeight,
+                renderWidth,
+                renderHeight,
                 SKColorType.Rgba8888,
                 SKAlphaType.Premul));
 
             var canvas = surface.Canvas;
             canvas.Clear(SKColors.Transparent);
+            canvas.Scale(supersample);
 
             canvas.Translate(-cropOffsetX, -cropOffsetY);
             canvas.Translate(boundsWidth / 2f, boundsHeight / 2f);
             canvas.RotateDegrees((float)normalizedRotation);
             canvas.Scale(targetWidth / (float)source.Width, targetHeight / (float)source.Height);
             canvas.Translate(-source.Width / 2f, -source.Height / 2f);
-            canvas.DrawBitmap(source, 0, 0);
+
+            using (var sourceImage = SKImage.FromBitmap(source))
+            {
+                canvas.DrawImage(
+                    sourceImage,
+                    0,
+                    0,
+                    HighQualitySampling,
+                    null);
+            }
 
             using var image = surface.Snapshot();
-            using var data = image.Encode(SKEncodedImageFormat.Png, 100);
-            if (data is null)
-                throw new InvalidOperationException("Не удалось закодировать PNG.");
+            byte[] pngData;
+
+            if (supersample == 1)
+            {
+                using var data = image.Encode(SKEncodedImageFormat.Png, 100)
+                    ?? throw new InvalidOperationException("Не удалось закодировать PNG.");
+                pngData = data.ToArray();
+            }
+            else
+            {
+                using var fullBitmap = SKBitmap.FromImage(image)
+                    ?? throw new InvalidOperationException("Не удалось создать растр для сглаживания.");
+                using var resized = fullBitmap.Resize(
+                        new SKImageInfo(
+                            outputWidth,
+                            outputHeight,
+                            SKColorType.Rgba8888,
+                            SKAlphaType.Premul),
+                        HighQualitySampling)
+                    ?? throw new InvalidOperationException("Не удалось уменьшить сглаженный растр.");
+
+                using var resizedImage = SKImage.FromBitmap(resized);
+                using var data = resizedImage.Encode(SKEncodedImageFormat.Png, 100)
+                    ?? throw new InvalidOperationException("Не удалось закодировать PNG.");
+                pngData = data.ToArray();
+            }
 
             var result = new BakedImage(
-                data.ToArray(),
+                pngData,
                 outputWidth,
                 outputHeight,
                 bakedX,
@@ -559,10 +616,12 @@ namespace tdg_dash_studio.Services.Baking
             int x,
             int y,
             int outputWidth,
-            int outputHeight)
+            int outputHeight,
+            int supersample)
         {
             string raw =
-                $"{source}|{width}x{height}|{rotation:0.###}|{x},{y}|{outputWidth}x{outputHeight}";
+                $"{source}|{width}x{height}|{rotation:0.###}|{x},{y}|" +
+                $"{outputWidth}x{outputHeight}|ss{supersample}";
             byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(raw));
             return Convert.ToHexString(hash).ToLowerInvariant();
         }

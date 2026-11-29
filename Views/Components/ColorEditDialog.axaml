@@ -1,0 +1,58 @@
+<local:BaseDialog xmlns="https://github.com/avaloniaui"
+                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                  xmlns:local="using:tdg_dash_studio.Views.Components"
+                  x:Class="tdg_dash_studio.Views.Components.ColorEditDialog"
+                  Title="Свойства цвета"
+                  Width="470"
+                  SizeToContent="Height">
+    <StackPanel Margin="24" Spacing="12">
+        <Grid ColumnDefinitions="80,*" ColumnSpacing="8">
+            <TextBlock Text="Имя" Foreground="{DynamicResource UiTextSecondary}" FontSize="11" VerticalAlignment="Center"/>
+            <TextBox x:Name="NameBox" Grid.Column="1"/>
+        </Grid>
+
+        <Grid ColumnDefinitions="80,*" ColumnSpacing="8">
+            <TextBlock Text="HEX" Foreground="{DynamicResource UiTextSecondary}" FontSize="11" VerticalAlignment="Center"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                <TextBox x:Name="HexBox" Width="220"/>
+                <Border x:Name="Preview"
+                        Width="28"
+                        Height="28"
+                        CornerRadius="4"
+                        BorderBrush="{DynamicResource UiBorder}"
+                        BorderThickness="1"
+                        Background="Transparent"/>
+            </StackPanel>
+        </Grid>
+
+        <TextBlock Text="Палитра"
+                   Foreground="{DynamicResource UiTextSecondary}"
+                   FontSize="11"/>
+
+        <WrapPanel x:Name="PalettePanel"
+                   Orientation="Horizontal"
+                   MaxWidth="420"/>
+
+        <TextBlock x:Name="UsageText"
+                   Foreground="{DynamicResource UiTextSecondary}"
+                   FontSize="10"
+                   Margin="0,2,0,0"/>
+
+        <TextBlock x:Name="ErrorText"
+                   Foreground="#E06C6C"
+                   FontSize="10"
+                   IsVisible="False"/>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button x:Name="ApplyButton"
+                    Content="Применить"
+                    Width="110"
+                    Click="OnApplyClick"
+                    IsDefault="True"/>
+            <Button Content="Отмена"
+                    Width="90"
+                    Click="OnCancelClick"
+                    IsCancel="True"/>
+        </StackPanel>
+    </StackPanel>
+</local:BaseDialog>

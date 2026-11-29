@@ -10,20 +10,20 @@
         <TextBlock Name="HeaderTextBlock"
                    Grid.Row="0"
                    Text="Экспорт"
-                   Foreground="White"
+                   Foreground="{DynamicResource UiTextPrimary}"
                    FontSize="16"
                    FontWeight="Bold"
                    TextWrapping="Wrap"
                    Margin="0,0,0,12"/>
 
         <Border Grid.Row="1"
-                Background="#1E1E1E"
+                Background="{DynamicResource UiSurfaceBackground}"
                 CornerRadius="4"
                 Padding="12">
             <ScrollViewer>
                 <TextBlock Name="MessageTextBlock"
                            Text=""
-                           Foreground="#DDDDDD"
+                           Foreground="{DynamicResource UiTextPrimary}"
                            TextWrapping="Wrap"
                            FontFamily="Consolas"/>
             </ScrollViewer>

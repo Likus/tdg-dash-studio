@@ -8,7 +8,7 @@
 // и работает с коллекцией, привязанной к UI.
 // 
 // Автор: Likus
-// 15.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -27,6 +27,7 @@ namespace tdg_dash_studio.Services
         private static readonly TimeSpan FadeOutDuration = TimeSpan.FromMilliseconds(300);
 
         private readonly ObservableCollection<Notification> _notifications = new();
+        private readonly ObservableCollection<Notification> _history = new();
         private readonly Dictionary<string, NotificationTimers> _timers = new();
         private bool _isDisposed;
 
@@ -34,6 +35,11 @@ namespace tdg_dash_studio.Services
         /// Коллекция активных уведомлений. Только для чтения извне.
         /// </summary>
         public ObservableCollection<Notification> Notifications => _notifications;
+
+        /// <summary>
+        /// Журнал сообщений: новые сверху, старые остаются после закрытия тоста.
+        /// </summary>
+        public ObservableCollection<Notification> History => _history;
 
         public void ShowInfo(string message)
             => Show(message, NotificationType.Info, TimeSpan.FromSeconds(3));
@@ -96,6 +102,11 @@ namespace tdg_dash_studio.Services
                 StartedAt = DateTime.UtcNow
             };
             _notifications.Add(notification);
+            _history.Insert(0, notification);
+
+            if (_history.Count > 200)
+                _history.RemoveAt(_history.Count - 1);
+
             lifetime.Start();
         }
 
@@ -163,6 +174,15 @@ namespace tdg_dash_studio.Services
             _notifications.Remove(notification);
         }
 
+        /// <summary>
+        /// Очищает журнал сообщений.
+        /// </summary>
+        public void ClearHistory()
+        {
+            if (!_isDisposed)
+                _history.Clear();
+        }
+
         public void Dispose()
         {
             if (_isDisposed) return;
@@ -176,6 +196,7 @@ namespace tdg_dash_studio.Services
 
             _timers.Clear();
             _notifications.Clear();
+            _history.Clear();
         }
 
         /// <summary>

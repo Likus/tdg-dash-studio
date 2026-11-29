@@ -2,9 +2,9 @@
 // LogicEnums.cs
 // ============================================================================
 // Перечисления для графа логики.
-// 
+//
 // Автор: Likus
-// 15.11.2026
+// 28.11.2026
 // ============================================================================
 
 namespace tdg_dash_studio.Models.Logic
@@ -91,7 +91,37 @@ namespace tdg_dash_studio.Models.Logic
         Laptime = 29,
 
         /// <summary>Настройка Wi-Fi WIFI_SETUP.</summary>
-        Wifi = 30
+        Wifi = 30,
+
+        /// <summary>Таймер TIM.N.</summary>
+        Timer = 31,
+
+        /// <summary>Счётчик COUNTER.N.</summary>
+        Counter = 32,
+
+        /// <summary>Сборка битов в пакет CAN_STREAM.N.</summary>
+        CanStream = 33,
+
+        /// <summary>Отправка пакета CAN1_OUT.N.</summary>
+        Can1Out = 34,
+
+        /// <summary>Отправка пакета CAN2_OUT.N.</summary>
+        Can2Out = 35,
+
+        /// <summary>Пик сигнала PEAK.N.</summary>
+        Peak = 36,
+
+        /// <summary>Выражение MATH.N.</summary>
+        Math = 37,
+
+        /// <summary>Память значения MEMORY.N.</summary>
+        Memory = 38,
+
+        /// <summary>Светодиод LED.N.</summary>
+        Led = 39,
+
+        /// <summary>Настройка видео TV_SETUP.</summary>
+        TvSetup = 40
     }
 
     /// <summary>

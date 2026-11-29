@@ -4,7 +4,7 @@
 // Запись нативного растрового шрифта Dash7 (.fon).
 // 
 // Автор: Likus
-// 05.11.2026
+// 17.11.2026
 // ============================================================================
 
 using System;
@@ -128,16 +128,12 @@ namespace tdg_dash_studio.Services.Fonts
             if (copyLength > 0)
                 Array.Copy(glyph.Data, data, copyLength);
 
-            int length = data.Length;
-            while (length > 1 && data[length - 1] == 0)
-                length--;
-
-            if (length == data.Length)
-                return data;
-
-            var trimmed = new byte[length];
-            Array.Copy(data, trimmed, length);
-            return trimmed;
+            // Хвостовые нули не обрезаются. Панель читает stride × height
+            // байт на глиф; если данных меньше, в нижние строки попадают
+            // пиксели следующего глифа — на экране это выглядит как
+            // отдельные точки под буквами. Оригинальный FontGen тоже
+            // обрезает максимум один пустой байт, а мы писали полный размер.
+            return data;
         }
 
         private readonly record struct PreparedGlyph(

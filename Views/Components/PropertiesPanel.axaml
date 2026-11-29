@@ -3,78 +3,76 @@
              xmlns:vm="using:tdg_dash_studio.ViewModels"
              xmlns:models="using:tdg_dash_studio.Models"
              x:Class="tdg_dash_studio.Views.Components.PropertiesPanel"
-             x:DataType="vm:MainViewModel"
+             x:DataType="vm:PropertiesViewModel"
              Focusable="True">
-    
     <ScrollViewer Padding="8">
         <Grid>
             <TextBlock x:Name="NoSelectionMessage"
                     Text="Элемент не выбран"
-                    Foreground="#888888"
+                    Foreground="{DynamicResource UiTextMuted}"
                     VerticalAlignment="Center"
                     HorizontalAlignment="Center"/>
-            
-            <StackPanel x:Name="FieldsPanel" Spacing="12">
-                
-                <TextBlock Text="Свойства элемента" FontWeight="Bold" Foreground="White" FontSize="14"/>
-                
-                <StackPanel Spacing="4">
-                    <TextBlock Text="Имя" Foreground="#AAAAAA" FontSize="12"/>
-                    <TextBox x:Name="NameBox" 
-                            Background="#1E1E1E" 
-                            Foreground="White" 
-                            BorderBrush="#3F3F46"/>
-                </StackPanel>
 
+            <StackPanel x:Name="FieldsPanel" Spacing="12">
+
+                <TextBlock Text="Свойства элемента" FontWeight="Bold" Foreground="{DynamicResource UiTextPrimary}" FontSize="14"/>
+
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Имя" Foreground="{DynamicResource UiTextSecondary}" FontSize="12"/>
+                    <TextBox x:Name="NameBox"
+                            Background="{DynamicResource UiSurfaceBackground}"
+                            Foreground="{DynamicResource UiTextPrimary}"
+                            BorderBrush="{DynamicResource UiBorder}"/>
+                </StackPanel>
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                     <StackPanel Grid.Column="0" Spacing="4">
-                        <TextBlock Text="X" Foreground="#AAAAAA" FontSize="12"/>
-                        <TextBox x:Name="XBox" 
-                                Background="#1E1E1E" 
-                                Foreground="White" 
-                                BorderBrush="#3F3F46"
+                        <TextBlock Text="X" Foreground="{DynamicResource UiTextSecondary}" FontSize="12"/>
+                        <TextBox x:Name="XBox"
+                                Background="{DynamicResource UiSurfaceBackground}"
+                                Foreground="{DynamicResource UiTextPrimary}"
+                                BorderBrush="{DynamicResource UiBorder}"
                                 TextAlignment="Right"/>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Spacing="4">
-                        <TextBlock Text="Y" Foreground="#AAAAAA" FontSize="12"/>
-                        <TextBox x:Name="YBox" 
-                                Background="#1E1E1E" 
-                                Foreground="White" 
-                                BorderBrush="#3F3F46"
+                        <TextBlock Text="Y" Foreground="{DynamicResource UiTextSecondary}" FontSize="12"/>
+                        <TextBox x:Name="YBox"
+                                Background="{DynamicResource UiSurfaceBackground}"
+                                Foreground="{DynamicResource UiTextPrimary}"
+                                BorderBrush="{DynamicResource UiBorder}"
                                 TextAlignment="Right"/>
                     </StackPanel>
                 </Grid>
 
                 <Grid x:Name="SizePanel" ColumnDefinitions="*,*" ColumnSpacing="8">
                     <StackPanel Grid.Column="0" Spacing="4">
-                        <TextBlock Text="Ширина" Foreground="#AAAAAA" FontSize="12"/>
-                        <TextBox x:Name="WidthBox" 
-                                Background="#1E1E1E" 
-                                Foreground="White" 
-                                BorderBrush="#3F3F46"
+                        <TextBlock Text="Ширина" Foreground="{DynamicResource UiTextSecondary}" FontSize="12"/>
+                        <TextBox x:Name="WidthBox"
+                                Background="{DynamicResource UiSurfaceBackground}"
+                                Foreground="{DynamicResource UiTextPrimary}"
+                                BorderBrush="{DynamicResource UiBorder}"
                                 TextAlignment="Right"/>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Spacing="4">
-                        <TextBlock Text="Высота" Foreground="#AAAAAA" FontSize="12"/>
-                        <TextBox x:Name="HeightBox" 
-                                Background="#1E1E1E" 
-                                Foreground="White" 
-                                BorderBrush="#3F3F46"
+                        <TextBlock Text="Высота" Foreground="{DynamicResource UiTextSecondary}" FontSize="12"/>
+                        <TextBox x:Name="HeightBox"
+                                Background="{DynamicResource UiSurfaceBackground}"
+                                Foreground="{DynamicResource UiTextPrimary}"
+                                BorderBrush="{DynamicResource UiBorder}"
                                 TextAlignment="Right"/>
                     </StackPanel>
                 </Grid>
 
                 <StackPanel x:Name="RotationPanel" Spacing="4">
-                    <TextBlock x:Name="RotationLabel" Text="Поворот (°)" Foreground="#AAAAAA" FontSize="12"/>
-                    <TextBox x:Name="RotationBox" 
-                            Background="#1E1E1E" 
-                            Foreground="White" 
-                            BorderBrush="#3F3F46"
+                    <TextBlock x:Name="RotationLabel" Text="Поворот (°)" Foreground="{DynamicResource UiTextSecondary}" FontSize="12"/>
+                    <TextBox x:Name="RotationBox"
+                            Background="{DynamicResource UiSurfaceBackground}"
+                            Foreground="{DynamicResource UiTextPrimary}"
+                            BorderBrush="{DynamicResource UiBorder}"
                             TextAlignment="Right"/>
                 </StackPanel>
 
                 <StackPanel x:Name="TestInputPanel" Spacing="4" IsVisible="False">
-                    <TextBlock Text="Тестовое значение" Foreground="#AAAAAA" FontSize="12"/>
+                    <TextBlock Text="Тестовое значение" Foreground="{DynamicResource UiTextSecondary}" FontSize="12"/>
                     <Slider x:Name="TestInputSlider"
                             Minimum="0"
                             Maximum="100"
@@ -85,37 +83,36 @@
                             GotFocus="OnTestInputSliderGotFocus"
                             LostFocus="OnTestInputSliderLostFocus"/>
                     <TextBlock x:Name="TestInputValueText"
-                               Foreground="#888888"
+                               Foreground="{DynamicResource UiTextMuted}"
                                FontSize="11"
                                TextAlignment="Right"/>
                 </StackPanel>
-
                 <StackPanel Spacing="12" IsVisible="{Binding IsRectangleSelected}" Margin="0,16,0,0">
-                    <TextBlock Text="Заливка" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
-                    
+                    <TextBlock Text="Заливка" FontWeight="Bold" Foreground="{DynamicResource UiAccent}" FontSize="12"/>
+
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Режим" Foreground="#AAAAAA" FontSize="11"/>
-                        <ComboBox ItemsSource="{Binding FillModeOptions}" 
+                        <TextBlock Text="Режим" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
+                        <ComboBox ItemsSource="{Binding FillModeOptions}"
                                 SelectedIndex="{Binding SelectedFillModeIndex, Mode=TwoWay}"
-                                Background="#1E1E1E" 
-                                Foreground="White" 
-                                BorderBrush="#3F3F46"/>
+                                Background="{DynamicResource UiSurfaceBackground}"
+                                Foreground="{DynamicResource UiTextPrimary}"
+                                BorderBrush="{DynamicResource UiBorder}"/>
                     </StackPanel>
-                    
+
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Основной цвет" Foreground="#AAAAAA" FontSize="11"/>
-                        <ComboBox ItemsSource="{Binding Colors}" 
+                        <TextBlock Text="Основной цвет" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
+                        <ComboBox ItemsSource="{Binding Colors}"
                                 SelectedItem="{Binding SelectedFillColor, Mode=TwoWay}"
-                                Background="#1E1E1E" 
-                                Foreground="White" 
-                                BorderBrush="#3F3F46">
+                                Background="{DynamicResource UiSurfaceBackground}"
+                                Foreground="{DynamicResource UiTextPrimary}"
+                                BorderBrush="{DynamicResource UiBorder}">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Border Width="20" Height="20" 
-                                                Background="{Binding Brush}" 
-                                                BorderBrush="#3F3F46" 
-                                                BorderThickness="1" 
+                                        <Border Width="20" Height="20"
+                                                Background="{Binding Brush}"
+                                                BorderBrush="{DynamicResource UiBorder}"
+                                                BorderThickness="1"
                                                 CornerRadius="2"/>
                                         <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
                                     </StackPanel>
@@ -123,21 +120,21 @@
                             </ComboBox.ItemTemplate>
                         </ComboBox>
                     </StackPanel>
-                    
+
                     <StackPanel Spacing="4" IsVisible="{Binding IsGradientMode}">
-                        <TextBlock Text="Вторичный цвет" Foreground="#AAAAAA" FontSize="11"/>
-                        <ComboBox ItemsSource="{Binding Colors}" 
+                        <TextBlock Text="Вторичный цвет" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
+                        <ComboBox ItemsSource="{Binding Colors}"
                                 SelectedItem="{Binding SelectedSecondaryColor, Mode=TwoWay}"
-                                Background="#1E1E1E" 
-                                Foreground="White" 
-                                BorderBrush="#3F3F46">
+                                Background="{DynamicResource UiSurfaceBackground}"
+                                Foreground="{DynamicResource UiTextPrimary}"
+                                BorderBrush="{DynamicResource UiBorder}">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Border Width="20" Height="20" 
-                                                Background="{Binding Brush}" 
-                                                BorderBrush="#3F3F46" 
-                                                BorderThickness="1" 
+                                        <Border Width="20" Height="20"
+                                                Background="{Binding Brush}"
+                                                BorderBrush="{DynamicResource UiBorder}"
+                                                BorderThickness="1"
                                                 CornerRadius="2"/>
                                         <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
                                     </StackPanel>
@@ -146,71 +143,78 @@
                         </ComboBox>
                     </StackPanel>
                 </StackPanel>
-
                 <StackPanel Spacing="12" IsVisible="{Binding IsTextSelected}">
-                    <TextBlock Text="Свойства текста" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
+                    <TextBlock Text="Свойства текста" FontWeight="Bold" Foreground="{DynamicResource UiAccent}" FontSize="12"/>
 
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Текст" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Текст" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <TextBox x:Name="TextContentBox"
-                                 Background="#1E1E1E"
-                                 Foreground="White"
-                                 BorderBrush="#3F3F46"
+                                 Background="{DynamicResource UiSurfaceBackground}"
+                                 Foreground="{DynamicResource UiTextPrimary}"
+                                 BorderBrush="{DynamicResource UiBorder}"
                                  AcceptsReturn="True"
                                  TextWrapping="Wrap"
                                  MinHeight="48"/>
                     </StackPanel>
 
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Шрифт" Foreground="#AAAAAA" FontSize="11"/>
-                        <ComboBox ItemsSource="{Binding Fonts}"
-                                  SelectedItem="{Binding SelectedElementFont, Mode=TwoWay}"
-                                  Background="#1E1E1E"
-                                  Foreground="White"
-                                  BorderBrush="#3F3F46">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate x:DataType="models:FontAsset">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Image Source="{Binding PreviewImage}"
-                                               Width="28"
-                                               Height="22"
-                                               Stretch="Uniform"/>
-                                        <TextBlock Text="{Binding FileName}"
-                                                   Foreground="White"
-                                                   VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
+                        <TextBlock Text="Шрифт" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                            <ComboBox Grid.Column="0"
+                                      ItemsSource="{Binding Fonts}"
+                                      SelectedItem="{Binding SelectedElementFont, Mode=TwoWay}"
+                                      Background="{DynamicResource UiSurfaceBackground}"
+                                      Foreground="{DynamicResource UiTextPrimary}"
+                                      BorderBrush="{DynamicResource UiBorder}">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="models:FontAsset">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Image Source="{Binding PreviewImage}"
+                                                   Width="28"
+                                                   Height="22"
+                                                   Stretch="Uniform"/>
+                                            <TextBlock Text="{Binding FileName}"
+                                                       Foreground="{DynamicResource UiTextPrimary}"
+                                                       VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <Button Grid.Column="1"
+                                    Content="+"
+                                    Width="28"
+                                    Padding="0"
+                                    Click="OnAddFontClick"
+                                    ToolTip.Tip="Добавить шрифт"/>
+                        </Grid>
                     </StackPanel>
 
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Размер шрифта" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Размер шрифта" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <TextBox x:Name="FontSizeBox"
-                                 Background="#1E1E1E"
-                                 Foreground="White"
-                                 BorderBrush="#3F3F46"
+                                 Background="{DynamicResource UiSurfaceBackground}"
+                                 Foreground="{DynamicResource UiTextPrimary}"
+                                 BorderBrush="{DynamicResource UiBorder}"
                                  TextAlignment="Right"/>
                     </StackPanel>
-
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Цвет" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Цвет" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <ComboBox ItemsSource="{Binding Colors}"
                                   SelectedItem="{Binding SelectedElementColor, Mode=TwoWay}"
-                                  Background="#1E1E1E"
-                                  Foreground="White"
-                                  BorderBrush="#3F3F46">
+                                  Background="{DynamicResource UiSurfaceBackground}"
+                                  Foreground="{DynamicResource UiTextPrimary}"
+                                  BorderBrush="{DynamicResource UiBorder}">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="models:ColorAsset">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <Border Width="20"
                                                 Height="20"
                                                 Background="{Binding Brush}"
-                                                BorderBrush="#3F3F46"
+                                                BorderBrush="{DynamicResource UiBorder}"
                                                 BorderThickness="1"
                                                 CornerRadius="2"/>
                                         <TextBlock Text="{Binding Name}"
-                                                   Foreground="White"
+                                                   Foreground="{DynamicResource UiTextPrimary}"
                                                    VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </DataTemplate>
@@ -219,68 +223,76 @@
                     </StackPanel>
 
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Выравнивание" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Выравнивание" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <ComboBox ItemsSource="{Binding TextAlignmentOptions}"
                                   SelectedItem="{Binding SelectedElementTextAlignment, Mode=TwoWay}"
-                                  Background="#1E1E1E"
-                                  Foreground="White"
-                                  BorderBrush="#3F3F46"/>
+                                  Background="{DynamicResource UiSurfaceBackground}"
+                                  Foreground="{DynamicResource UiTextPrimary}"
+                                  BorderBrush="{DynamicResource UiBorder}"/>
                     </StackPanel>
                 </StackPanel>
 
                 <StackPanel Spacing="12" IsVisible="{Binding IsDigitSelected}">
-                    <TextBlock Text="Свойства цифр" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
+                    <TextBlock Text="Свойства цифр" FontWeight="Bold" Foreground="{DynamicResource UiAccent}" FontSize="12"/>
 
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Шрифт" Foreground="#AAAAAA" FontSize="11"/>
-                        <ComboBox ItemsSource="{Binding Fonts}"
-                                  SelectedItem="{Binding SelectedElementFont, Mode=TwoWay}"
-                                  Background="#1E1E1E"
-                                  Foreground="White"
-                                  BorderBrush="#3F3F46">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate x:DataType="models:FontAsset">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Image Source="{Binding PreviewImage}"
-                                               Width="28"
-                                               Height="22"
-                                               Stretch="Uniform"/>
-                                        <TextBlock Text="{Binding FileName}"
-                                                   Foreground="White"
-                                                   VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
+                        <TextBlock Text="Шрифт" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                            <ComboBox Grid.Column="0"
+                                      ItemsSource="{Binding Fonts}"
+                                      SelectedItem="{Binding SelectedElementFont, Mode=TwoWay}"
+                                      Background="{DynamicResource UiSurfaceBackground}"
+                                      Foreground="{DynamicResource UiTextPrimary}"
+                                      BorderBrush="{DynamicResource UiBorder}">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="models:FontAsset">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Image Source="{Binding PreviewImage}"
+                                                   Width="28"
+                                                   Height="22"
+                                                   Stretch="Uniform"/>
+                                            <TextBlock Text="{Binding FileName}"
+                                                       Foreground="{DynamicResource UiTextPrimary}"
+                                                       VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <Button Grid.Column="1"
+                                    Content="+"
+                                    Width="28"
+                                    Padding="0"
+                                    Click="OnAddFontClick"
+                                    ToolTip.Tip="Добавить шрифт"/>
+                        </Grid>
                     </StackPanel>
-
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Размер шрифта" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Размер шрифта" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <TextBox x:Name="DigitFontSizeBox"
-                                 Background="#1E1E1E"
-                                 Foreground="White"
-                                 BorderBrush="#3F3F46"
+                                 Background="{DynamicResource UiSurfaceBackground}"
+                                 Foreground="{DynamicResource UiTextPrimary}"
+                                 BorderBrush="{DynamicResource UiBorder}"
                                  TextAlignment="Right"/>
                     </StackPanel>
 
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Цвет" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Цвет" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <ComboBox ItemsSource="{Binding Colors}"
                                   SelectedItem="{Binding SelectedElementColor, Mode=TwoWay}"
-                                  Background="#1E1E1E"
-                                  Foreground="White"
-                                  BorderBrush="#3F3F46">
+                                  Background="{DynamicResource UiSurfaceBackground}"
+                                  Foreground="{DynamicResource UiTextPrimary}"
+                                  BorderBrush="{DynamicResource UiBorder}">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="models:ColorAsset">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <Border Width="20"
                                                 Height="20"
                                                 Background="{Binding Brush}"
-                                                BorderBrush="#3F3F46"
+                                                BorderBrush="{DynamicResource UiBorder}"
                                                 BorderThickness="1"
                                                 CornerRadius="2"/>
                                         <TextBlock Text="{Binding Name}"
-                                                   Foreground="White"
+                                                   Foreground="{DynamicResource UiTextPrimary}"
                                                    VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </DataTemplate>
@@ -289,62 +301,60 @@
                     </StackPanel>
 
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Выравнивание" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Выравнивание" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <ComboBox ItemsSource="{Binding TextAlignmentOptions}"
                                   SelectedItem="{Binding SelectedElementTextAlignment, Mode=TwoWay}"
-                                  Background="#1E1E1E"
-                                  Foreground="White"
-                                  BorderBrush="#3F3F46"/>
+                                  Background="{DynamicResource UiSurfaceBackground}"
+                                  Foreground="{DynamicResource UiTextPrimary}"
+                                  BorderBrush="{DynamicResource UiBorder}"/>
                     </StackPanel>
 
                     <StackPanel Spacing="4">
-                        <TextBlock Text="DPS" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="DPS" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <TextBox x:Name="DigitDpsBox"
-                                 Background="#1E1E1E"
-                                 Foreground="White"
-                                 BorderBrush="#3F3F46"
+                                 Background="{DynamicResource UiSurfaceBackground}"
+                                 Foreground="{DynamicResource UiTextPrimary}"
+                                 BorderBrush="{DynamicResource UiBorder}"
                                  TextAlignment="Right"/>
                     </StackPanel>
-
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Формат" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Формат" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <ComboBox ItemsSource="{Binding DigitFormatOptions}"
                                   SelectedIndex="{Binding SelectedDigitFormatIndex, Mode=TwoWay}"
-                                  Background="#1E1E1E"
-                                  Foreground="White"
-                                  BorderBrush="#3F3F46"/>
+                                  Background="{DynamicResource UiSurfaceBackground}"
+                                  Foreground="{DynamicResource UiTextPrimary}"
+                                  BorderBrush="{DynamicResource UiBorder}"/>
                     </StackPanel>
 
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Тестовое значение (Numeric)" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Тестовое значение (Numeric)" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <TextBox x:Name="DigitPreviewBox"
-                                 Background="#1E1E1E"
-                                 Foreground="White"
-                                 BorderBrush="#3F3F46"
+                                 Background="{DynamicResource UiSurfaceBackground}"
+                                 Foreground="{DynamicResource UiTextPrimary}"
+                                 BorderBrush="{DynamicResource UiBorder}"
                                  TextAlignment="Right"/>
                     </StackPanel>
                 </StackPanel>
 
                 <StackPanel Spacing="12" IsVisible="{Binding IsArrowSelected}">
-                    <TextBlock Text="Свойства стрелки" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
+                    <TextBlock Text="Свойства стрелки" FontWeight="Bold" Foreground="{DynamicResource UiAccent}" FontSize="12"/>
 
                     <CheckBox x:Name="ArrowPreviewCheckBox"
                               Content="Показывать сигнальный поворот"
-                              Foreground="#AAAAAA"
+                              Foreground="{DynamicResource UiTextSecondary}"
                               IsChecked="{Binding SelectedArrowPreviewEnabled, Mode=TwoWay}"/>
-
                     <TextBlock Text="X/Y — точка вращения на холсте, XC/YC — она же внутри изображения. Маркер точки вращения можно тащить по картинке; наконечник линии на холсте задаёт тестовый вход."
-                               Foreground="#888888"
+                               Foreground="{DynamicResource UiTextMuted}"
                                FontSize="11"
                                TextWrapping="Wrap"/>
 
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Изображение" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Изображение" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <ComboBox ItemsSource="{Binding Images}"
                                   SelectedItem="{Binding SelectedElementImage, Mode=TwoWay}"
-                                  Background="#1E1E1E"
-                                  Foreground="White"
-                                  BorderBrush="#3F3F46">
+                                  Background="{DynamicResource UiSurfaceBackground}"
+                                  Foreground="{DynamicResource UiTextPrimary}"
+                                  BorderBrush="{DynamicResource UiBorder}">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="models:ImageAsset">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
@@ -353,7 +363,7 @@
                                                Height="32"
                                                Stretch="Uniform"/>
                                         <TextBlock Text="{Binding FileName}"
-                                                   Foreground="White"
+                                                   Foreground="{DynamicResource UiTextPrimary}"
                                                    VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </DataTemplate>
@@ -367,77 +377,75 @@
 
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <StackPanel Grid.Column="0" Spacing="4">
-                            <TextBlock Text="XC (смещение)" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBlock Text="XC (смещение)" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                             <TextBox x:Name="ArrowXcBox"
-                                     Background="#1E1E1E"
-                                     Foreground="White"
-                                     BorderBrush="#3F3F46"
+                                     Background="{DynamicResource UiSurfaceBackground}"
+                                     Foreground="{DynamicResource UiTextPrimary}"
+                                     BorderBrush="{DynamicResource UiBorder}"
                                      TextAlignment="Right"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="4">
-                            <TextBlock Text="YC (смещение)" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBlock Text="YC (смещение)" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                             <TextBox x:Name="ArrowYcBox"
-                                     Background="#1E1E1E"
-                                     Foreground="White"
-                                     BorderBrush="#3F3F46"
+                                     Background="{DynamicResource UiSurfaceBackground}"
+                                     Foreground="{DynamicResource UiTextPrimary}"
+                                     BorderBrush="{DynamicResource UiBorder}"
                                      TextAlignment="Right"/>
                         </StackPanel>
                     </Grid>
-
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <StackPanel Grid.Column="0" Spacing="4">
-                            <TextBlock Text="Первый угол" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBlock Text="Первый угол" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                             <TextBox x:Name="ArrowFirstAngleBox"
-                                     Background="#1E1E1E"
-                                     Foreground="White"
-                                     BorderBrush="#3F3F46"
+                                     Background="{DynamicResource UiSurfaceBackground}"
+                                     Foreground="{DynamicResource UiTextPrimary}"
+                                     BorderBrush="{DynamicResource UiBorder}"
                                      TextAlignment="Right"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="4">
-                            <TextBlock Text="Последний угол" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBlock Text="Последний угол" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                             <TextBox x:Name="ArrowLastAngleBox"
-                                     Background="#1E1E1E"
-                                     Foreground="White"
-                                     BorderBrush="#3F3F46"
+                                     Background="{DynamicResource UiSurfaceBackground}"
+                                     Foreground="{DynamicResource UiTextPrimary}"
+                                     BorderBrush="{DynamicResource UiBorder}"
                                      TextAlignment="Right"/>
                         </StackPanel>
                     </Grid>
 
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <StackPanel Grid.Column="0" Spacing="4">
-                            <TextBlock Text="Первый вход" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBlock Text="Первый вход" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                             <TextBox x:Name="ArrowFirstInputBox"
-                                     Background="#1E1E1E"
-                                     Foreground="White"
-                                     BorderBrush="#3F3F46"
+                                     Background="{DynamicResource UiSurfaceBackground}"
+                                     Foreground="{DynamicResource UiTextPrimary}"
+                                     BorderBrush="{DynamicResource UiBorder}"
                                      TextAlignment="Right"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="4">
-                            <TextBlock Text="Последний вход" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBlock Text="Последний вход" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                             <TextBox x:Name="ArrowLastInputBox"
-                                     Background="#1E1E1E"
-                                     Foreground="White"
-                                     BorderBrush="#3F3F46"
+                                     Background="{DynamicResource UiSurfaceBackground}"
+                                     Foreground="{DynamicResource UiTextPrimary}"
+                                     BorderBrush="{DynamicResource UiBorder}"
                                      TextAlignment="Right"/>
                         </StackPanel>
                     </Grid>
                 </StackPanel>
 
                 <StackPanel Spacing="12" IsVisible="{Binding IsBarTSelected}">
-                    <TextBlock Text="Свойства бара (T)" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
+                    <TextBlock Text="Свойства бара (T)" FontWeight="Bold" Foreground="{DynamicResource UiAccent}" FontSize="12"/>
 
                     <TextBlock Text="Картинка перемещается вдоль диапазона. Для горизонтали — по X, для вертикали — по Y."
-                               Foreground="#888888"
+                               Foreground="{DynamicResource UiTextMuted}"
                                FontSize="11"
                                TextWrapping="Wrap"/>
-
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Изображение" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Изображение" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <ComboBox ItemsSource="{Binding Images}"
                                   SelectedItem="{Binding SelectedElementImage, Mode=TwoWay}"
-                                  Background="#1E1E1E"
-                                  Foreground="White"
-                                  BorderBrush="#3F3F46">
+                                  Background="{DynamicResource UiSurfaceBackground}"
+                                  Foreground="{DynamicResource UiTextPrimary}"
+                                  BorderBrush="{DynamicResource UiBorder}">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="models:ImageAsset">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
@@ -446,7 +454,7 @@
                                                Height="32"
                                                Stretch="Uniform"/>
                                         <TextBlock Text="{Binding FileName}"
-                                                   Foreground="White"
+                                                   Foreground="{DynamicResource UiTextPrimary}"
                                                    VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </DataTemplate>
@@ -456,92 +464,91 @@
 
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <StackPanel Grid.Column="0" Spacing="4">
-                            <TextBlock Text="Ширина картинки" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBlock Text="Ширина картинки" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                             <TextBox x:Name="BarTImageWidthBox"
-                                     Background="#1E1E1E"
-                                     Foreground="White"
-                                     BorderBrush="#3F3F46"
+                                     Background="{DynamicResource UiSurfaceBackground}"
+                                     Foreground="{DynamicResource UiTextPrimary}"
+                                     BorderBrush="{DynamicResource UiBorder}"
                                      TextAlignment="Right"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="4">
-                            <TextBlock Text="Высота картинки" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBlock Text="Высота картинки" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                             <TextBox x:Name="BarTImageHeightBox"
-                                     Background="#1E1E1E"
-                                     Foreground="White"
-                                     BorderBrush="#3F3F46"
+                                     Background="{DynamicResource UiSurfaceBackground}"
+                                     Foreground="{DynamicResource UiTextPrimary}"
+                                     BorderBrush="{DynamicResource UiBorder}"
                                      TextAlignment="Right"/>
                         </StackPanel>
                     </Grid>
 
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Поворот картинки (°)" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Поворот картинки (°)" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <TextBox x:Name="BarTImageRotationBox"
-                                 Background="#1E1E1E"
-                                 Foreground="White"
-                                 BorderBrush="#3F3F46"
+                                 Background="{DynamicResource UiSurfaceBackground}"
+                                 Foreground="{DynamicResource UiTextPrimary}"
+                                 BorderBrush="{DynamicResource UiBorder}"
                                  TextAlignment="Right"/>
                     </StackPanel>
 
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Тип" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Тип" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <ComboBox ItemsSource="{Binding BarTOrientationOptions}"
                                   SelectedIndex="{Binding SelectedBarTOrientationIndex, Mode=TwoWay}"
-                                  Background="#1E1E1E"
-                                  Foreground="White"
-                                  BorderBrush="#3F3F46"/>
+                                  Background="{DynamicResource UiSurfaceBackground}"
+                                  Foreground="{DynamicResource UiTextPrimary}"
+                                  BorderBrush="{DynamicResource UiBorder}"/>
                     </StackPanel>
-
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Диапазон (W)" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Диапазон (W)" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <TextBox x:Name="BarTRangeBox"
-                                 Background="#1E1E1E"
-                                 Foreground="White"
-                                 BorderBrush="#3F3F46"
+                                 Background="{DynamicResource UiSurfaceBackground}"
+                                 Foreground="{DynamicResource UiTextPrimary}"
+                                 BorderBrush="{DynamicResource UiBorder}"
                                  TextAlignment="Right"/>
                     </StackPanel>
 
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <StackPanel Grid.Column="0" Spacing="4">
-                            <TextBlock Text="Первый вход" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBlock Text="Первый вход" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                             <TextBox x:Name="BarTFirstInputBox"
-                                     Background="#1E1E1E"
-                                     Foreground="White"
-                                     BorderBrush="#3F3F46"
+                                     Background="{DynamicResource UiSurfaceBackground}"
+                                     Foreground="{DynamicResource UiTextPrimary}"
+                                     BorderBrush="{DynamicResource UiBorder}"
                                      TextAlignment="Right"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="4">
-                            <TextBlock Text="Последний вход" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBlock Text="Последний вход" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                             <TextBox x:Name="BarTLastInputBox"
-                                     Background="#1E1E1E"
-                                     Foreground="White"
-                                     BorderBrush="#3F3F46"
+                                     Background="{DynamicResource UiSurfaceBackground}"
+                                     Foreground="{DynamicResource UiTextPrimary}"
+                                     BorderBrush="{DynamicResource UiBorder}"
                                      TextAlignment="Right"/>
                         </StackPanel>
                     </Grid>
 
                     <CheckBox x:Name="BarTReColorCheckBox"
                               Content="Re Color"
-                              Foreground="#AAAAAA"
+                              Foreground="{DynamicResource UiTextSecondary}"
                               IsChecked="{Binding SelectedBarTReColor, Mode=TwoWay}"/>
 
                     <StackPanel Spacing="4" IsEnabled="{Binding SelectedBarTReColor}">
-                        <TextBlock Text="Цвет" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Цвет" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <ComboBox ItemsSource="{Binding Colors}"
                                   SelectedItem="{Binding SelectedElementColor, Mode=TwoWay}"
-                                  Background="#1E1E1E"
-                                  Foreground="White"
-                                  BorderBrush="#3F3F46">
+                                  Background="{DynamicResource UiSurfaceBackground}"
+                                  Foreground="{DynamicResource UiTextPrimary}"
+                                  BorderBrush="{DynamicResource UiBorder}">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="models:ColorAsset">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <Border Width="20"
                                                 Height="20"
                                                 Background="{Binding Brush}"
-                                                BorderBrush="#3F3F46"
+                                                BorderBrush="{DynamicResource UiBorder}"
                                                 BorderThickness="1"
                                                 CornerRadius="2"/>
                                         <TextBlock Text="{Binding Name}"
-                                                   Foreground="White"
+                                                   Foreground="{DynamicResource UiTextPrimary}"
                                                    VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </DataTemplate>
@@ -549,22 +556,21 @@
                         </ComboBox>
                     </StackPanel>
                 </StackPanel>
-
                 <StackPanel Spacing="12" IsVisible="{Binding IsBarLSelected}">
-                    <TextBlock Text="Свойства бара (L)" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
+                    <TextBlock Text="Свойства бара (L)" FontWeight="Bold" Foreground="{DynamicResource UiAccent}" FontSize="12"/>
 
                     <TextBlock Text="Фоновое изображение и заливка поверх него. Размер берётся из изображений."
-                               Foreground="#888888"
+                               Foreground="{DynamicResource UiTextMuted}"
                                FontSize="11"
                                TextWrapping="Wrap"/>
 
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Изображение 1 (фон)" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Изображение 1 (фон)" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <ComboBox ItemsSource="{Binding Images}"
                                   SelectedItem="{Binding SelectedBarLImage1, Mode=TwoWay}"
-                                  Background="#1E1E1E"
-                                  Foreground="White"
-                                  BorderBrush="#3F3F46">
+                                  Background="{DynamicResource UiSurfaceBackground}"
+                                  Foreground="{DynamicResource UiTextPrimary}"
+                                  BorderBrush="{DynamicResource UiBorder}">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="models:ImageAsset">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
@@ -573,7 +579,7 @@
                                                Height="32"
                                                Stretch="Uniform"/>
                                         <TextBlock Text="{Binding FileName}"
-                                                   Foreground="White"
+                                                   Foreground="{DynamicResource UiTextPrimary}"
                                                    VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </DataTemplate>
@@ -584,14 +590,13 @@
                     <Button Content="Размер элемента по фону"
                             Click="OnFitBarLBackgroundClick"
                             HorizontalAlignment="Stretch"/>
-
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Изображение 2 (заливка)" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Изображение 2 (заливка)" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <ComboBox ItemsSource="{Binding Images}"
                                   SelectedItem="{Binding SelectedBarLImage2, Mode=TwoWay}"
-                                  Background="#1E1E1E"
-                                  Foreground="White"
-                                  BorderBrush="#3F3F46">
+                                  Background="{DynamicResource UiSurfaceBackground}"
+                                  Foreground="{DynamicResource UiTextPrimary}"
+                                  BorderBrush="{DynamicResource UiBorder}">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="models:ImageAsset">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
@@ -600,7 +605,7 @@
                                                Height="32"
                                                Stretch="Uniform"/>
                                         <TextBlock Text="{Binding FileName}"
-                                                   Foreground="White"
+                                                   Foreground="{DynamicResource UiTextPrimary}"
                                                    VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </DataTemplate>
@@ -613,112 +618,110 @@
                             HorizontalAlignment="Stretch"/>
 
                     <TextBlock Text="Ширина и высота элемента задают размер фона."
-                               Foreground="#888888"
+                               Foreground="{DynamicResource UiTextMuted}"
                                FontSize="11"
                                TextWrapping="Wrap"/>
 
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <StackPanel Grid.Column="0" Spacing="4">
-                            <TextBlock Text="Ширина заливки" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBlock Text="Ширина заливки" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                             <TextBox x:Name="BarLFillWidthBox"
-                                     Background="#1E1E1E"
-                                     Foreground="White"
-                                     BorderBrush="#3F3F46"
+                                     Background="{DynamicResource UiSurfaceBackground}"
+                                     Foreground="{DynamicResource UiTextPrimary}"
+                                     BorderBrush="{DynamicResource UiBorder}"
                                      TextAlignment="Right"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="4">
-                            <TextBlock Text="Высота заливки" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBlock Text="Высота заливки" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                             <TextBox x:Name="BarLFillHeightBox"
-                                     Background="#1E1E1E"
-                                     Foreground="White"
-                                     BorderBrush="#3F3F46"
+                                     Background="{DynamicResource UiSurfaceBackground}"
+                                     Foreground="{DynamicResource UiTextPrimary}"
+                                     BorderBrush="{DynamicResource UiBorder}"
                                      TextAlignment="Right"/>
                         </StackPanel>
                     </Grid>
-
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Тип" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Тип" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <ComboBox ItemsSource="{Binding BarLOrientationOptions}"
                                   SelectedIndex="{Binding SelectedBarLOrientationIndex, Mode=TwoWay}"
-                                  Background="#1E1E1E"
-                                  Foreground="White"
-                                  BorderBrush="#3F3F46"/>
+                                  Background="{DynamicResource UiSurfaceBackground}"
+                                  Foreground="{DynamicResource UiTextPrimary}"
+                                  BorderBrush="{DynamicResource UiBorder}"/>
                     </StackPanel>
 
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <StackPanel Grid.Column="0" Spacing="4">
-                            <TextBlock Text="Первый вход" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBlock Text="Первый вход" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                             <TextBox x:Name="BarLFirstInputBox"
-                                     Background="#1E1E1E"
-                                     Foreground="White"
-                                     BorderBrush="#3F3F46"
+                                     Background="{DynamicResource UiSurfaceBackground}"
+                                     Foreground="{DynamicResource UiTextPrimary}"
+                                     BorderBrush="{DynamicResource UiBorder}"
                                      TextAlignment="Right"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="4">
-                            <TextBlock Text="Последний вход" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBlock Text="Последний вход" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                             <TextBox x:Name="BarLLastInputBox"
-                                     Background="#1E1E1E"
-                                     Foreground="White"
-                                     BorderBrush="#3F3F46"
+                                     Background="{DynamicResource UiSurfaceBackground}"
+                                     Foreground="{DynamicResource UiTextPrimary}"
+                                     BorderBrush="{DynamicResource UiBorder}"
                                      TextAlignment="Right"/>
                         </StackPanel>
                     </Grid>
                 </StackPanel>
 
                 <StackPanel Spacing="12" IsVisible="{Binding IsBarSSelected}">
-                    <TextBlock Text="Свойства бара (S)" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
+                    <TextBlock Text="Свойства бара (S)" FontWeight="Bold" Foreground="{DynamicResource UiAccent}" FontSize="12"/>
 
                     <TextBlock Text="Цвета делят шкалу по текущему значению. H/V: COLOUR1 — от начала до значения, COLOUR2 — остаток. C: COLOUR2 — от начала до значения, COLOUR1 — остаток; при FIRST_INPUT больше LAST_INPUT цвета меняются местами. Ширина — толщина, уходит внутрь дуги; высота — внешний радиус дуги (C) или длина полосы (H/V)."
-                               Foreground="#888888"
+                               Foreground="{DynamicResource UiTextMuted}"
                                FontSize="11"
                                TextWrapping="Wrap"/>
-
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Тип" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Тип" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <ComboBox ItemsSource="{Binding BarSTypeOptions}"
                                   SelectedIndex="{Binding SelectedBarSTypeIndex, Mode=TwoWay}"
-                                  Background="#1E1E1E"
-                                  Foreground="White"
-                                  BorderBrush="#3F3F46"/>
+                                  Background="{DynamicResource UiSurfaceBackground}"
+                                  Foreground="{DynamicResource UiTextPrimary}"
+                                  BorderBrush="{DynamicResource UiBorder}"/>
                     </StackPanel>
 
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <StackPanel Grid.Column="0" Spacing="4">
-                            <TextBlock Text="Первый угол" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBlock Text="Первый угол" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                             <TextBox x:Name="BarSFirstAngleBox"
-                                     Background="#1E1E1E"
-                                     Foreground="White"
-                                     BorderBrush="#3F3F46"
+                                     Background="{DynamicResource UiSurfaceBackground}"
+                                     Foreground="{DynamicResource UiTextPrimary}"
+                                     BorderBrush="{DynamicResource UiBorder}"
                                      TextAlignment="Right"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="4">
-                            <TextBlock Text="Последний угол" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBlock Text="Последний угол" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                             <TextBox x:Name="BarSLastAngleBox"
-                                     Background="#1E1E1E"
-                                     Foreground="White"
-                                     BorderBrush="#3F3F46"
+                                     Background="{DynamicResource UiSurfaceBackground}"
+                                     Foreground="{DynamicResource UiTextPrimary}"
+                                     BorderBrush="{DynamicResource UiBorder}"
                                      TextAlignment="Right"/>
                         </StackPanel>
                     </Grid>
 
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Цвет 1" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Цвет 1" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <ComboBox ItemsSource="{Binding Colors}"
                                   SelectedItem="{Binding SelectedBarSColor1, Mode=TwoWay}"
-                                  Background="#1E1E1E"
-                                  Foreground="White"
-                                  BorderBrush="#3F3F46">
+                                  Background="{DynamicResource UiSurfaceBackground}"
+                                  Foreground="{DynamicResource UiTextPrimary}"
+                                  BorderBrush="{DynamicResource UiBorder}">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="models:ColorAsset">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <Border Width="20"
                                                 Height="20"
                                                 Background="{Binding Brush}"
-                                                BorderBrush="#3F3F46"
+                                                BorderBrush="{DynamicResource UiBorder}"
                                                 BorderThickness="1"
                                                 CornerRadius="2"/>
                                         <TextBlock Text="{Binding Name}"
-                                                   Foreground="White"
+                                                   Foreground="{DynamicResource UiTextPrimary}"
                                                    VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </DataTemplate>
@@ -727,111 +730,109 @@
                     </StackPanel>
 
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Цвет 2" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Цвет 2" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <ComboBox ItemsSource="{Binding Colors}"
                                   SelectedItem="{Binding SelectedBarSColor2, Mode=TwoWay}"
-                                  Background="#1E1E1E"
-                                  Foreground="White"
-                                  BorderBrush="#3F3F46">
+                                  Background="{DynamicResource UiSurfaceBackground}"
+                                  Foreground="{DynamicResource UiTextPrimary}"
+                                  BorderBrush="{DynamicResource UiBorder}">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="models:ColorAsset">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <Border Width="20"
                                                 Height="20"
                                                 Background="{Binding Brush}"
-                                                BorderBrush="#3F3F46"
+                                                BorderBrush="{DynamicResource UiBorder}"
                                                 BorderThickness="1"
                                                 CornerRadius="2"/>
                                         <TextBlock Text="{Binding Name}"
-                                                   Foreground="White"
+                                                   Foreground="{DynamicResource UiTextPrimary}"
                                                    VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </DataTemplate>
                             </ComboBox.ItemTemplate>
                         </ComboBox>
                     </StackPanel>
-
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <StackPanel Grid.Column="0" Spacing="4">
-                            <TextBlock Text="Первый вход" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBlock Text="Первый вход" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                             <TextBox x:Name="BarSFirstInputBox"
-                                     Background="#1E1E1E"
-                                     Foreground="White"
-                                     BorderBrush="#3F3F46"
+                                     Background="{DynamicResource UiSurfaceBackground}"
+                                     Foreground="{DynamicResource UiTextPrimary}"
+                                     BorderBrush="{DynamicResource UiBorder}"
                                      TextAlignment="Right"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="4">
-                            <TextBlock Text="Последний вход" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBlock Text="Последний вход" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                             <TextBox x:Name="BarSLastInputBox"
-                                     Background="#1E1E1E"
-                                     Foreground="White"
-                                     BorderBrush="#3F3F46"
+                                     Background="{DynamicResource UiSurfaceBackground}"
+                                     Foreground="{DynamicResource UiTextPrimary}"
+                                     BorderBrush="{DynamicResource UiBorder}"
                                      TextAlignment="Right"/>
                         </StackPanel>
                     </Grid>
                 </StackPanel>
 
                 <StackPanel Spacing="12" IsVisible="{Binding IsTicksSelected}">
-                    <TextBlock Text="Свойства шкалы" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
+                    <TextBlock Text="Свойства шкалы" FontWeight="Bold" Foreground="{DynamicResource UiAccent}" FontSize="12"/>
 
-                    <TextBlock Text="Деления ставятся по дуге или вдоль линии. YC — радиус от центра; для круговой шкалы FIRST/LAST — углы."
-                               Foreground="#888888"
+                    <TextBlock Text="Для круговой шкалы YC — радиус, FIRST/LAST — углы. Для H/V первая картинка ставится в X/Y, последняя — со сдвигом LAST−FIRST пикселей."
+                               Foreground="{DynamicResource UiTextMuted}"
                                FontSize="11"
                                TextWrapping="Wrap"/>
 
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Тип" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Тип" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <ComboBox ItemsSource="{Binding TicksTypeOptions}"
                                   SelectedIndex="{Binding SelectedTicksTypeIndex, Mode=TwoWay}"
-                                  Background="#1E1E1E"
-                                  Foreground="White"
-                                  BorderBrush="#3F3F46"/>
+                                  Background="{DynamicResource UiSurfaceBackground}"
+                                  Foreground="{DynamicResource UiTextPrimary}"
+                                  BorderBrush="{DynamicResource UiBorder}"/>
                     </StackPanel>
-
                     <StackPanel Spacing="4">
-                        <TextBlock Text="YC — радиус / половина длины" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="YC — радиус (только для круговой)" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <TextBox x:Name="TicksYcBox"
-                                 Background="#1E1E1E"
-                                 Foreground="White"
-                                 BorderBrush="#3F3F46"
+                                 Background="{DynamicResource UiSurfaceBackground}"
+                                 Foreground="{DynamicResource UiTextPrimary}"
+                                 BorderBrush="{DynamicResource UiBorder}"
                                  TextAlignment="Right"/>
                     </StackPanel>
 
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <StackPanel Grid.Column="0" Spacing="4">
-                            <TextBlock Text="Первое значение" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBlock Text="Первое значение" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                             <TextBox x:Name="TicksFirstValueBox"
-                                     Background="#1E1E1E"
-                                     Foreground="White"
-                                     BorderBrush="#3F3F46"
+                                     Background="{DynamicResource UiSurfaceBackground}"
+                                     Foreground="{DynamicResource UiTextPrimary}"
+                                     BorderBrush="{DynamicResource UiBorder}"
                                      TextAlignment="Right"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="4">
-                            <TextBlock Text="Последнее значение" Foreground="#AAAAAA" FontSize="11"/>
+                            <TextBlock Text="Последнее значение" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                             <TextBox x:Name="TicksLastValueBox"
-                                     Background="#1E1E1E"
-                                     Foreground="White"
-                                     BorderBrush="#3F3F46"
+                                     Background="{DynamicResource UiSurfaceBackground}"
+                                     Foreground="{DynamicResource UiTextPrimary}"
+                                     BorderBrush="{DynamicResource UiBorder}"
                                      TextAlignment="Right"/>
                         </StackPanel>
                     </Grid>
 
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Количество делений" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Количество делений" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <TextBox x:Name="TicksDividerBox"
-                                 Background="#1E1E1E"
-                                 Foreground="White"
-                                 BorderBrush="#3F3F46"
+                                 Background="{DynamicResource UiSurfaceBackground}"
+                                 Foreground="{DynamicResource UiTextPrimary}"
+                                 BorderBrush="{DynamicResource UiBorder}"
                                  TextAlignment="Right"/>
                     </StackPanel>
 
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Изображение деления" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Изображение деления" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <ComboBox ItemsSource="{Binding Images}"
                                   SelectedItem="{Binding SelectedElementImage, Mode=TwoWay}"
-                                  Background="#1E1E1E"
-                                  Foreground="White"
-                                  BorderBrush="#3F3F46">
+                                  Background="{DynamicResource UiSurfaceBackground}"
+                                  Foreground="{DynamicResource UiTextPrimary}"
+                                  BorderBrush="{DynamicResource UiBorder}">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="models:ImageAsset">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
@@ -840,37 +841,36 @@
                                                Height="32"
                                                Stretch="Uniform"/>
                                         <TextBlock Text="{Binding FileName}"
-                                                   Foreground="White"
+                                                   Foreground="{DynamicResource UiTextPrimary}"
                                                    VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </DataTemplate>
                             </ComboBox.ItemTemplate>
                         </ComboBox>
                     </StackPanel>
-
                     <CheckBox x:Name="TicksReColorCheckBox"
                               Content="Re Color"
-                              Foreground="#AAAAAA"
+                              Foreground="{DynamicResource UiTextSecondary}"
                               IsChecked="{Binding SelectedTicksReColor, Mode=TwoWay}"/>
 
                     <StackPanel Spacing="4" IsEnabled="{Binding SelectedTicksReColor}">
-                        <TextBlock Text="Цвет" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Цвет" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <ComboBox ItemsSource="{Binding Colors}"
                                   SelectedItem="{Binding SelectedElementColor, Mode=TwoWay}"
-                                  Background="#1E1E1E"
-                                  Foreground="White"
-                                  BorderBrush="#3F3F46">
+                                  Background="{DynamicResource UiSurfaceBackground}"
+                                  Foreground="{DynamicResource UiTextPrimary}"
+                                  BorderBrush="{DynamicResource UiBorder}">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="models:ColorAsset">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <Border Width="20"
                                                 Height="20"
                                                 Background="{Binding Brush}"
-                                                BorderBrush="#3F3F46"
+                                                BorderBrush="{DynamicResource UiBorder}"
                                                 BorderThickness="1"
                                                 CornerRadius="2"/>
                                         <TextBlock Text="{Binding Name}"
-                                                   Foreground="White"
+                                                   Foreground="{DynamicResource UiTextPrimary}"
                                                    VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </DataTemplate>
@@ -880,15 +880,15 @@
                 </StackPanel>
 
                 <StackPanel Spacing="12" IsVisible="{Binding IsImageSelected}">
-                    <TextBlock Text="Свойства изображения" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
+                    <TextBlock Text="Свойства изображения" FontWeight="Bold" Foreground="{DynamicResource UiAccent}" FontSize="12"/>
 
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Изображение" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Изображение" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <ComboBox ItemsSource="{Binding Images}"
                                   SelectedItem="{Binding SelectedElementImage, Mode=TwoWay}"
-                                  Background="#1E1E1E"
-                                  Foreground="White"
-                                  BorderBrush="#3F3F46">
+                                  Background="{DynamicResource UiSurfaceBackground}"
+                                  Foreground="{DynamicResource UiTextPrimary}"
+                                  BorderBrush="{DynamicResource UiBorder}">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="models:ImageAsset">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
@@ -897,29 +897,28 @@
                                                Height="32"
                                                Stretch="Uniform"/>
                                         <TextBlock Text="{Binding FileName}"
-                                                   Foreground="White"
+                                                   Foreground="{DynamicResource UiTextPrimary}"
                                                    VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </DataTemplate>
                             </ComboBox.ItemTemplate>
                         </ComboBox>
                     </StackPanel>
-
                     <Button Content="Размер по изображению"
                             Click="OnFitImageSizeClick"
                             HorizontalAlignment="Stretch"/>
                 </StackPanel>
 
                 <StackPanel Spacing="12" IsVisible="{Binding IsPictogramSelected}">
-                    <TextBlock Text="Свойства пиктограммы" FontWeight="Bold" Foreground="#4A90E2" FontSize="12"/>
+                    <TextBlock Text="Свойства пиктограммы" FontWeight="Bold" Foreground="{DynamicResource UiAccent}" FontSize="12"/>
 
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Изображение" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Изображение" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <ComboBox ItemsSource="{Binding Images}"
                                   SelectedItem="{Binding SelectedElementImage, Mode=TwoWay}"
-                                  Background="#1E1E1E"
-                                  Foreground="White"
-                                  BorderBrush="#3F3F46">
+                                  Background="{DynamicResource UiSurfaceBackground}"
+                                  Foreground="{DynamicResource UiTextPrimary}"
+                                  BorderBrush="{DynamicResource UiBorder}">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="models:ImageAsset">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
@@ -928,7 +927,7 @@
                                                Height="32"
                                                Stretch="Uniform"/>
                                         <TextBlock Text="{Binding FileName}"
-                                                   Foreground="White"
+                                                   Foreground="{DynamicResource UiTextPrimary}"
                                                    VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </DataTemplate>
@@ -937,38 +936,62 @@
                     </StackPanel>
 
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Цвет" Foreground="#AAAAAA" FontSize="11"/>
+                        <TextBlock Text="Цвет" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <ComboBox ItemsSource="{Binding Colors}"
                                   SelectedItem="{Binding SelectedElementColor, Mode=TwoWay}"
-                                  Background="#1E1E1E"
-                                  Foreground="White"
-                                  BorderBrush="#3F3F46">
+                                  Background="{DynamicResource UiSurfaceBackground}"
+                                  Foreground="{DynamicResource UiTextPrimary}"
+                                  BorderBrush="{DynamicResource UiBorder}">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="models:ColorAsset">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <Border Width="20"
                                                 Height="20"
                                                 Background="{Binding Brush}"
-                                                BorderBrush="#3F3F46"
+                                                BorderBrush="{DynamicResource UiBorder}"
                                                 BorderThickness="1"
                                                 CornerRadius="2"/>
                                         <TextBlock Text="{Binding Name}"
-                                                   Foreground="White"
+                                                   Foreground="{DynamicResource UiTextPrimary}"
                                                    VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </DataTemplate>
                             </ComboBox.ItemTemplate>
                         </ComboBox>
                     </StackPanel>
-
                     <Button Content="Размер по изображению"
                             Click="OnFitImageSizeClick"
                             HorizontalAlignment="Stretch"/>
                 </StackPanel>
 
             </StackPanel>
+
+            <StackPanel x:Name="GroupFieldsPanel" Spacing="12" IsVisible="False">
+                <TextBlock Text="Свойства группы" FontWeight="Bold" Foreground="{DynamicResource UiTextPrimary}" FontSize="14"/>
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Имя группы" Foreground="{DynamicResource UiTextSecondary}" FontSize="12"/>
+                    <TextBox x:Name="GroupNameBox"
+                            Background="{DynamicResource UiSurfaceBackground}" Foreground="{DynamicResource UiTextPrimary}"
+                            BorderBrush="{DynamicResource UiBorder}"/>
+                </StackPanel>
+                <TextBlock x:Name="GroupCountText" Foreground="{DynamicResource UiTextMuted}" FontSize="11"/>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <StackPanel Grid.Column="0" Spacing="4">
+                        <TextBlock Text="X" Foreground="{DynamicResource UiTextSecondary}" FontSize="12"/>
+                        <TextBox x:Name="GroupXBox"
+                                Background="{DynamicResource UiSurfaceBackground}" Foreground="{DynamicResource UiTextPrimary}"
+                                BorderBrush="{DynamicResource UiBorder}" TextAlignment="Right"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="4">
+                        <TextBlock Text="Y" Foreground="{DynamicResource UiTextSecondary}" FontSize="12"/>
+                        <TextBox x:Name="GroupYBox"
+                                Background="{DynamicResource UiSurfaceBackground}" Foreground="{DynamicResource UiTextPrimary}"
+                                BorderBrush="{DynamicResource UiBorder}" TextAlignment="Right"/>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
         </Grid>
     </ScrollViewer>
-    
-    
+
+
 </UserControl>

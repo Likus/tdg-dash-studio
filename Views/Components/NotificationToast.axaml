@@ -13,8 +13,8 @@
     </UserControl.Transitions>
 
     <Border x:Name="RootBorder"
-            Background="#2D2D30"
-            BorderBrush="#3F3F46"
+            Background="{DynamicResource UiPanelAltBackground}"
+            BorderBrush="{DynamicResource UiBorder}"
             BorderThickness="1"
             CornerRadius="6"
             Padding="12">
@@ -36,21 +36,21 @@
                        Text="ℹ"
                        FontSize="16"
                        FontWeight="Bold"
-                       Foreground="#4A90E2"
+                       Foreground="{DynamicResource UiAccent}"
                        VerticalAlignment="Center"/>
 
             <TextBlock x:Name="MessageText"
                        Grid.Column="1"
                        Margin="10,0,10,0"
                        Text="{Binding Message}"
-                       Foreground="White"
+                       Foreground="{DynamicResource UiTextPrimary}"
                        TextWrapping="Wrap"
                        VerticalAlignment="Center"/>
 
             <Button Grid.Column="2"
                     Content="✕"
                     Background="Transparent"
-                    Foreground="#9A9A9A"
+                    Foreground="{DynamicResource UiTextMuted}"
                     BorderThickness="0"
                     FontSize="14"
                     Padding="6,2"

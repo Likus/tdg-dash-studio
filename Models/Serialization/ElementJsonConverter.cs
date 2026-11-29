@@ -4,7 +4,7 @@
 // Полиморфная сериализация элементов: тип берётся из поля Type.
 // 
 // Автор: Likus
-// 04.11.2026
+// 26.11.2026
 // ============================================================================
 
 using System;
@@ -77,6 +77,27 @@ namespace tdg_dash_studio.Models.Serialization
     /// </summary>
     public sealed class ElementListJsonConverter : JsonConverter<List<Element>>
     {
+        private readonly Action<int, string>? _onElementSkipped;
+
+        /// <summary>
+        /// Создаёт конвертер без обработчика пропусков: первый битый
+        /// элемент прерывает загрузку.
+        /// </summary>
+        public ElementListJsonConverter()
+        {
+        }
+
+        /// <summary>
+        /// Создаёт конвертер, который пропускает битые элементы и
+        /// сообщает о каждом через <paramref name="onElementSkipped"/>
+        /// (индекс элемента и причина).
+        /// </summary>
+        public ElementListJsonConverter(Action<int, string> onElementSkipped)
+        {
+            _onElementSkipped = onElementSkipped
+                ?? throw new ArgumentNullException(nameof(onElementSkipped));
+        }
+
         /// <inheritdoc />
         public override List<Element>? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
@@ -85,13 +106,54 @@ namespace tdg_dash_studio.Models.Serialization
 
             using var document = JsonDocument.ParseValue(ref reader);
             var result = new List<Element>();
+            int index = 0;
 
             foreach (var item in document.RootElement.EnumerateArray())
             {
-                result.Add(ElementJsonConverter.ReadElement(item, options));
+                try
+                {
+                    result.Add(ElementJsonConverter.ReadElement(item, options));
+                }
+                catch (Exception ex) when (IsElementError(ex))
+                {
+                    // Без обработчика сохраняем прежнее поведение:
+                    // битый элемент делает проект нечитаемым.
+                    if (_onElementSkipped is null)
+                        throw;
+
+                    _onElementSkipped(index, DescribeElement(item, ex));
+                }
+
+                index++;
             }
 
             return result;
+        }
+
+        private static bool IsElementError(Exception exception) =>
+            exception is JsonException
+                or NotSupportedException
+                or InvalidOperationException
+                or FormatException
+                or ArgumentException
+                or OverflowException;
+
+        private static string DescribeElement(JsonElement item, Exception exception)
+        {
+            string name = "";
+
+            if (item.ValueKind == JsonValueKind.Object &&
+                item.TryGetProperty(nameof(Element.Name), out var nameProperty) &&
+                nameProperty.ValueKind == JsonValueKind.String)
+            {
+                string? value = nameProperty.GetString();
+                if (!string.IsNullOrWhiteSpace(value))
+                    name = $" «{value}»";
+            }
+
+            return name.Length > 0
+                ? $"Элемент{name} пропущен: {exception.Message}"
+                : $"Элемент пропущен: {exception.Message}";
         }
 
         /// <inheritdoc />

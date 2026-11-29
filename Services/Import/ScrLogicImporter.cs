@@ -4,9 +4,9 @@
 // Импорт блока логики и CAN из scr.txt в LogicGraphDocument.
 // Разбирает поддерживаемые строки, создаёт ноды и связи, а неподдержанные
 // команды возвращает в диагностику, не теряя остальные данные.
-// 
+//
 // Автор: Likus
-// 15.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -20,7 +20,7 @@ namespace tdg_dash_studio.Services.Import
     /// <summary>
     /// Переносит строки после GREND; в граф логики.
     /// </summary>
-    public sealed class ScrLogicImporter
+    public sealed partial class ScrLogicImporter
     {
         private readonly LogicState _logic = new();
         private readonly List<PendingConnection> _pending = new();
@@ -127,6 +127,87 @@ namespace tdg_dash_studio.Services.Import
             if (GateCatalog.TryParseNodeName(LogicNodeKind.CheckBit, command, out int checkBit))
             {
                 ImportCheckBit(statement, checkBit);
+                return;
+            }
+
+            if (TimerCatalog.TryParseNodeName(command, out int timer))
+            {
+                ImportTimer(statement, timer);
+                return;
+            }
+
+            if (CounterCatalog.TryParseNodeName(command, out int counter))
+            {
+                ImportCounter(statement, counter);
+                return;
+            }
+
+            if (ExtraNodeCatalog.TryParseNodeName(
+                    LogicNodeKind.CanStream,
+                    command,
+                    out int stream))
+            {
+                ImportCanStream(statement, stream);
+                return;
+            }
+
+            if (ExtraNodeCatalog.TryParseNodeName(
+                    LogicNodeKind.Can1Out,
+                    command,
+                    out int can1Out))
+            {
+                ImportCanOut(statement, LogicNodeKind.Can1Out, can1Out);
+                return;
+            }
+
+            if (ExtraNodeCatalog.TryParseNodeName(
+                    LogicNodeKind.Can2Out,
+                    command,
+                    out int can2Out))
+            {
+                ImportCanOut(statement, LogicNodeKind.Can2Out, can2Out);
+                return;
+            }
+
+            if (ExtraNodeCatalog.TryParseNodeName(
+                    LogicNodeKind.Peak,
+                    command,
+                    out int peak))
+            {
+                ImportPeak(statement, peak);
+                return;
+            }
+
+            if (ExtraNodeCatalog.TryParseNodeName(
+                    LogicNodeKind.Math,
+                    command,
+                    out int math))
+            {
+                ImportMath(statement, math);
+                return;
+            }
+
+            if (ExtraNodeCatalog.TryParseNodeName(
+                    LogicNodeKind.Memory,
+                    command,
+                    out int memory))
+            {
+                ImportMemory(statement, memory);
+                return;
+            }
+
+            if (ExtraNodeCatalog.TryParseNodeName(
+                    LogicNodeKind.Led,
+                    command,
+                    out int led))
+            {
+                ImportLed(statement, led);
+                return;
+            }
+
+            if (command.Equals("TV_SETUP", System.StringComparison.OrdinalIgnoreCase))
+            {
+                ImportTvSetup(statement);
                 return;
             }
 
@@ -493,6 +574,179 @@ namespace tdg_dash_studio.Services.Import
                 node,
                 LogicState.InputPortId,
                 "INPUT");
+        }
+
+        private void ImportTimer(ScrStatement statement, int number)
+        {
+            var node = GetOrCreateNumberedNode(
+                LogicNodeKind.Timer,
+                number,
+                statement);
+
+            SetTimerFieldIfPresent(statement, node, TimerCatalog.HighKey, "HI");
+            SetTimerFieldIfPresent(statement, node, TimerCatalog.LowKey, "LO");
+
+            AddFieldConnection(
+                statement,
+                node,
+                LogicState.EnablePortId,
+                "ENABLE");
+        }
+
+        private void ImportCounter(ScrStatement statement, int number)
+        {
+            var node = GetOrCreateNumberedNode(
+                LogicNodeKind.Counter,
+                number,
+                statement);
+
+            SetCounterFieldIfPresent(statement, node, CounterCatalog.DefaultKey, "DEF");
+            SetCounterFieldIfPresent(statement, node, CounterCatalog.MinKey, "MIN");
+            SetCounterFieldIfPresent(statement, node, CounterCatalog.MaxKey, "MAX");
+            SetCounterFieldIfPresent(statement, node, CounterCatalog.TypeKey, "TYPE");
+            SetCounterFieldIfPresent(statement, node, CounterCatalog.RememberKey, "REMEMBER");
+
+            AddRequiredConnection(
+                statement,
+                node,
+                LogicState.UpPortId,
+                "UP");
+
+            AddOptionalConnection(
+                statement,
+                node,
+                LogicState.DownPortId,
+                "DOWN_F",
+                "DOWN");
+
+            AddOptionalConnection(
+                statement,
+                node,
+                LogicState.ResetPortId,
+                "RESET_F",
+                "RESET");
+        }
+
+        private LogicNode GetOrCreateNumberedNode(
+            LogicNodeKind kind,
+            int number,
+            ScrStatement statement)
+        {
+            var node = _logic.Nodes.FirstOrDefault(item =>
+                item.Kind == kind &&
+                GetNumberedNodeNumber(item) == number);
+
+            if (node is not null)
+                return node;
+
+            node = AddNode(kind, statement);
+            var field = node.Fields.FirstOrDefault(item =>
+                item.Key == NumberKeyFor(kind));
+
+            if (field is null)
+                return node;
+
+            string value = number.ToString(CultureInfo.InvariantCulture);
+            string error = "";
+
+            bool applied = kind == LogicNodeKind.Timer
+                ? _logic.TrySetTimerField(node, field, value, out error)
+                : _logic.TrySetCounterField(node, field, value, out error);
+
+            if (!applied && error.Length > 0)
+                Warn(statement, error);
+
+            return node;
+        }
+
+        private static int GetNumberedNodeNumber(LogicNode node) =>
+            node.Kind == LogicNodeKind.Timer
+                ? LogicState.GetTimerNumber(node)
+                : LogicState.GetCounterNumber(node);
+
+        private static string NumberKeyFor(LogicNodeKind kind) =>
+            kind == LogicNodeKind.Timer
+                ? TimerCatalog.NumberKey
+                : CounterCatalog.NumberKey;
+
+        private void SetTimerFieldIfPresent(
+            ScrStatement statement,
+            LogicNode node,
+            string key,
+            string fieldName)
+        {
+            string? value = Field(statement, fieldName);
+            if (string.IsNullOrWhiteSpace(value))
+                return;
+
+            var field = node.Fields.FirstOrDefault(item => item.Key == key);
+            string error = "";
+
+            if (field is null || !_logic.TrySetTimerField(node, field, value, out error))
+            {
+                Warn(statement, string.IsNullOrWhiteSpace(error)
+                    ? $"Поле {fieldName} не найдено."
+                    : error);
+            }
+        }
+
+        private void SetCounterFieldIfPresent(
+            ScrStatement statement,
+            LogicNode node,
+            string key,
+            string fieldName)
+        {
+            string? value = Field(statement, fieldName);
+            if (string.IsNullOrWhiteSpace(value))
+                return;
+
+            var field = node.Fields.FirstOrDefault(item => item.Key == key);
+            string error = "";
+
+            if (field is null || !_logic.TrySetCounterField(node, field, value, out error))
+            {
+                Warn(statement, string.IsNullOrWhiteSpace(error)
+                    ? $"Поле {fieldName} не найдено."
+                    : error);
+            }
+        }
+
+        private void AddRequiredConnection(
+            ScrStatement statement,
+            LogicNode node,
+            string portId,
+            string fieldName)
+        {
+            string? value = Field(statement, fieldName);
+
+            if (string.IsNullOrWhiteSpace(value) ||
+                string.Equals(value.Trim(), "NULL", StringComparison.OrdinalIgnoreCase))
+            {
+                Warn(statement, $"{node.Title} без {fieldName}.");
+                return;
+            }
+
+            AddConnection(statement, node, portId, value);
+        }
+
+        private void AddOptionalConnection(
+            ScrStatement statement,
+            LogicNode node,
+            string portId,
+            params string[] fieldNames)
+        {
+            foreach (string fieldName in fieldNames)
+            {
+                string? value = Field(statement, fieldName);
+                if (string.IsNullOrWhiteSpace(value))
+                    continue;
+
+                if (string.Equals(value.Trim(), "NULL", StringComparison.OrdinalIgnoreCase))
+                    return;
+
+                AddConnection(statement, node, portId, value);
+                return;
+            }
         }
 
         private LogicNode GetOrCreateGate(

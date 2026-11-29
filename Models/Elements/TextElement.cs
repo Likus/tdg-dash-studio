@@ -4,7 +4,7 @@
 // Статичная строка текста.
 // 
 // Автор: Likus
-// 05.11.2026
+// 26.11.2026
 // ============================================================================
 
 namespace tdg_dash_studio.Models
@@ -12,19 +12,30 @@ namespace tdg_dash_studio.Models
     /// <summary>
     /// Текстовый элемент.
     /// </summary>
-    public sealed class TextElement : Element, IAlignedElement, IColorAssetElement, IFontAssetElement, IAutoSizedElement
+    public sealed class TextElement : Element, IRotatable, IAlignedElement, IColorAssetElement, IFontAssetElement, IAutoSizedElement
     {
         private string _text = "";
         private string _fontAssetId = "";
         private string _colorAssetId = "";
         private double _fontSize = 30;
         private TextAlignment _alignment = TextAlignment.Left;
+        private double _rotation;
 
         /// <inheritdoc />
         public override ElementType Type => ElementType.Text;
 
         /// <inheritdoc />
         public override ElementAnchor Anchor => ElementAnchor.AlignmentEdge;
+
+        /// <summary>
+        /// Угол поворота в градусах. В scr.txt не экспортируется:
+        /// при ненулевом угле текст запекается в PNG.
+        /// </summary>
+        public double Rotation
+        {
+            get => _rotation;
+            set => SetProperty(ref _rotation, RoundPixel(value));
+        }
 
         /// <summary>
         /// Текстовое содержимое.

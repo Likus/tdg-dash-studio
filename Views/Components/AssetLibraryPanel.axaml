@@ -2,21 +2,28 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:tdg_dash_studio.ViewModels"
              x:Class="tdg_dash_studio.Views.Components.AssetLibraryPanel"
-             x:DataType="vm:MainViewModel">
-    
+             x:DataType="vm:AssetLibraryViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="ListBoxItem">
+            <Setter Property="MinHeight" Value="28"/>
+            <Setter Property="Padding" Value="2"/>
+        </Style>
+    </UserControl.Styles>
+
     <Grid RowDefinitions="*,Auto">
         <TabControl Grid.Row="0" Background="Transparent" BorderThickness="0" SelectionChanged="OnTabSelectionChanged">
-            
+
             <TabItem Header="Изображения">
                 <Grid RowDefinitions="*,Auto">
                     <ListBox Grid.Row="0" ItemsSource="{Binding Images}" SelectedItem="{Binding SelectedImage, Mode=TwoWay}" Background="Transparent">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal" Spacing="8" Margin="4">
-                                    <Border Width="32" Height="32" CornerRadius="4" BorderBrush="#3F3F46" BorderThickness="1">
+                                    <Border Width="32" Height="32" CornerRadius="4" BorderBrush="{DynamicResource UiBorder}" BorderThickness="1">
                                         <Image Source="{Binding PreviewImage}" Stretch="Uniform"/>
                                     </Border>
-                                    <TextBlock Text="{Binding FileName}" VerticalAlignment="Center" Foreground="White"/>
+                                    <TextBlock Text="{Binding FileName}" VerticalAlignment="Center" Foreground="{DynamicResource UiTextPrimary}"/>
                                 </StackPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
@@ -26,21 +33,50 @@
             </TabItem>
 
             <TabItem Header="Цвета">
-                <Grid RowDefinitions="*,Auto">
-                    <ListBox Grid.Row="0" ItemsSource="{Binding Colors}" SelectedItem="{Binding SelectedColor, Mode=TwoWay}" Background="Transparent">
+                <Grid RowDefinitions="*,Auto,Auto">
+                    <ListBox Grid.Row="0"
+                             ItemsSource="{Binding Colors}"
+                             SelectedItem="{Binding SelectedColor, Mode=TwoWay}"
+                             Background="Transparent"
+                             DoubleTapped="OnColorDoubleTapped">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <StackPanel Orientation="Horizontal" Spacing="8" Margin="4">
-                                    <Border Width="24" Height="24" CornerRadius="4" Background="{Binding Hex}" BorderBrush="#3F3F46" BorderThickness="1"/>
+                                <StackPanel Orientation="Horizontal" Spacing="8" Margin="2">
+                                    <Border Width="22" Height="22" CornerRadius="4" Background="{Binding Brush}" BorderBrush="{DynamicResource UiBorder}" BorderThickness="1"/>
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Name}" Foreground="White" FontSize="12"/>
-                                        <TextBlock Text="{Binding Hex}" Foreground="#AAAAAA" FontSize="10"/>
+                                        <TextBlock Text="{Binding Name}" Foreground="{DynamicResource UiTextPrimary}" FontSize="11"/>
+                                        <TextBlock Text="{Binding Hex}" Foreground="{DynamicResource UiTextSecondary}" FontSize="9"/>
                                     </StackPanel>
                                 </StackPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
-                    <Button Grid.Row="1" Content="+ Добавить цвет" Margin="4" Click="OnAddColorClick"/>
+
+                    <TextBlock Grid.Row="1"
+                               Text="{Binding ColorUsageText}"
+                               Foreground="{DynamicResource UiTextSecondary}"
+                               FontSize="10"
+                               TextTrimming="CharacterEllipsis"
+                               Margin="4,6,4,2"
+                               VerticalAlignment="Center"/>
+
+                    <StackPanel Grid.Row="2"
+                                Orientation="Horizontal"
+                                Spacing="4"
+                                Margin="4,0,4,4">
+                        <Button x:Name="AddColorButton"
+                                Content="+"
+                                Width="28"
+                                Padding="0"
+                                Click="OnAddColorClick"
+                                ToolTip.Tip="Добавить цвет"/>
+                        <Button Content="Изменить"
+                                Click="OnEditColorClick"
+                                IsEnabled="{Binding HasSelectedColor}"/>
+                        <Button Content="Дублировать"
+                                Click="OnDuplicateColorClick"
+                                IsEnabled="{Binding HasSelectedColor}"/>
+                    </StackPanel>
                 </Grid>
             </TabItem>
 
@@ -54,7 +90,7 @@
                                            Width="32"
                                            Height="24"
                                            Stretch="Uniform"/>
-                                    <TextBlock Text="{Binding FileName}" VerticalAlignment="Center" Foreground="White"/>
+                                    <TextBlock Text="{Binding FileName}" VerticalAlignment="Center" Foreground="{DynamicResource UiTextPrimary}"/>
                                 </StackPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
@@ -62,13 +98,14 @@
                     <Button Grid.Row="1" Content="+ Добавить шрифт" Margin="4" Click="OnAddFontClick"/>
                 </Grid>
             </TabItem>
-            
+
         </TabControl>
 
-        <StackPanel Grid.Row="1" Spacing="4" Margin="4,8,4,4">
-            <Button Content="Удалить выбранный" Click="OnRemoveClick"
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="4" Margin="4,6,4,4">
+            <Button Content="Удалить" Click="OnRemoveClick"
                     IsEnabled="{Binding HasSelectedAsset}"/>
-            <Button Content="Удалить неиспользуемые" Click="OnRemoveUnusedClick"/>
+            <Button Content="Неиспользуемые" Click="OnRemoveUnusedClick"
+                    ToolTip.Tip="Удалить из библиотеки неиспользуемые ассеты"/>
         </StackPanel>
     </Grid>
 </UserControl>

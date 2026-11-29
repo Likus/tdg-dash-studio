@@ -1,45 +1,134 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:tdg_dash_studio.ViewModels"
+             xmlns:models="using:tdg_dash_studio.Models"
              x:Class="tdg_dash_studio.Views.Components.ElementsListPanel"
-             x:DataType="vm:MainViewModel">
-    
-    <Grid RowDefinitions="Auto,*,Auto">
-        
-        <TextBlock Grid.Row="0" Text="Элементы" Foreground="White" FontWeight="Bold" Margin="0,0,0,8"/>
-        
-        <ListBox Grid.Row="1" 
+             x:DataType="vm:EditorViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="Border.groupheader">
+            <Setter Property="Background" Value="{DynamicResource UiGroupHeaderBackground}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,*,Auto,Auto">
+
+        <TextBlock Grid.Row="0" Text="Элементы" Foreground="{DynamicResource UiTextPrimary}" FontWeight="Bold" Margin="0,0,0,8"/>
+
+        <ListBox Grid.Row="1"
                  x:Name="ElementsListBox"
-                 ItemsSource="{Binding ElementsOnCurrentPage}"
-                 SelectedItem="{Binding SelectedElement, Mode=TwoWay}"
-                 Background="#1E1E1E"
-                 BorderBrush="#3F3F46">
-            
+                 ItemsSource="{Binding ElementRows}"
+                 SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
+                 Background="{DynamicResource UiSurfaceBackground}"
+                 BorderBrush="{DynamicResource UiBorder}">
+
             <ListBox.ItemTemplate>
-                <DataTemplate>
-                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2">
-                        <TextBlock Text="{Binding TypeIcon}"
-                                   FontSize="13"
-                                   VerticalAlignment="Center"
-                                   Opacity="{Binding ListOpacity}"/>
-                        <TextBlock Text="{Binding Name}"
-                                   Foreground="White"
-                                   Padding="2,4"
-                                   VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis"
-                                   Opacity="{Binding ListOpacity}"/>
-                    </StackPanel>
+                <DataTemplate x:DataType="vm:ElementListRow">
+                    <Border Background="Transparent"
+                            Classes.groupheader="{Binding IsGroupHeader}"
+                            CornerRadius="3"
+                            Padding="2,2">
+                        <Panel Margin="0,1">
+                            <StackPanel Orientation="Horizontal" Spacing="6"
+                                        IsVisible="{Binding IsGroupHeader}">
+                                <Button Content="{Binding ExpandGlyph}"
+                                        Width="20" Height="20" Padding="0"
+                                        FontSize="11"
+                                        Click="OnToggleGroupClick"
+                                        ToolTip.Tip="Свернуть или развернуть группу"/>
+                                <TextBlock Text="📁"
+                                           FontSize="12"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding GroupName}"
+                                           Foreground="{DynamicResource UiAccent}"
+                                           FontWeight="Bold"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding CountText}"
+                                           Foreground="{DynamicResource UiTextMuted}"
+                                           FontSize="11"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="6"
+                                        Margin="{Binding IndentMargin}"
+                                        IsVisible="{Binding !IsGroupHeader}">
+                                <Border Width="1"
+                                        Background="{DynamicResource UiBorder}"
+                                        Margin="0,2,2,2"
+                                        IsVisible="{Binding IsGroupMember}"/>
+                                <TextBlock Text="{Binding Icon}"
+                                           FontSize="13"
+                                           VerticalAlignment="Center"
+                                           Opacity="{Binding Opacity}"/>
+                                <TextBlock Text="⚠"
+                                           Foreground="#E0A030"
+                                           FontSize="13"
+                                           VerticalAlignment="Center"
+                                           IsVisible="{Binding HasBrokenAssets}"
+                                           ToolTip.Tip="Ссылка на ресурс не найдена"/>
+                                <TextBlock Text="{Binding Title}"
+                                           Foreground="{DynamicResource UiTextPrimary}"
+                                           Padding="2,4"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Opacity="{Binding Opacity}"/>
+                            </StackPanel>
+                        </Panel>
+                    </Border>
                 </DataTemplate>
             </ListBox.ItemTemplate>
-            
+
         </ListBox>
-        
+
         <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0" HorizontalAlignment="Center">
-            <Button Content="↑" Width="40" Click="OnMoveUpClick" ToolTip.Tip="Переместить выше"/>
-            <Button Content="↓" Width="40" Click="OnMoveDownClick" ToolTip.Tip="Переместить ниже"/>
-            <Button Content="✕" Width="40" Click="OnRemoveClick" ToolTip.Tip="Удалить"/>
+            <Button Content="↑" Width="40" Padding="0" Click="OnMoveUpClick" ToolTip.Tip="Переместить выше"/>
+            <Button Content="↓" Width="40" Padding="0" Click="OnMoveDownClick" ToolTip.Tip="Переместить ниже"/>
+            <Button Content="✕" Width="40" Padding="0" Click="OnRemoveClick" ToolTip.Tip="Удалить"/>
         </StackPanel>
-        
+
+        <Border Grid.Row="3"
+                Margin="0,8,0,0"
+                Padding="6"
+                Background="{DynamicResource UiSurfaceBackground}"
+                BorderBrush="{DynamicResource UiBorder}"
+                BorderThickness="1"
+                CornerRadius="4">
+            <StackPanel Spacing="4">
+                <TextBlock Text="Подложка-макет"
+                           Foreground="{DynamicResource UiTextSecondary}"
+                           FontSize="11"/>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                    <ComboBox Grid.Column="0"
+                              ItemsSource="{Binding Images}"
+                              SelectedItem="{Binding OverlayImage, Mode=TwoWay}"
+                              Background="{DynamicResource UiPanelBackground}"
+                              Foreground="{DynamicResource UiTextPrimary}"
+                              BorderBrush="{DynamicResource UiBorder}"
+                              HorizontalAlignment="Stretch">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="models:ImageAsset">
+                                <TextBlock Text="{Binding FileName}"
+                                           TextTrimming="CharacterEllipsis"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button Grid.Column="1"
+                            Content="{Binding OverlayVisibilityGlyph}"
+                            Width="30" Height="30" Padding="0"
+                            IsEnabled="{Binding HasOverlay}"
+                            Click="OnToggleOverlayClick"
+                            ToolTip.Tip="Скрыть или показать подложку"/>
+                </Grid>
+                <ComboBox ItemsSource="{Binding OverlayModeOptions}"
+                          SelectedIndex="{Binding SelectedOverlayModeIndex, Mode=TwoWay}"
+                          IsEnabled="{Binding HasOverlay}"
+                          Background="{DynamicResource UiPanelBackground}"
+                          Foreground="{DynamicResource UiTextPrimary}"
+                          BorderBrush="{DynamicResource UiBorder}"
+                          HorizontalAlignment="Stretch"/>
+            </StackPanel>
+        </Border>
+
     </Grid>
-    
+
 </UserControl>

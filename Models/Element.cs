@@ -5,7 +5,7 @@
 // Хранит только общие свойства; всё специфичное — в наследниках.
 // 
 // Автор: Likus
-// 15.11.2026
+// 28.11.2026
 // ============================================================================
 
 using System;
@@ -26,6 +26,7 @@ namespace tdg_dash_studio.Models
         private double _height = 100;
         private string _enableExpression = "HI";
         private string _group = "";
+        private bool? _previewEnabled;
 
         /// <summary>
         /// Стабильный уникальный идентификатор элемента (без дефисов).
@@ -42,6 +43,19 @@ namespace tdg_dash_studio.Models
         /// </summary>
         [JsonIgnore]
         public string TypeIcon => ElementTypeInfo.GetIcon(Type);
+
+        private bool _hasBrokenAssets;
+
+        /// <summary>
+        /// True, если элемент ссылается на отсутствующий ресурс.
+        /// Вычисляется при загрузке и изменении библиотеки; не сохраняется.
+        /// </summary>
+        [JsonIgnore]
+        public bool HasBrokenAssets
+        {
+            get => _hasBrokenAssets;
+            set => SetProperty(ref _hasBrokenAssets, value);
+        }
 
         /// <summary>
         /// Смысл координат X/Y у элемента.
@@ -123,10 +137,31 @@ namespace tdg_dash_studio.Models
         /// LO считается выключенным состоянием.
         /// </summary>
         public bool IsEnabledByExpression =>
+            _previewEnabled ??
             !string.Equals(
                 (EnableExpression ?? "").Trim(),
                 "LO",
                 StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Временное состояние активности из симуляции сигналов.
+        /// Не сохраняется в проекте; null — обычное поведение ENABLE.
+        /// </summary>
+        [JsonIgnore]
+        public bool? PreviewEnabled
+        {
+            get => _previewEnabled;
+            set
+            {
+                if (_previewEnabled == value)
+                    return;
+
+                _previewEnabled = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(IsEnabledByExpression));
+                OnPropertyChanged(nameof(ListOpacity));
+            }
+        }
 
         /// <summary>
         /// Прозрачность элемента в списке: выключенные элементы приглушаются.
@@ -139,8 +174,18 @@ namespace tdg_dash_studio.Models
         public string Group
         {
             get => _group;
-            set => SetProperty(ref _group, value);
+            set
+            {
+                if (SetProperty(ref _group, value))
+                    OnPropertyChanged(nameof(HasGroup));
+            }
         }
+
+        /// <summary>
+        /// True, если элемент входит в логическую группу.
+        /// </summary>
+        [JsonIgnore]
+        public bool HasGroup => !string.IsNullOrWhiteSpace(_group);
 
         /// <summary>
         /// Нативный формат хранит координаты и размеры целыми пикселями.

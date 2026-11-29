@@ -21,6 +21,27 @@
                 "clear": true
             },
             "detail": "Release, self-contained single-file → dist/win-x64"
+        },
+        {
+            "label": "Запустить тесты логики",
+            "type": "process",
+            "command": "dotnet",
+            "args": [
+                "run",
+                "--project",
+                "${workspaceFolder}/tests/LogicTests/LogicTests.csproj"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": "test",
+            "problemMatcher": "$msCompile",
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared",
+                "clear": true
+            },
+            "detail": "Создание, импорт, экспорт и round-trip нод логики"
         }
     ]
 }
