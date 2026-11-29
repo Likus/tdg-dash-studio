@@ -7,6 +7,7 @@
         x:Class="tdg_dash_studio.MainWindow"
         x:DataType="vm:MainViewModel"
         Title="{Binding Project.WindowTitle}"
+        Icon="/Assets/app-icon.png"
         WindowState="Maximized"
         Background="{DynamicResource UiSurfaceBackground}">
 

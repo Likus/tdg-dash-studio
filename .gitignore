@@ -56,5 +56,3 @@ template.tdgds
 *.VisualState.xml
 TestResult.xml
 nunit-*.xml
-
-Assets/

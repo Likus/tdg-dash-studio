@@ -4,7 +4,7 @@
 // Часть partial-класса CanvasView.
 //
 // Автор: Likus
-// 28.11.2026
+// 29.11.2026
 // ============================================================================
 
 using System;
@@ -563,6 +563,13 @@ namespace tdg_dash_studio.Views
             visual.BorderBrush = ShowTechnicalGraphics
                 ? new SolidColorBrush(Color.Parse(enabled ? "#2E5C8A" : "#666666"))
                 : Brushes.Transparent;
+
+            // Толщина рамки должна убираться вместе с обводкой:
+            // иначе заливка RECTANGLE занимает на 1 px меньше
+            // со всех сторон, и соседние фигуры получают ложный зазор.
+            visual.BorderThickness = ShowTechnicalGraphics
+                ? new Thickness(1)
+                : new Thickness(0);
 
             if (element is RectangleElement rectangle)
             {

@@ -776,7 +776,7 @@
                 <StackPanel Spacing="12" IsVisible="{Binding IsTicksSelected}">
                     <TextBlock Text="Свойства шкалы" FontWeight="Bold" Foreground="{DynamicResource UiAccent}" FontSize="12"/>
 
-                    <TextBlock Text="Деления ставятся по дуге или вдоль линии. YC — радиус от центра; для круговой шкалы FIRST/LAST — углы."
+                    <TextBlock Text="Для круговой шкалы YC — радиус, FIRST/LAST — углы. Для H/V первая картинка ставится в X/Y, последняя — со сдвигом LAST−FIRST пикселей."
                                Foreground="{DynamicResource UiTextMuted}"
                                FontSize="11"
                                TextWrapping="Wrap"/>
@@ -790,7 +790,7 @@
                                   BorderBrush="{DynamicResource UiBorder}"/>
                     </StackPanel>
                     <StackPanel Spacing="4">
-                        <TextBlock Text="YC — радиус / половина длины" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
+                        <TextBlock Text="YC — радиус (только для круговой)" Foreground="{DynamicResource UiTextSecondary}" FontSize="11"/>
                         <TextBox x:Name="TicksYcBox"
                                  Background="{DynamicResource UiSurfaceBackground}"
                                  Foreground="{DynamicResource UiTextPrimary}"

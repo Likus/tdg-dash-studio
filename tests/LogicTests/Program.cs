@@ -44,7 +44,10 @@ internal static partial class Program
         Run("Логика: позиции выходных нод", TestElementSinkPositions);
         Run("Стрелка: сигнальный поворот", TestArrowPreview);
         Run("BAR_T: ход маркера", TestBarTTravel);
+        Run("TICKS: геометрия H/V/C", TestTicksGeometry);
         Run("Изображение: подложка-макет", TestImageOverlay);
+        Run("Запекание: сглаживание поворота", TestBaking);
+        Run("Запекание: стрелка вокруг точки вращения", TestArrowBaking);
         Run("Библиотека: общая палитра цветов", TestColors);
 
         Console.WriteLine();

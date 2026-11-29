@@ -4,7 +4,7 @@
 // Перевод якоря элемента в прямоугольник на холсте.
 // 
 // Автор: Likus
-// 14.11.2026
+// 29.11.2026
 // ============================================================================
 
 using System;
@@ -90,11 +90,13 @@ namespace tdg_dash_studio.Models
         }
 
         /// <summary>
-        /// Габариты TICKS: центр шкалы плюс выступы изображений делений.
+        /// Габариты TICKS: для круговой — центр и радиус; для H/V —
+        /// первая картинка в X/Y, последняя со сдвигом LAST-FIRST пикселей.
         /// </summary>
         private static Rect GetTicksBounds(TicksElement ticks)
         {
             double radius = Math.Max(1, ticks.Yc);
+            double span = ticks.LastValue - ticks.FirstValue;
             double imageWidth = ticks.ImageWidth > 0 ? ticks.ImageWidth : 16;
             double imageHeight = ticks.ImageHeight > 0 ? ticks.ImageHeight : 16;
 
@@ -105,16 +107,16 @@ namespace tdg_dash_studio.Models
                     radius + 1.0),
 
                 BarType.Horizontal => new Rect(
-                    ticks.X - radius - imageWidth / 2.0,
-                    ticks.Y - imageHeight / 2.0,
-                    radius * 2.0 + imageWidth,
+                    Math.Min(ticks.X, ticks.X + span) - imageWidth / 2.0,
+                    ticks.Y,
+                    Math.Abs(span) + imageWidth,
                     imageHeight),
 
                 _ => new Rect(
-                    ticks.X - imageHeight / 2.0,
-                    ticks.Y - radius - imageWidth / 2.0,
-                    imageHeight,
-                    radius * 2.0 + imageWidth)
+                    ticks.X,
+                    Math.Min(ticks.Y, ticks.Y + span) - imageHeight / 2.0,
+                    imageWidth,
+                    Math.Abs(span) + imageHeight)
             };
         }
 

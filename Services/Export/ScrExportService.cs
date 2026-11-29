@@ -4,7 +4,7 @@
 // Часть partial-класса ScrExportService.
 //
 // Автор: Likus
-// 18.11.2026
+// 29.11.2026
 // ============================================================================
 
 using System;
@@ -282,7 +282,8 @@ namespace tdg_dash_studio.Services.Export
                     textBitmap.Height,
                     element.Rotation,
                     $"text:{element.Id}",
-                    cropToCanvas: true);
+                    cropToCanvas: true,
+                    supersample: 3);
 
                 int imageIndex = context.AddBakedImage(baked, element.Id);
                 var imageBuilder = StartCommand("IMAGE", element, baked.X, baked.Y);

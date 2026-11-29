@@ -6,7 +6,7 @@
 // а внешний вид элементов собирается здесь.
 //
 // Автор: Likus
-// 28.11.2026
+// 29.11.2026
 // ============================================================================
 
 using System;
@@ -565,6 +565,9 @@ namespace tdg_dash_studio.Services.Rendering
             double radius = Math.Max(1, element.Yc);
             double centerX = bounds.Width / 2.0;
             double centerY = bounds.Height / 2.0;
+            double firstX = element.X - bounds.X;
+            double firstY = element.Y - bounds.Y;
+            double span = element.LastValue - element.FirstValue;
 
             for (int i = 0; i <= divider; i++)
             {
@@ -588,15 +591,15 @@ namespace tdg_dash_studio.Services.Rendering
                 }
                 else if (element.ScaleType == BarType.Horizontal)
                 {
-                    x = centerX - radius + radius * 2.0 * t;
-                    y = centerY;
+                    x = firstX + span * t;
+                    y = imageHeight / 2.0;
                     rotation = 0;
                 }
                 else
                 {
-                    x = centerX;
-                    y = centerY - radius + radius * 2.0 * t;
-                    rotation = 90;
+                    x = imageWidth / 2.0;
+                    y = firstY + span * t;
+                    rotation = 0;
                 }
 
                 tick.RenderTransform = new RotateTransform(rotation);
